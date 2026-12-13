@@ -20,6 +20,22 @@ RepairGame is a 2D repair and management game built in Godot with C#. You start 
 
 The game mixes two moods: calm, hands-on repairs at the bench, and the pressure of a growing queue, limited stock and a business to keep afloat.
 
+## Concept art
+
+<table>
+  <tr>
+    <td><img src="docs/concept-art/shop-side-view.jpg" alt="Shop side view" /></td>
+    <td><img src="docs/concept-art/repair-bench.jpg" alt="Repair bench" /></td>
+  </tr>
+  <tr> 
+    <td align="center"><b>Shop view</b> – customers queue, the counter and the bench</td>
+    <td align="center"><b>Repair bench</b> – diagnose and replace parts</td>
+  </tr>
+</table>
+
+*AI-generated concept art used as a mood board. In-game art will be original.*
+See [docs/game-design.md](docs/game-design.md) for the full design direction.
+
 ## Gameplay
 
 - **Diagnose** – test components and rule out causes until you find the real fault
@@ -63,6 +79,9 @@ RepairGame/
 │   └── RepairGame.Core/           # Engine-independent game logic
 ├── tests/
 │   └── RepairGame.Core.Tests/     # xUnit tests for the core
+├── docs/
+│   ├── game-design.md             # Design direction and core loop
+│   └── concept-art/               # Mood board images
 └── RepairGame.slnx
 ```
 
