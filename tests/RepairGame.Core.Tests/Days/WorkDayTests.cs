@@ -1,4 +1,4 @@
-﻿using RepairGame.Core.Days;
+using RepairGame.Core.Days;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
@@ -7,19 +7,25 @@ namespace RepairGame.Core.Tests.Days;
 
 public class WorkDayTests
 {
-    private static WorkDay CreateDay(int seed = 1)
+    private static (WorkDay Day, Workshop Workshop) CreateDay(int seed = 1)
     {
         var random = new Random(seed);
         var prices = PriceList.Default();
         var workshop = new Workshop(new Wallet(10_000), prices);
         var generator = new RepairJobGenerator(random, prices);
-        return new WorkDay(1, workshop, generator, random);
+        return (new WorkDay(1, workshop, generator, random), workshop);
+    }
+
+    private static void RepairCurrentJob(WorkDay day)
+    {
+        var brokenType = day.CurrentJob!.Device.Components.Single(c => c.IsBroken).Type;
+        day.ReplaceComponent(brokenType);
     }
 
     [Fact]
     public void NewDay_StartsAtOpeningWithOneCustomerWaiting()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
 
         Assert.Equal(WorkDay.OpeningTime, day.CurrentTime);
         Assert.Single(day.Queue);
@@ -29,7 +35,7 @@ public class WorkDayTests
     [Fact]
     public void TakeNextCustomer_MovesCustomerToBench()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         var firstInLine = day.Queue[0].Job;
 
         day.TakeNextCustomer();
@@ -41,7 +47,7 @@ public class WorkDayTests
     [Fact]
     public void TakeNextCustomer_WithEmptyQueue_Throws()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         day.TakeNextCustomer();
 
         Assert.Throws<InvalidOperationException>(() => day.TakeNextCustomer());
@@ -50,7 +56,7 @@ public class WorkDayTests
     [Fact]
     public void WaitingTooLong_MakesCustomerLeave()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         var firstCustomer = day.Queue[0];
 
         day.Advance(121);
@@ -62,10 +68,11 @@ public class WorkDayTests
     [Fact]
     public void Advance_OverTime_BringsNewCustomers()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         day.TakeNextCustomer();
 
-        day.Advance(61);
+        // Longest possible gap is 60 min × 1.5 (reputation 0) = 90 min
+        day.Advance(91);
 
         Assert.NotEmpty(day.Queue);
     }
@@ -73,7 +80,7 @@ public class WorkDayTests
     [Fact]
     public void AtClosing_QueueIsSentHome()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
 
         day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
 
@@ -85,7 +92,7 @@ public class WorkDayTests
     [Fact]
     public void AfterClosing_DayIsNotOverUntilBenchIsEmpty()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         day.TakeNextCustomer();
 
         day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
@@ -101,7 +108,7 @@ public class WorkDayTests
     [Fact]
     public void CompletingJob_IsRecordedInReport()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         day.TakeNextCustomer();
         var job = day.CurrentJob!;
         var brokenType = job.Device.Components.Single(c => c.IsBroken).Type;
@@ -119,7 +126,7 @@ public class WorkDayTests
     [Fact]
     public void TurningAway_IsRecordedInReport()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
         day.TakeNextCustomer();
 
         day.TurnAwayCurrentJob();
@@ -129,9 +136,46 @@ public class WorkDayTests
     }
 
     [Fact]
+    public void CompletingJob_IncreasesReputation()
+    {
+        var (day, workshop) = CreateDay();
+        var before = workshop.Reputation.Value;
+        day.TakeNextCustomer();
+        RepairCurrentJob(day);
+
+        day.CompleteCurrentJob();
+
+        Assert.Equal(before + Reputation.HappyCustomerBonus, workshop.Reputation.Value);
+        Assert.Equal(Reputation.HappyCustomerBonus, day.Report.ReputationChange);
+    }
+
+    [Fact]
+    public void TurningAway_DecreasesReputation()
+    {
+        var (day, workshop) = CreateDay();
+        var before = workshop.Reputation.Value;
+        day.TakeNextCustomer();
+
+        day.TurnAwayCurrentJob();
+
+        Assert.Equal(before - Reputation.TurnedAwayPenalty, workshop.Reputation.Value);
+    }
+
+    [Fact]
+    public void CustomerGivingUp_DecreasesReputation()
+    {
+        var (day, workshop) = CreateDay();
+        var before = workshop.Reputation.Value;
+
+        day.Advance(121);
+
+        Assert.True(workshop.Reputation.Value < before);
+    }
+
+    [Fact]
     public void Advance_WithZeroMinutes_Throws()
     {
-        var day = CreateDay();
+        var (day, _) = CreateDay();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => day.Advance(0));
     }

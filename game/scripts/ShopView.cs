@@ -32,6 +32,7 @@ public partial class ShopView : Node2D
     private Label _dayLabel = null!;
     private Label _clockLabel = null!;
     private Label _balanceLabel = null!;
+    private ProgressBar _reputationBar = null!;
     private Label _hintLabel = null!;
     private Label _messageLabel = null!;
     private BenchPanel _benchPanel = null!;
@@ -137,6 +138,20 @@ public partial class ShopView : Node2D
         header.AddChild(_dayLabel);
         header.AddChild(_clockLabel);
         header.AddChild(_balanceLabel);
+
+        var reputationLabel = CreateLabel(18);
+        reputationLabel.Text = "Reputation";
+        header.AddChild(reputationLabel);
+
+        _reputationBar = new ProgressBar
+        {
+            MinValue = Reputation.Min,
+            MaxValue = Reputation.Max,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(140, 20),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+        };
+        header.AddChild(_reputationBar);
 
         _hintLabel = CreateLabel(16);
         _hintLabel.Position = new Vector2(40, 572);
@@ -274,6 +289,8 @@ public partial class ShopView : Node2D
             ? $"{GameTime.Format(_day.CurrentTime)} (closed)"
             : GameTime.Format(_day.CurrentTime);
         _balanceLabel.Text = $"Cash: {_workshop.Wallet.Balance} kr";
+        _reputationBar.Value = _workshop.Reputation.Value;
+        _reputationBar.TooltipText = $"{_workshop.Reputation.Stars:0.0} / 5 stars";
 
         _hintLabel.Text =
             _day.CurrentJob is not null ? "" :
@@ -281,7 +298,8 @@ public partial class ShopView : Node2D
             _day.IsClosed ? "The shop is closed." :
             "Waiting for customers...";
     }
-
+    private static string FormatChange(int change) =>
+    change > 0 ? $"+{change}" : change.ToString();
     private void ShowSummary()
     {
         var report = _day.Report;
@@ -295,7 +313,8 @@ public partial class ShopView : Node2D
             $"Spent on parts: {report.PartsCost} kr\n" +
             $"Profit: {report.Profit} kr\n\n" +
             $"Customers who gave up: {report.LostCustomers}\n" +
-            $"Turned away: {report.TurnedAway}\n\n" +
+            $"Turned away: {report.TurnedAway}\n" +
+            $"Reputation: {FormatChange(report.ReputationChange)} (now {_workshop.Reputation.Value}/100)\n\n" +
             $"Cash: {_workshop.Wallet.Balance} kr";
     }
 }

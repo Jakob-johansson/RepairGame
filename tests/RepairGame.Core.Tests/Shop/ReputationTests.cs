@@ -1,0 +1,84 @@
+using RepairGame.Core.Shop;
+
+namespace RepairGame.Core.Tests.Shop;
+
+public class ReputationTests
+{
+    [Fact]
+    public void NewReputation_StartsAtStartingValue()
+    {
+        var reputation = new Reputation();
+
+        Assert.Equal(Reputation.StartingValue, reputation.Value);
+        Assert.Equal(1.5, reputation.Stars);
+    }
+
+    [Fact]
+    public void HappyCustomer_IncreasesReputation()
+    {
+        var reputation = new Reputation(50);
+
+        reputation.RecordHappyCustomer();
+
+        Assert.Equal(50 + Reputation.HappyCustomerBonus, reputation.Value);
+    }
+
+    [Fact]
+    public void CustomersGivingUp_DecreaseReputationPerCustomer()
+    {
+        var reputation = new Reputation(50);
+
+        reputation.RecordCustomersGaveUp(2);
+
+        Assert.Equal(50 - 2 * Reputation.GaveUpPenalty, reputation.Value);
+    }
+
+    [Fact]
+    public void Reputation_NeverGoesAboveMax()
+    {
+        var reputation = new Reputation(99);
+
+        reputation.RecordHappyCustomer();
+
+        Assert.Equal(Reputation.Max, reputation.Value);
+    }
+
+    [Fact]
+    public void Reputation_NeverGoesBelowMin()
+    {
+        var reputation = new Reputation(2);
+
+        reputation.RecordCustomersGaveUp(1);
+
+        Assert.Equal(Reputation.Min, reputation.Value);
+    }
+
+    [Fact]
+    public void ZeroCustomers_DoesNotChangeReputation()
+    {
+        var reputation = new Reputation(50);
+
+        reputation.RecordCustomersGaveUp(0);
+        reputation.RecordCustomersSentHome(0);
+
+        Assert.Equal(50, reputation.Value);
+    }
+
+    [Fact]
+    public void NegativeCount_Throws()
+    {
+        var reputation = new Reputation();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => reputation.RecordCustomersGaveUp(-1));
+    }
+
+    [Fact]
+    public void HigherReputation_GivesBetterPricesAndMoreCustomers()
+    {
+        var low = new Reputation(20);
+        var high = new Reputation(80);
+
+        Assert.True(high.PriceMultiplier > low.PriceMultiplier);
+        Assert.True(high.ArrivalGapMultiplier < low.ArrivalGapMultiplier);
+    }
+}

@@ -1,8 +1,14 @@
-﻿namespace RepairGame.Core.Days;
+using RepairGame.Core.Shop;
+
+namespace RepairGame.Core.Days;
 
 public class DayReport
 {
+    private readonly Reputation _reputation;
+
     public int DayNumber { get; }
+    public int StartingReputation { get; }
+    public int ReputationChange => _reputation.Value - StartingReputation;
     public int Earned { get; private set; }
     public int PartsCost { get; private set; }
     public int Profit => Earned - PartsCost;
@@ -10,9 +16,11 @@ public class DayReport
     public int LostCustomers { get; private set; }
     public int TurnedAway { get; private set; }
 
-    public DayReport(int dayNumber)
+    public DayReport(int dayNumber, Reputation reputation)
     {
         DayNumber = dayNumber;
+        _reputation = reputation;
+        StartingReputation = reputation.Value;
     }
 
     internal void RecordCompleted(int price)

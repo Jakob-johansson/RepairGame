@@ -54,6 +54,7 @@ Opens when working on a device.
 - [x] A part can only be replaced once per job
 - [x] Work days (09:00–17:00) with a customer queue and patience
 - [x] End-of-day report
+- [x] Reputation affecting customer flow and prices
 
 ## Ideas from concept art
 
@@ -63,6 +64,7 @@ Opens when working on a device.
 - [ ] Multimeter as a diagnostic tool
 - [ ] Separate roles at the counter and the bench (fits hiring staff)
 - [ ] Reputation shown as a star bar
+
 
 ## Art direction
 
