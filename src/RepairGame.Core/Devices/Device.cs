@@ -3,6 +3,7 @@
 public class Device
 {
     private readonly List<Component> _components;
+
     public string Model { get; }
     public IReadOnlyList<Component> Components => _components;
     public bool IsWorking => _components.All(c => !c.IsBroken);
@@ -17,7 +18,7 @@ public class Device
 
     public void ReplaceComponent(ComponentType type) => GetComponent(type).Replace();
 
-    private Component GetComponent(ComponentType type) =>
+    public Component GetComponent(ComponentType type) =>
         _components.FirstOrDefault(c => c.Type == type)
             ?? throw new InvalidOperationException($"{Model} has no {type}.");
 }

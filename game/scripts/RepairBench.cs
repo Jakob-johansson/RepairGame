@@ -1,19 +1,30 @@
 using Godot;
 using RepairGame.Core.Devices;
+using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Shop;
 
 public partial class RepairBench : Control
 {
-	private readonly RepairJobGenerator _generator = new(new System.Random());
+	private const int StartingBalance = 1000;
+
+	private RepairJobGenerator _generator = null!;
+	private Workshop _workshop = null!;
 	private RepairJob _job = null!;
 
+	private Label _balanceLabel = null!;
 	private Label _customerLabel = null!;
+	private Label _priceLabel = null!;
 	private Label _messageLabel = null!;
 	private VBoxContainer _componentList = null!;
 	private Button _handOverButton = null!;
 
 	public override void _Ready()
 	{
+		var priceList = PriceList.Default();
+		_generator = new RepairJobGenerator(new System.Random(), priceList);
+		_workshop = new Workshop(new Wallet(StartingBalance), priceList);
+
 		BuildLayout();
 		StartNewJob();
 	}
@@ -30,9 +41,16 @@ public partial class RepairBench : Control
 		root.AddThemeConstantOverride("separation", 16);
 		margin.AddChild(root);
 
+		_balanceLabel = new Label();
+		_balanceLabel.AddThemeFontSizeOverride("font_size", 18);
+		root.AddChild(_balanceLabel);
+
 		_customerLabel = new Label();
 		_customerLabel.AddThemeFontSizeOverride("font_size", 22);
 		root.AddChild(_customerLabel);
+
+		_priceLabel = new Label();
+		root.AddChild(_priceLabel);
 
 		_componentList = new VBoxContainer();
 		_componentList.AddThemeConstantOverride("separation", 8);
@@ -41,21 +59,32 @@ public partial class RepairBench : Control
 		_messageLabel = new Label();
 		root.AddChild(_messageLabel);
 
+		var actions = new HBoxContainer();
+		actions.AddThemeConstantOverride("separation", 12);
+		root.AddChild(actions);
+
 		_handOverButton = new Button { Text = "Hand back to customer" };
 		_handOverButton.Pressed += OnHandOverPressed;
-		root.AddChild(_handOverButton);
+		actions.AddChild(_handOverButton);
+
+		var turnAwayButton = new Button { Text = "Turn away" };
+		turnAwayButton.Pressed += OnTurnAwayPressed;
+		actions.AddChild(turnAwayButton);
 	}
 
 	private void StartNewJob()
 	{
 		_job = _generator.Generate();
 		_customerLabel.Text = $"{_job.CustomerName}: \"{_job.Complaint}\"";
+		_priceLabel.Text = $"Customer pays: {_job.Price} kr";
 		_messageLabel.Text = "Find the fault and replace the broken part.";
-		RefreshComponents();
+		Refresh();
 	}
 
-	private void RefreshComponents()
+	private void Refresh()
 	{
+		_balanceLabel.Text = $"Cash: {_workshop.Wallet.Balance} kr";
+
 		foreach (var child in _componentList.GetChildren())
 			child.QueueFree();
 
@@ -86,7 +115,11 @@ public partial class RepairBench : Control
 		testButton.Pressed += () => OnTestPressed(component.Type);
 		row.AddChild(testButton);
 
-		var replaceButton = new Button { Text = "Replace" };
+		var replaceButton = new Button
+		{
+			Text = $"Replace ({_workshop.GetPartCost(component.Type)} kr)",
+			Disabled = !_workshop.CanReplace(_job, component.Type)
+		};
 		replaceButton.Pressed += () => OnReplacePressed(component.Type);
 		row.AddChild(replaceButton);
 
@@ -94,28 +127,37 @@ public partial class RepairBench : Control
 	}
 
 	private static string GetStatusText(Component component) =>
-		!component.IsTested ? "?" : component.IsBroken ? "Broken" : "OK";
+		component.IsReplaced ? "New" :
+		!component.IsTested ? "?" :
+		component.IsBroken ? "Broken" : "OK";
 
 	private void OnTestPressed(ComponentType type)
 	{
 		var works = _job.Device.TestComponent(type);
 		_messageLabel.Text = works ? $"{type} seems fine." : $"{type} is broken!";
-		RefreshComponents();
+		Refresh();
 	}
 
 	private void OnReplacePressed(ComponentType type)
 	{
-		_job.Device.ReplaceComponent(type);
+		_workshop.ReplaceComponent(_job, type);
 		_messageLabel.Text = _job.Device.IsWorking
 			? "The phone works again!"
 			: $"Replaced {type}, but the phone still doesn't work.";
-		RefreshComponents();
+		Refresh();
 	}
 
 	private void OnHandOverPressed()
 	{
-		_job.Complete();
+		var payment = _job.Price;
+		_workshop.CompleteJob(_job);
 		StartNewJob();
-		_messageLabel.Text = "Happy customer! Next one in line...";
+		_messageLabel.Text = $"+{payment} kr! Next customer in line...";
+	}
+
+	private void OnTurnAwayPressed()
+	{
+		StartNewJob();
+		_messageLabel.Text = "The customer left grumbling...";
 	}
 }
