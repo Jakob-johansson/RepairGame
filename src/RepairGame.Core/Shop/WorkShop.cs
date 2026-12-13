@@ -10,6 +10,10 @@ public class Workshop
 
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
+    public ShopUpgrades Upgrades { get; } = new();
+
+    public double PriceMultiplier => Reputation.PriceMultiplier * Upgrades.PriceMultiplier;
+    public double ArrivalGapMultiplier => Reputation.ArrivalGapMultiplier * Upgrades.ArrivalGapMultiplier;
 
     public Workshop(Wallet wallet, PriceList priceList, Reputation? reputation = null)
     {
@@ -17,7 +21,9 @@ public class Workshop
         _priceList = priceList;
         Reputation = reputation ?? new Reputation();
     }
-    public int GetPartCost(ComponentType type) => _priceList.GetPartCost(type);
+
+    public int GetPartCost(ComponentType type) =>
+        (int)Math.Round(_priceList.GetPartCost(type) * Upgrades.PartCostMultiplier);
 
     public bool CanReplace(RepairJob job, ComponentType type) =>
         !job.Device.GetComponent(type).IsReplaced
@@ -38,5 +44,25 @@ public class Workshop
     {
         job.Complete();
         Wallet.Earn(job.Price);
+    }
+
+    public bool CanBuy(UpgradeType type)
+    {
+        var upgrade = UpgradeCatalog.Get(type);
+
+        return !Upgrades.Has(type)
+            && Reputation.Value >= upgrade.RequiredReputation
+            && Wallet.CanAfford(upgrade.Cost);
+    }
+
+    public void BuyUpgrade(UpgradeType type)
+    {
+        var upgrade = UpgradeCatalog.Get(type);
+
+        if (!CanBuy(type))
+            throw new InvalidOperationException($"Cannot buy {upgrade.Name}.");
+
+        Wallet.Spend(upgrade.Cost);
+        Upgrades.Add(type);
     }
 }
