@@ -1,0 +1,130 @@
+﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Jobs;
+using RepairGame.Core.Shop;
+
+namespace RepairGame.Core.Days;
+
+public class WorkDay
+{
+    public const int OpeningTime = 9 * 60;
+    public const int ClosingTime = 17 * 60;
+
+    private const int MinArrivalGap = 20;
+    private const int MaxArrivalGap = 60;
+    private const int MinPatience = 60;
+    private const int MaxPatience = 120;
+
+    private readonly Workshop _workshop;
+    private readonly RepairJobGenerator _generator;
+    private readonly Random _random;
+    private readonly List<WaitingCustomer> _queue = new();
+    private int _nextArrivalAt;
+
+    public int CurrentTime { get; private set; } = OpeningTime;
+    public RepairJob? CurrentJob { get; private set; }
+    public IReadOnlyList<WaitingCustomer> Queue => _queue;
+    public DayReport Report { get; }
+
+    public bool IsClosed => CurrentTime >= ClosingTime;
+    public bool IsOver => IsClosed && CurrentJob is null;
+    public bool CanTakeNextCustomer => CurrentJob is null && _queue.Count > 0;
+
+    public WorkDay(int dayNumber, Workshop workshop, RepairJobGenerator generator, Random random)
+    {
+        _workshop = workshop;
+        _generator = generator;
+        _random = random;
+        Report = new DayReport(dayNumber);
+
+        SpawnCustomer();
+    }
+
+    public void Advance(int minutes)
+    {
+        if (minutes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(minutes), "Minutes must be positive.");
+
+        for (var i = 0; i < minutes; i++)
+            AdvanceOneMinute();
+    }
+
+    public void TakeNextCustomer()
+    {
+        if (!CanTakeNextCustomer)
+            throw new InvalidOperationException("There is no customer to take.");
+
+        CurrentJob = _queue[0].Job;
+        _queue.RemoveAt(0);
+    }
+
+    public bool TestComponent(ComponentType type) =>
+        RequireCurrentJob().Device.TestComponent(type);
+
+    public int GetPartCost(ComponentType type) => _workshop.GetPartCost(type);
+
+    public bool CanReplace(ComponentType type) =>
+        CurrentJob is not null && _workshop.CanReplace(CurrentJob, type);
+
+    public void ReplaceComponent(ComponentType type)
+    {
+        _workshop.ReplaceComponent(RequireCurrentJob(), type);
+        Report.RecordPartBought(_workshop.GetPartCost(type));
+    }
+
+    public void CompleteCurrentJob()
+    {
+        var job = RequireCurrentJob();
+        _workshop.CompleteJob(job);
+        Report.RecordCompleted(job.Price);
+        CurrentJob = null;
+    }
+
+    public void TurnAwayCurrentJob()
+    {
+        RequireCurrentJob();
+        Report.RecordTurnedAway();
+        CurrentJob = null;
+    }
+
+    private void AdvanceOneMinute()
+    {
+        if (IsOver)
+            return;
+
+        CurrentTime++;
+
+        if (IsClosed)
+        {
+            SendQueueHome();
+            return;
+        }
+
+        RemoveImpatientCustomers();
+
+        if (CurrentTime >= _nextArrivalAt)
+            SpawnCustomer();
+    }
+
+    private void SpawnCustomer()
+    {
+        var job = _generator.Generate();
+        var patience = _random.Next(MinPatience, MaxPatience + 1);
+        _queue.Add(new WaitingCustomer(job, CurrentTime, patience));
+        _nextArrivalAt = CurrentTime + _random.Next(MinArrivalGap, MaxArrivalGap + 1);
+    }
+
+    private void RemoveImpatientCustomers()
+    {
+        var lost = _queue.RemoveAll(c => c.HasGivenUp(CurrentTime));
+        Report.RecordLost(lost);
+    }
+
+    private void SendQueueHome()
+    {
+        Report.RecordLost(_queue.Count);
+        _queue.Clear();
+    }
+
+    private RepairJob RequireCurrentJob() =>
+        CurrentJob ?? throw new InvalidOperationException("There is no job on the bench.");
+}
