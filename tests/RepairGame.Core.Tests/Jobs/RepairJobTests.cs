@@ -12,7 +12,8 @@ public class RepairJobTests
         {
             new Component(ComponentType.Screen, isBroken: true),
             new Component(ComponentType.Battery)
-        }));
+        }),
+        price: 899);
 
     [Fact]
     public void Complete_WhenDeviceIsBroken_Throws()
@@ -31,5 +32,15 @@ public class RepairJobTests
         job.Complete();
 
         Assert.True(job.IsCompleted);
+    }
+
+    [Fact]
+    public void Complete_Twice_Throws()
+    {
+        var job = CreateJobWithBrokenScreen();
+        job.Device.ReplaceComponent(ComponentType.Screen);
+        job.Complete();
+
+        Assert.Throws<InvalidOperationException>(() => job.Complete());
     }
 }

@@ -1,4 +1,5 @@
 ﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Economy;
 
 namespace RepairGame.Core.Jobs;
 
@@ -18,10 +19,12 @@ public class RepairJobGenerator
     };
 
     private readonly Random _random;
+    private readonly PriceList _priceList;
 
-    public RepairJobGenerator(Random random)
+    public RepairJobGenerator(Random random, PriceList priceList)
     {
         _random = random;
+        _priceList = priceList;
     }
 
     public RepairJob Generate()
@@ -36,6 +39,6 @@ public class RepairJobGenerator
         var complaint = complaintOptions[_random.Next(complaintOptions.Length)];
         var customer = CustomerNames[_random.Next(CustomerNames.Length)];
 
-        return new RepairJob(customer, complaint, device);
+        return new RepairJob(customer, complaint, device, _priceList.GetRepairPrice(brokenType));
     }
 }
