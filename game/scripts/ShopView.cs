@@ -38,6 +38,7 @@ public partial class ShopView : Node2D
     private BenchPanel _benchPanel = null!;
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
+    private VBoxContainer _upgradeList = null!;
 
     public override void _Ready()
     {
@@ -171,8 +172,8 @@ public partial class ShopView : Node2D
 
         _summaryPanel = new PanelContainer
         {
-            Position = new Vector2(376, 140),
-            CustomMinimumSize = new Vector2(400, 0),
+            Position = new Vector2(276, 60),
+            CustomMinimumSize = new Vector2(600, 0),
             Visible = false
         };
         hud.AddChild(_summaryPanel);
@@ -188,6 +189,14 @@ public partial class ShopView : Node2D
 
         _summaryLabel = CreateLabel(20);
         summaryBox.AddChild(_summaryLabel);
+
+        var upgradesTitle = CreateLabel(18);
+        upgradesTitle.Text = "Shop upgrades";
+        summaryBox.AddChild(upgradesTitle);
+
+        _upgradeList = new VBoxContainer();
+        _upgradeList.AddThemeConstantOverride("separation", 6);
+        summaryBox.AddChild(_upgradeList);
 
         var nextDayButton = new Button { Text = "Start next day" };
         nextDayButton.Pressed += StartNextDay;
@@ -298,6 +307,48 @@ public partial class ShopView : Node2D
             _day.IsClosed ? "The shop is closed." :
             "Waiting for customers...";
     }
+    private void RefreshUpgrades()
+    {
+        foreach (var child in _upgradeList.GetChildren())
+            child.QueueFree();
+
+        foreach (var upgrade in UpgradeCatalog.All)
+            _upgradeList.AddChild(CreateUpgradeRow(upgrade));
+    }
+
+    private HBoxContainer CreateUpgradeRow(Upgrade upgrade)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 12);
+
+        row.AddChild(new Label
+        {
+            Text = $"{upgrade.Name}: {upgrade.Description}",
+            CustomMinimumSize = new Vector2(360, 0)
+        });
+
+        var buyButton = new Button
+        {
+            Text = GetUpgradeButtonText(upgrade),
+            Disabled = !_workshop.CanBuy(upgrade.Type)
+        };
+        buyButton.Pressed += () => OnBuyUpgrade(upgrade.Type);
+        row.AddChild(buyButton);
+
+        return row;
+    }
+
+    private string GetUpgradeButtonText(Upgrade upgrade) =>
+        _workshop.Upgrades.Has(upgrade.Type) ? "Owned" :
+        _workshop.Reputation.Value < upgrade.RequiredReputation ? $"Needs {upgrade.RequiredReputation} reputation" :
+        $"Buy ({upgrade.Cost} kr)";
+
+    private void OnBuyUpgrade(UpgradeType type)
+    {
+        _workshop.BuyUpgrade(type);
+        ShowSummary();
+    }
+
     private static string FormatChange(int change) =>
     change > 0 ? $"+{change}" : change.ToString();
     private void ShowSummary()
@@ -316,5 +367,7 @@ public partial class ShopView : Node2D
             $"Turned away: {report.TurnedAway}\n" +
             $"Reputation: {FormatChange(report.ReputationChange)} (now {_workshop.Reputation.Value}/100)\n\n" +
             $"Cash: {_workshop.Wallet.Balance} kr";
+
+        RefreshUpgrades();
     }
 }

@@ -55,6 +55,7 @@ Opens when working on a device.
 - [x] Work days (09:00–17:00) with a customer queue and patience
 - [x] End-of-day report
 - [x] Reputation affecting customer flow and prices
+- [x] Shop upgrades bought between days
 
 ## Ideas from concept art
 
