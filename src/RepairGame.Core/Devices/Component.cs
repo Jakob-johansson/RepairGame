@@ -4,12 +4,23 @@ public class Component
 {
     public ComponentType Type { get; }
     public bool IsBroken { get; private set; }
+    public bool IsTested { get; private set; }
 
     public Component(ComponentType type, bool isBroken = false)
     {
         Type = type;
         IsBroken = isBroken;
     }
+    
+    public bool Test()
+    {
+        IsTested = true;
+        return !IsBroken;
+    }
 
-    public void Replace() => IsBroken = false;
+    public void Replace()
+    {
+        IsBroken = false;
+        IsTested = true;
+    }
 }

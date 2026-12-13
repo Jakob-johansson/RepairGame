@@ -1,0 +1,41 @@
+﻿using RepairGame.Core.Devices;
+
+namespace RepairGame.Core.Jobs;
+
+public class RepairJobGenerator
+{
+    private static readonly string[] CustomerNames =
+    {
+        "Agneta", "Mehmet", "Lisa", "Kevin", "Grandma Inga"
+    };
+
+    private static readonly Dictionary<ComponentType, string[]> Complaints = new()
+    {
+        [ComponentType.Battery] = new[] { "It dies after an hour.", "It shuts off at 30%." },
+        [ComponentType.Screen] = new[] { "The screen flickers.", "Half the screen is black." },
+        [ComponentType.ChargingPort] = new[] { "It won't charge.", "I have to hold the cable at an angle." },
+        [ComponentType.Motherboard] = new[] { "It won't turn on at all.", "It restarts randomly." }
+    };
+
+    private readonly Random _random;
+
+    public RepairJobGenerator(Random random)
+    {
+        _random = random;
+    }
+
+    public RepairJob Generate()
+    {
+        var allTypes = Enum.GetValues<ComponentType>();
+        var brokenType = allTypes[_random.Next(allTypes.Length)];
+
+        var components = allTypes.Select(type => new Component(type, isBroken: type == brokenType));
+        var device = new Device("Fyxa 3", components);
+
+        var complaintOptions = Complaints[brokenType];
+        var complaint = complaintOptions[_random.Next(complaintOptions.Length)];
+        var customer = CustomerNames[_random.Next(CustomerNames.Length)];
+
+        return new RepairJob(customer, complaint, device);
+    }
+}

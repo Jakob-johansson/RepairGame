@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="RepairGame"
-run/main_scene="uid://d3w6ry6l4pyj3"
+run/main_scene="uid://t1vb5hfqthit"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
