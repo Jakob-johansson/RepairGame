@@ -18,7 +18,9 @@ public class Workshop
 
     public int GetPartCost(ComponentType type) => _priceList.GetPartCost(type);
 
-    public bool CanReplace(ComponentType type) => Wallet.CanAfford(GetPartCost(type));
+    public bool CanReplace(RepairJob job, ComponentType type) =>
+        !job.Device.GetComponent(type).IsReplaced
+        && Wallet.CanAfford(GetPartCost(type));
 
     public void ReplaceComponent(RepairJob job, ComponentType type)
     {

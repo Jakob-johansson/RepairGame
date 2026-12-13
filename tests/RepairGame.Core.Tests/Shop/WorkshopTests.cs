@@ -78,4 +78,27 @@ public class WorkshopTests
 
         Assert.Throws<InvalidOperationException>(() => workshop.CompleteJob(job));
     }
+
+    [Fact]
+    public void ReplacingSameComponentTwice_ThrowsAndOnlyChargesOnce()
+    {
+        var workshop = CreateWorkshop(1000);
+        var job = CreateJobWithBrokenBattery();
+        workshop.ReplaceComponent(job, ComponentType.Battery);
+
+        Assert.Throws<InvalidOperationException>(
+            () => workshop.ReplaceComponent(job, ComponentType.Battery));
+        Assert.Equal(1000 - 150, workshop.Wallet.Balance);
+    }
+
+    [Fact]
+    public void CanReplace_AfterReplacing_ReturnsFalse()
+    {
+        var workshop = CreateWorkshop(1000);
+        var job = CreateJobWithBrokenBattery();
+
+        workshop.ReplaceComponent(job, ComponentType.Battery);
+
+        Assert.False(workshop.CanReplace(job, ComponentType.Battery));
+    }
 }

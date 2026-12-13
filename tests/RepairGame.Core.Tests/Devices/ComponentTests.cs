@@ -32,4 +32,13 @@ public class ComponentTests
 
         Assert.False(component.IsBroken);
     }
+
+    [Fact]
+    public void Replace_Twice_Throws()
+    {
+        var component = new Component(ComponentType.Battery, isBroken: true);
+        component.Replace();
+
+        Assert.Throws<InvalidOperationException>(() => component.Replace());
+    }
 }
