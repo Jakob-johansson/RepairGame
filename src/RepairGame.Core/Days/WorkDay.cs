@@ -109,13 +109,13 @@ public class WorkDay
 
     private void SpawnCustomer()
     {
-        var reputation = _workshop.Reputation;
+        var job = _generator.Generate(_workshop.PriceMultiplier);
 
-        var job = _generator.Generate(reputation.PriceMultiplier);
-        var patience = _random.Next(MinPatience, MaxPatience + 1);
+        var basePatience = _random.Next(MinPatience, MaxPatience + 1);
+        var patience = (int)Math.Round(basePatience * _workshop.Upgrades.PatienceMultiplier);
         _queue.Add(new WaitingCustomer(job, CurrentTime, patience));
 
-        var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * reputation.ArrivalGapMultiplier;
+        var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier;
         _nextArrivalAt = CurrentTime + (int)Math.Round(gap);
     }
 
