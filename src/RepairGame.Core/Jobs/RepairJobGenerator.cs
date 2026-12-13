@@ -1,4 +1,4 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 
 namespace RepairGame.Core.Jobs;
@@ -27,8 +27,10 @@ public class RepairJobGenerator
         _priceList = priceList;
     }
 
-    public RepairJob Generate()
+    public RepairJob Generate(double priceMultiplier = 1.0)
     {
+        if (priceMultiplier <= 0)
+            throw new ArgumentOutOfRangeException(nameof(priceMultiplier), "Multiplier must be positive.");
         var allTypes = Enum.GetValues<ComponentType>();
         var brokenType = allTypes[_random.Next(allTypes.Length)];
 
@@ -39,6 +41,7 @@ public class RepairJobGenerator
         var complaint = complaintOptions[_random.Next(complaintOptions.Length)];
         var customer = CustomerNames[_random.Next(CustomerNames.Length)];
 
-        return new RepairJob(customer, complaint, device, _priceList.GetRepairPrice(brokenType));
+        var price = (int)Math.Round(_priceList.GetRepairPrice(brokenType) * priceMultiplier);
+        return new RepairJob(customer, complaint, device, price);
     }
 }

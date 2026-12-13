@@ -1,4 +1,4 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
 
@@ -34,7 +34,7 @@ public class WorkDay
         _workshop = workshop;
         _generator = generator;
         _random = random;
-        Report = new DayReport(dayNumber);
+        Report = new DayReport(dayNumber, workshop.Reputation);
 
         SpawnCustomer();
     }
@@ -76,6 +76,7 @@ public class WorkDay
         var job = RequireCurrentJob();
         _workshop.CompleteJob(job);
         Report.RecordCompleted(job.Price);
+        _workshop.Reputation.RecordHappyCustomer();
         CurrentJob = null;
     }
 
@@ -83,6 +84,7 @@ public class WorkDay
     {
         RequireCurrentJob();
         Report.RecordTurnedAway();
+        _workshop.Reputation.RecordTurnedAway();
         CurrentJob = null;
     }
 
@@ -107,21 +109,28 @@ public class WorkDay
 
     private void SpawnCustomer()
     {
-        var job = _generator.Generate();
+        var reputation = _workshop.Reputation;
+
+        var job = _generator.Generate(reputation.PriceMultiplier);
         var patience = _random.Next(MinPatience, MaxPatience + 1);
         _queue.Add(new WaitingCustomer(job, CurrentTime, patience));
-        _nextArrivalAt = CurrentTime + _random.Next(MinArrivalGap, MaxArrivalGap + 1);
+
+        var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * reputation.ArrivalGapMultiplier;
+        _nextArrivalAt = CurrentTime + (int)Math.Round(gap);
     }
 
     private void RemoveImpatientCustomers()
     {
         var lost = _queue.RemoveAll(c => c.HasGivenUp(CurrentTime));
         Report.RecordLost(lost);
+        _workshop.Reputation.RecordCustomersGaveUp(lost);
     }
 
     private void SendQueueHome()
     {
-        Report.RecordLost(_queue.Count);
+        var count = _queue.Count;
+        Report.RecordLost(count);
+        _workshop.Reputation.RecordCustomersSentHome(count);
         _queue.Clear();
     }
 

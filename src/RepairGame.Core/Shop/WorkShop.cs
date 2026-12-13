@@ -1,4 +1,4 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 
@@ -9,13 +9,14 @@ public class Workshop
     private readonly PriceList _priceList;
 
     public Wallet Wallet { get; }
+    public Reputation Reputation { get; }
 
-    public Workshop(Wallet wallet, PriceList priceList)
+    public Workshop(Wallet wallet, PriceList priceList, Reputation? reputation = null)
     {
         Wallet = wallet;
         _priceList = priceList;
+        Reputation = reputation ?? new Reputation();
     }
-
     public int GetPartCost(ComponentType type) => _priceList.GetPartCost(type);
 
     public bool CanReplace(RepairJob job, ComponentType type) =>
