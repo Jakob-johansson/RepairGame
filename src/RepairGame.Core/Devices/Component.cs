@@ -1,4 +1,4 @@
-﻿namespace RepairGame.Core.Devices;
+namespace RepairGame.Core.Devices;
 
 public class Component
 {
@@ -17,6 +17,13 @@ public class Component
     {
         IsTested = true;
         return !IsBroken;
+    }
+
+    internal void Break()
+    {
+        IsBroken = true;
+        IsTested = false;
+        IsReplaced = false;
     }
 
     public void Replace()
