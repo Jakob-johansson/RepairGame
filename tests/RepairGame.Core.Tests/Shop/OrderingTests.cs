@@ -27,7 +27,7 @@ public class OrderingTests
     }
 
     [Fact]
-    public void DeliverPendingOrders_AddsPartsToStockAndClearsOrders()
+    public void DeliverPendingOrders_PutsBoxesInStorageNotOnShelf()
     {
         var workshop = CreateWorkshop();
         workshop.OrderParts(PomeloScreen, 2);
@@ -36,7 +36,8 @@ public class OrderingTests
         var delivered = workshop.DeliverPendingOrders();
 
         Assert.Equal(2, delivered.Count);
-        Assert.Equal(3, workshop.Inventory.GetCount(PomeloScreen));
+        Assert.Equal(2, workshop.Storage.Count);
+        Assert.Equal(0, workshop.Inventory.GetCount(PomeloScreen));
         Assert.Empty(workshop.PendingOrders);
     }
 

@@ -8,7 +8,7 @@ using RepairGame.Core.Shop;
 
 public partial class ShopView : Node2D
 {
-    private enum Station { Counter, Shelf, Computer, Bench }
+    private enum Station { Counter, Shelf, Computer, Bench, Storage }
 
     private record StationSpot(Station Station, string Name, float X);
 
@@ -21,13 +21,15 @@ public partial class ShopView : Node2D
     private const float PlayerMinX = 715f;
     private const float PlayerMaxX = 1090f;
     private const float InteractRange = 35f;
+    private const int MaxVisibleBoxes = 8;
 
     private static readonly StationSpot[] Stations =
     {
         new(Station.Counter, "Counter", 725f),
         new(Station.Shelf, "Shelf", 790f),
-        new(Station.Computer, "Computer", 880f),
-        new(Station.Bench, "Bench", 1010f)
+        new(Station.Computer, "Computer", 870f),
+        new(Station.Bench, "Bench", 960f),
+        new(Station.Storage, "Storage", 1070f)
     };
 
     [Export] public float GameMinutesPerSecond { get; set; } = 1f;
@@ -42,6 +44,8 @@ public partial class ShopView : Node2D
     private float _minuteAccumulator;
 
     private Node2D _customerLayer = null!;
+    private Node2D _boxLayer = null!;
+    private int _shownBoxes = -1;
     private CustomerNpc? _counterNpc;
     private PlayerCharacter _player = null!;
 
@@ -56,13 +60,15 @@ public partial class ShopView : Node2D
     private BenchPanel _benchPanel = null!;
     private ShelfPanel _shelfPanel = null!;
     private OrderPanel _orderPanel = null!;
+    private StoragePanel _storagePanel = null!;
 
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
     private VBoxContainer _upgradeList = null!;
 
     private bool IsStationPanelOpen =>
-        _counterPanel.Visible || _benchPanel.Visible || _shelfPanel.Visible || _orderPanel.Visible;
+        _counterPanel.Visible || _benchPanel.Visible || _shelfPanel.Visible
+        || _orderPanel.Visible || _storagePanel.Visible;
 
     public override void _Ready()
     {
@@ -83,6 +89,7 @@ public partial class ShopView : Node2D
         AdvanceTime(delta);
         MovePlayer(delta);
         SyncCustomers();
+        RefreshStorageBoxes();
         UpdateHud();
 
         if (_day.IsOver)
@@ -165,6 +172,9 @@ public partial class ShopView : Node2D
             case Station.Bench:
                 _benchPanel.Open(_day);
                 break;
+            case Station.Storage:
+                _storagePanel.Open(_workshop);
+                break;
         }
     }
 
@@ -174,6 +184,7 @@ public partial class ShopView : Node2D
         _benchPanel.Visible = false;
         _shelfPanel.Visible = false;
         _orderPanel.Visible = false;
+        _storagePanel.Visible = false;
     }
 
     // --- Building the scene ---
@@ -182,7 +193,9 @@ public partial class ShopView : Node2D
     {
         AddRect(new Vector2(0, 80), new Vector2(40, 480), new Color("#2b2f3a"));      // street
         AddRect(new Vector2(40, 80), new Vector2(1072, 440), new Color("#6b5443"));   // wall
+        AddRect(new Vector2(1036, 80), new Vector2(76, 440), new Color("#54402f"));   // storage room
         AddRect(new Vector2(40, 520), new Vector2(1072, 40), new Color("#4a3628"));   // floor
+        AddRect(new Vector2(1030, 80), new Vector2(6, 300), new Color("#3e2e22"));    // storage wall
         AddRect(new Vector2(60, 340), new Vector2(70, 180), new Color("#8a6a4a"));    // door
         AddRect(new Vector2(520, 440), new Vector2(180, 80), new Color("#a67c52"));   // counter
 
@@ -190,16 +203,20 @@ public partial class ShopView : Node2D
         for (var y = 340; y <= 480; y += 45)
             AddRect(new Vector2(760, y), new Vector2(60, 4), new Color("#4a3628"));   // shelf boards
 
-        AddRect(new Vector2(850, 460), new Vector2(60, 60), new Color("#5a4a3a"));    // computer desk
-        AddRect(new Vector2(862, 425), new Vector2(36, 28), new Color("#2b2f3a"));    // monitor
+        AddRect(new Vector2(840, 460), new Vector2(60, 60), new Color("#5a4a3a"));    // computer desk
+        AddRect(new Vector2(852, 425), new Vector2(36, 28), new Color("#2b2f3a"));    // monitor
 
-        AddRect(new Vector2(940, 430), new Vector2(150, 90), new Color("#5c6f7a"));   // bench
+        AddRect(new Vector2(915, 430), new Vector2(95, 90), new Color("#5c6f7a"));    // bench
 
         AddRoomLabel("Door", new Vector2(76, 315));
         AddRoomLabel("Counter", new Vector2(580, 415));
         AddRoomLabel("Shelf", new Vector2(770, 275));
-        AddRoomLabel("Computer", new Vector2(845, 400));
-        AddRoomLabel("Bench", new Vector2(990, 405));
+        AddRoomLabel("Computer", new Vector2(835, 400));
+        AddRoomLabel("Bench", new Vector2(940, 405));
+        AddRoomLabel("Storage", new Vector2(1044, 395));
+
+        _boxLayer = new Node2D();
+        AddChild(_boxLayer);
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
@@ -210,14 +227,16 @@ public partial class ShopView : Node2D
 
     private void AddRect(Vector2 position, Vector2 size, Color color)
     {
-        AddChild(new ColorRect
-        {
-            Position = position,
-            Size = size,
-            Color = color,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        });
+        AddChild(CreateRect(position, size, color));
     }
+
+    private static ColorRect CreateRect(Vector2 position, Vector2 size, Color color) => new()
+    {
+        Position = position,
+        Size = size,
+        Color = color,
+        MouseFilter = Control.MouseFilterEnum.Ignore
+    };
 
     private void AddRoomLabel(string text, Vector2 position)
     {
@@ -266,11 +285,15 @@ public partial class ShopView : Node2D
         _counterPanel.JobFinished += OnJobFinished;
         hud.AddChild(_counterPanel);
 
-        _benchPanel = new BenchPanel { Position = new Vector2(580, 70) };
+        _benchPanel = new BenchPanel { Position = new Vector2(560, 70) };
         hud.AddChild(_benchPanel);
 
         _shelfPanel = new ShelfPanel { Position = new Vector2(440, 70) };
         hud.AddChild(_shelfPanel);
+
+        _storagePanel = new StoragePanel { Position = new Vector2(560, 70) };
+        _storagePanel.Unpacked += message => _messageLabel.Text = message;
+        hud.AddChild(_storagePanel);
 
         BuildSummaryPanel(hud);
 
@@ -347,6 +370,7 @@ public partial class ShopView : Node2D
             : DescribeDeliveries();
 
         SyncCustomers();
+        RefreshStorageBoxes();
         UpdateHud();
     }
 
@@ -392,6 +416,28 @@ public partial class ShopView : Node2D
         }
     }
 
+    private void RefreshStorageBoxes()
+    {
+        var count = _workshop.Storage.Count;
+        if (count == _shownBoxes)
+            return;
+
+        _shownBoxes = count;
+
+        foreach (var child in _boxLayer.GetChildren())
+            child.QueueFree();
+
+        for (var i = 0; i < Mathf.Min(count, MaxVisibleBoxes); i++)
+        {
+            var column = i % 2;
+            var row = i / 2;
+            _boxLayer.AddChild(CreateRect(
+                new Vector2(1048 + column * 30, 494 - row * 26),
+                new Vector2(26, 24),
+                new Color("#c49a5a")));
+        }
+    }
+
     private void OnJobTaken()
     {
         SyncCustomers();
@@ -424,7 +470,7 @@ public partial class ShopView : Node2D
             .GroupBy(o => o.Part)
             .Select(g => $"{g.Sum(o => o.Quantity)}× {g.Key.DisplayName}");
 
-        return $"Delivery arrived: {string.Join(", ", items)}";
+        return $"Delivery in the storage room: {string.Join(", ", items)}";
     }
 
     // --- HUD ---
@@ -439,11 +485,14 @@ public partial class ShopView : Node2D
         _reputationBar.Value = _workshop.Reputation.Value;
         _reputationBar.TooltipText = $"{_workshop.Reputation.Stars:0.0} / 5 stars";
 
+        var boxes = _workshop.Storage.Count;
+
         _hintLabel.Text = _day.CurrentJob is { } job
             ? job.Device.IsWorking
                 ? "Repaired! Hand it back at the counter."
                 : $"Repair the {job.Device.Model.Name} at the bench."
             : _day.CanTakeNextCustomer ? "A customer is waiting. Go to the counter and press E."
+            : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
             : _day.IsClosed ? "The shop is closed."
             : "Waiting for customers...";
     }

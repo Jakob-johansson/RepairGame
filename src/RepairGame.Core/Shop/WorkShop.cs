@@ -12,12 +12,14 @@ public class Workshop
 
     private readonly PriceList _priceList;
     private readonly List<PartOrder> _pendingOrders = new();
+    private readonly List<PartOrder> _storage = new();
 
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
     public Inventory Inventory { get; }
     public ShopUpgrades Upgrades { get; } = new();
     public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
+    public IReadOnlyList<PartOrder> Storage => _storage;
 
     public double PriceMultiplier => Reputation.PriceMultiplier * Upgrades.PriceMultiplier;
     public double ArrivalGapMultiplier => Reputation.ArrivalGapMultiplier * Upgrades.ArrivalGapMultiplier;
@@ -72,14 +74,27 @@ public class Workshop
 
     public IReadOnlyList<PartOrder> DeliverPendingOrders()
     {
-        var delivered = _pendingOrders.ToList();
+      var delivered = _pendingOrders.ToList();
 
-        foreach (var order in delivered)
-            Inventory.Add(order.Part, order.Quantity);
-
+        _storage.AddRange(delivered);
         _pendingOrders.Clear();
         return delivered;
     }
+
+    public void UnpackBox(PartOrder box)
+    {
+        if (!_storage.Remove(box))
+            throw new InvalidOperationException("That box is not in storage");
+
+        Inventory.Add(box.Part, box.Quantity);
+    }
+
+    public void UnpackAll()
+    {
+        foreach (var box in _storage.ToList())
+            UnpackBox(box);
+    }
+
 
     // --- Repairs ---
 
