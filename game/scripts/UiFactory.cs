@@ -19,6 +19,14 @@ public static class UiFactory
         return content;
     }
 
+    public static ColorRect CreateRect(Vector2 position, Vector2 size, Color color) => new()
+    {
+        Position = position,
+        Size = size,
+        Color = color,
+        MouseFilter = Control.MouseFilterEnum.Ignore
+    };
+
     public static Label CreateLabel(string text = "", int fontSize = 16)
     {
         var label = new Label { Text = text };

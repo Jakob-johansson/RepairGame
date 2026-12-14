@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ddpwujtfeak7d"]
+
+[ext_resource type="Script" uid="uid://bpc5teelqjh85" path="res://scripts/StorageView.cs" id="1_ntrfx"]
+
+[node name="StorageView" type="Node2D" unique_id=1580136857]
+script = ExtResource("1_ntrfx")
