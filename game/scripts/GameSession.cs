@@ -52,7 +52,11 @@ public partial class GameSession : Node
         if (Day.IsOver || IsTransitioning)
             return;
 
-        _minuteAccumulator += (float)delta * GameMinutesPerSecond;
+        var speed = OS.IsDebugBuild() && Input.IsActionPressed("fast_forward")
+         ? GameMinutesPerSecond * 20
+         : GameMinutesPerSecond;
+
+        _minuteAccumulator += (float)delta * speed;
         var minutes = (int)_minuteAccumulator;
 
         if(minutes > 0)
