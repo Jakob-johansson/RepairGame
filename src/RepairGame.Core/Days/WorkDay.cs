@@ -1,5 +1,6 @@
 using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Repairs;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
 
@@ -61,7 +62,9 @@ public class WorkDay
     }
 
     public bool TestComponent(ComponentType type) =>
-        RequireCurrentJob().Device.TestComponent(type);
+     RequireCurrentJob().Device.TestComponent(type);
+
+    public RepairBench OpenBench() => new(RequireCurrentJob(), _workshop, _random);
 
     public int GetStock(ComponentType type) =>
         _workshop.Inventory.GetCount(PartKey.For(RequireCurrentJob().Device.Model, type));

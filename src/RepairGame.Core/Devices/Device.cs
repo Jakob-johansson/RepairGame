@@ -5,8 +5,9 @@ public class Device
     private readonly List<Component> _components;
 
     public DeviceModel Model { get; }
+    public DeviceAssembly Assembly { get; } = new();
     public IReadOnlyList<Component> Components => _components;
-    public bool IsWorking => _components.All(c => !c.IsBroken);
+    public bool IsWorking => _components.All(c => !c.IsBroken) && Assembly.IsClosed;
 
     public Device(DeviceModel model, IEnumerable<Component> components)
     {
