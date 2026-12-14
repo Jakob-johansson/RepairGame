@@ -28,17 +28,13 @@ public class Inventory
 
     public void Add(PartKey part, int quantity)
     {
-        if(quantity <= 0)
-        
-            throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive");
-        
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive.");
 
         if (!part.Model.Components.Contains(part.Component))
-        
             throw new ArgumentException($"{part.Model.Name} has no {part.Component}.", nameof(part));
 
         _stock[part] = GetCount(part) + quantity;
-        
     }
 
     public void Take(PartKey part)
