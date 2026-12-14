@@ -15,7 +15,8 @@ public class RepairJobGenerator
         [ComponentType.Battery] = new[] { "It dies after an hour.", "It shuts off at 30%." },
         [ComponentType.Screen] = new[] { "The screen flickers.", "Half the screen is black." },
         [ComponentType.ChargingPort] = new[] { "It won't charge.", "I have to hold the cable at an angle." },
-        [ComponentType.Motherboard] = new[] { "It won't turn on at all.", "It restarts randomly." }
+        [ComponentType.Motherboard] = new[] { "It won't turn on at all.", "It restarts randomly." },
+        [ComponentType.Camera] = new[] { "All my photos are blurry.", "The camera app just shows black." }
     };
 
     private readonly Random _random;
@@ -31,17 +32,16 @@ public class RepairJobGenerator
     {
         if (priceMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(priceMultiplier), "Multiplier must be positive.");
-        var allTypes = Enum.GetValues<ComponentType>();
-        var brokenType = allTypes[_random.Next(allTypes.Length)];
 
-        var components = allTypes.Select(type => new Component(type, isBroken: type == brokenType));
-        var device = new Device("Fyxa 3", components);
+        var model = DeviceCatalog.All[_random.Next(DeviceCatalog.All.Count)];
+        var brokenType = model.Components[_random.Next(model.Components.Count)];
+        var device = Device.CreateWithFault(model, brokenType);
 
         var complaintOptions = Complaints[brokenType];
         var complaint = complaintOptions[_random.Next(complaintOptions.Length)];
         var customer = CustomerNames[_random.Next(CustomerNames.Length)];
 
-        var price = (int)Math.Round(_priceList.GetRepairPrice(brokenType) * priceMultiplier);
+        var price = (int)Math.Round(_priceList.GetRepairPrice(model, brokenType) * priceMultiplier);
         return new RepairJob(customer, complaint, device, price);
     }
 }

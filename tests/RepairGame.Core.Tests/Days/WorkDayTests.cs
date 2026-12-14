@@ -112,13 +112,14 @@ public class WorkDayTests
         day.TakeNextCustomer();
         var job = day.CurrentJob!;
         var brokenType = job.Device.Components.Single(c => c.IsBroken).Type;
+        var partCost = day.GetPartCost(brokenType);
 
         day.ReplaceComponent(brokenType);
         day.CompleteCurrentJob();
 
         Assert.Equal(job.Price, day.Report.Earned);
-        Assert.Equal(day.GetPartCost(brokenType), day.Report.PartsCost);
-        Assert.Equal(job.Price - day.GetPartCost(brokenType), day.Report.Profit);
+        Assert.Equal(partCost, day.Report.PartsCost);
+        Assert.Equal(job.Price - partCost, day.Report.Profit);
         Assert.Equal(1, day.Report.CompletedJobs);
         Assert.Null(day.CurrentJob);
     }

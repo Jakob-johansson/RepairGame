@@ -1,24 +1,36 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 
 namespace RepairGame.Core.Tests.Economy;
 
 public class PriceListTests
 {
-    public static TheoryData<ComponentType> AllComponentTypes()
+    public static TheoryData<string, ComponentType> AllParts()
     {
-        var data = new TheoryData<ComponentType>();
-        foreach (var type in Enum.GetValues<ComponentType>())
-            data.Add(type);
+        var data = new TheoryData<string, ComponentType>();
+        foreach (var model in DeviceCatalog.All)
+            foreach (var type in model.Components)
+                data.Add(model.Id, type);
         return data;
     }
 
     [Theory]
-    [MemberData(nameof(AllComponentTypes))]
-    public void Default_RepairPriceIsHigherThanPartCost(ComponentType type)
+    [MemberData(nameof(AllParts))]
+    public void Default_RepairPriceIsHigherThanPartCost(string modelId, ComponentType type)
+    {
+        var prices = PriceList.Default();
+        var model = DeviceCatalog.Get(modelId);
+
+        Assert.True(prices.GetRepairPrice(model, type) > prices.GetPartCost(model, type));
+    }
+
+    [Fact]
+    public void FlagshipParts_CostMoreThanBudgetParts()
     {
         var prices = PriceList.Default();
 
-        Assert.True(prices.GetRepairPrice(type) > prices.GetPartCost(type));
+        Assert.True(
+            prices.GetPartCost(DeviceCatalog.Qelvo4Pro, ComponentType.Screen) >
+            prices.GetPartCost(DeviceCatalog.Qelvo3, ComponentType.Screen));
     }
 }

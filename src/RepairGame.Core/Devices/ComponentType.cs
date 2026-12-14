@@ -1,9 +1,10 @@
-﻿namespace RepairGame.Core.Devices;
+namespace RepairGame.Core.Devices;
 
 public enum ComponentType
 {
     Battery,
     Screen, 
     ChargingPort,
-    Motherboard
+    Motherboard,
+    Camera
 }

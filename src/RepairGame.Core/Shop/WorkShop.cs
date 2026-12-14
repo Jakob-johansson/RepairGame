@@ -22,16 +22,16 @@ public class Workshop
         Reputation = reputation ?? new Reputation();
     }
 
-    public int GetPartCost(ComponentType type) =>
-        (int)Math.Round(_priceList.GetPartCost(type) * Upgrades.PartCostMultiplier);
+    public int GetPartCost(DeviceModel model, ComponentType type) =>
+    (int)Math.Round(_priceList.GetPartCost(model, type) * Upgrades.PartCostMultiplier);
 
     public bool CanReplace(RepairJob job, ComponentType type) =>
         !job.Device.GetComponent(type).IsReplaced
-        && Wallet.CanAfford(GetPartCost(type));
+        && Wallet.CanAfford(GetPartCost(job.Device.Model, type));
 
     public void ReplaceComponent(RepairJob job, ComponentType type)
     {
-        var cost = GetPartCost(type);
+        var cost = GetPartCost(job.Device.Model, type);
 
         if (!Wallet.CanAfford(cost))
             throw new InvalidOperationException("Not enough money for that part.");

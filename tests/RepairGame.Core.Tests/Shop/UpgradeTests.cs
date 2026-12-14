@@ -70,11 +70,13 @@ public class UpgradeTests
     public void BulkSupplier_MakesPartsCheaper()
     {
         var workshop = CreateWorkshop();
-        var before = workshop.GetPartCost(ComponentType.Battery);
+        var before = workshop.GetPartCost(DeviceCatalog.PomeloX, ComponentType.Battery);
 
         workshop.BuyUpgrade(UpgradeType.BulkSupplier);
 
-        Assert.Equal((int)Math.Round(before * 0.8), workshop.GetPartCost(ComponentType.Battery));
+        Assert.Equal(
+            (int)Math.Round(before * 0.8),
+            workshop.GetPartCost(DeviceCatalog.PomeloX, ComponentType.Battery));
     }
 
     [Fact]
