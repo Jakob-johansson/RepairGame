@@ -9,16 +9,18 @@ public partial class GameSession : Node
 {
     public const string ShopScene = "res://scenes/shop_view.tscn";
     public const string StorageScene = "res://scenes/storage_view.tscn";
+    public const string BenchScene = "res://scenes/bench_view.tscn";
 
     public const string FromShop = "from_shop";
     public const string FromStorage = "from_storage";
+    public const string FromBench = "from_bench";
 
     private const int StartingBalance = 1000;
     private const float FadeSeconds = 0.25f;
 
     public static GameSession Instance { get; private set; } = null!;
 
-    public float GameMinutesPerSecond { get; set; } = 20f;
+    public float GameMinutesPerSecond { get; set; } = 1f;
 
     private readonly System.Random _random = new();
     private RepairJobGenerator _generator = null!;

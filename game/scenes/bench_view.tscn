@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://becl3vvsehhrw"]
+
+[ext_resource type="Script" uid="uid://rwc4fcln706e" path="res://scripts/BenchView.cs" id="1_mxty2"]
+
+[node name="BenchView" type="Node2D" unique_id=1387141024]
+script = ExtResource("1_mxty2")
