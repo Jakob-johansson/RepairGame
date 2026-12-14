@@ -8,12 +8,27 @@ using RepairGame.Core.Shop;
 
 public partial class ShopView : Node2D
 {
+    private enum Station { Counter, Shelf, Computer, Bench }
+
+    private record StationSpot(Station Station, string Name, float X);
+
     private const int StartingBalance = 1000;
     private const float FloorY = 520f;
     private const float SpawnX = -40f;
     private const float QueueStartX = 420f;
     private const float QueueSpacing = 60f;
     private const float CounterCustomerX = 490f;
+    private const float PlayerMinX = 715f;
+    private const float PlayerMaxX = 1090f;
+    private const float InteractRange = 35f;
+
+    private static readonly StationSpot[] Stations =
+    {
+        new(Station.Counter, "Counter", 725f),
+        new(Station.Shelf, "Shelf", 790f),
+        new(Station.Computer, "Computer", 880f),
+        new(Station.Bench, "Bench", 1010f)
+    };
 
     [Export] public float GameMinutesPerSecond { get; set; } = 1f;
 
@@ -28,6 +43,7 @@ public partial class ShopView : Node2D
 
     private Node2D _customerLayer = null!;
     private CustomerNpc? _counterNpc;
+    private PlayerCharacter _player = null!;
 
     private Label _dayLabel = null!;
     private Label _clockLabel = null!;
@@ -35,11 +51,18 @@ public partial class ShopView : Node2D
     private ProgressBar _reputationBar = null!;
     private Label _hintLabel = null!;
     private Label _messageLabel = null!;
+
+    private CounterPanel _counterPanel = null!;
     private BenchPanel _benchPanel = null!;
+    private ShelfPanel _shelfPanel = null!;
     private OrderPanel _orderPanel = null!;
+
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
     private VBoxContainer _upgradeList = null!;
+
+    private bool IsStationPanelOpen =>
+        _counterPanel.Visible || _benchPanel.Visible || _shelfPanel.Visible || _orderPanel.Visible;
 
     public override void _Ready()
     {
@@ -57,15 +80,8 @@ public partial class ShopView : Node2D
         if (_summaryPanel.Visible)
             return;
 
-        _minuteAccumulator += (float)delta * GameMinutesPerSecond;
-        var minutes = (int)_minuteAccumulator;
-
-        if (minutes > 0)
-        {
-            _minuteAccumulator -= minutes;
-            _day.Advance(minutes);
-        }
-
+        AdvanceTime(delta);
+        MovePlayer(delta);
         SyncCustomers();
         UpdateHud();
 
@@ -75,16 +91,92 @@ public partial class ShopView : Node2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        if (_summaryPanel.Visible)
             return;
 
-        if (_summaryPanel.Visible || !_day.CanTakeNextCustomer)
-            return;
+        if (@event.IsActionPressed("interact"))
+        {
+            if (IsStationPanelOpen)
+                CloseStationPanels();
+            else
+                Interact();
 
-        var firstInLine = _day.Queue[0];
-        if (_waiting.TryGetValue(firstInLine, out var npc) && npc.ContainsPoint(GetGlobalMousePosition()))
-            TakeNextCustomer();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event.IsActionPressed("cancel"))
+        {
+            CloseStationPanels();
+            GetViewport().SetInputAsHandled();
+        }
     }
+
+    // --- Time and movement ---
+
+    private void AdvanceTime(double delta)
+    {
+        _minuteAccumulator += (float)delta * GameMinutesPerSecond;
+        var minutes = (int)_minuteAccumulator;
+
+        if (minutes > 0)
+        {
+            _minuteAccumulator -= minutes;
+            _day.Advance(minutes);
+        }
+    }
+
+    private void MovePlayer(double delta)
+    {
+        if (IsStationPanelOpen)
+        {
+            _player.SetPrompt("");
+            return;
+        }
+
+        var direction = Input.GetAxis("move_left", "move_right");
+        _player.Walk(direction, (float)delta, PlayerMinX, PlayerMaxX);
+
+        var spot = NearestStation();
+        _player.SetPrompt(spot is null ? "" : $"[E] {spot.Name}");
+    }
+
+    private StationSpot? NearestStation() =>
+        Stations
+            .Where(s => Mathf.Abs(s.X - _player.Position.X) <= InteractRange)
+            .OrderBy(s => Mathf.Abs(s.X - _player.Position.X))
+            .FirstOrDefault();
+
+    private void Interact()
+    {
+        var spot = NearestStation();
+        if (spot is null)
+            return;
+
+        switch (spot.Station)
+        {
+            case Station.Counter:
+                _counterPanel.Open(_day);
+                break;
+            case Station.Shelf:
+                _shelfPanel.Open(_workshop);
+                break;
+            case Station.Computer:
+                _orderPanel.Open(_workshop, _day);
+                break;
+            case Station.Bench:
+                _benchPanel.Open(_day);
+                break;
+        }
+    }
+
+    private void CloseStationPanels()
+    {
+        _counterPanel.Visible = false;
+        _benchPanel.Visible = false;
+        _shelfPanel.Visible = false;
+        _orderPanel.Visible = false;
+    }
+
+    // --- Building the scene ---
 
     private void BuildRoom()
     {
@@ -93,18 +185,27 @@ public partial class ShopView : Node2D
         AddRect(new Vector2(40, 520), new Vector2(1072, 40), new Color("#4a3628"));   // floor
         AddRect(new Vector2(60, 340), new Vector2(70, 180), new Color("#8a6a4a"));    // door
         AddRect(new Vector2(520, 440), new Vector2(180, 80), new Color("#a67c52"));   // counter
-        AddRect(new Vector2(860, 430), new Vector2(220, 90), new Color("#5c6f7a"));   // bench
 
-        AddRect(new Vector2(745, 460), new Vector2(30, 60), new Color("#d9d9d9"));    // you
-        AddRect(new Vector2(748, 434), new Vector2(24, 24), new Color("#e0b48a"));
+        AddRect(new Vector2(760, 300), new Vector2(60, 220), new Color("#7a5c3e"));   // shelf
+        for (var y = 340; y <= 480; y += 45)
+            AddRect(new Vector2(760, y), new Vector2(60, 4), new Color("#4a3628"));   // shelf boards
+
+        AddRect(new Vector2(850, 460), new Vector2(60, 60), new Color("#5a4a3a"));    // computer desk
+        AddRect(new Vector2(862, 425), new Vector2(36, 28), new Color("#2b2f3a"));    // monitor
+
+        AddRect(new Vector2(940, 430), new Vector2(150, 90), new Color("#5c6f7a"));   // bench
 
         AddRoomLabel("Door", new Vector2(76, 315));
         AddRoomLabel("Counter", new Vector2(580, 415));
-        AddRoomLabel("You", new Vector2(746, 405));
-        AddRoomLabel("Bench", new Vector2(945, 405));
+        AddRoomLabel("Shelf", new Vector2(770, 275));
+        AddRoomLabel("Computer", new Vector2(845, 400));
+        AddRoomLabel("Bench", new Vector2(990, 405));
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
+
+        _player = new PlayerCharacter { Position = new Vector2(Stations[0].X, FloorY) };
+        AddChild(_player);
     }
 
     private void AddRect(Vector2 position, Vector2 size, Color color)
@@ -120,8 +221,8 @@ public partial class ShopView : Node2D
 
     private void AddRoomLabel(string text, Vector2 position)
     {
-        var label = new Label { Text = text, Position = position };
-        label.AddThemeFontSizeOverride("font_size", 14);
+        var label = UiFactory.CreateLabel(text, 14);
+        label.Position = position;
         AddChild(label);
     }
 
@@ -134,16 +235,13 @@ public partial class ShopView : Node2D
         header.AddThemeConstantOverride("separation", 32);
         hud.AddChild(header);
 
-        _dayLabel = CreateLabel(18);
-        _clockLabel = CreateLabel(18);
-        _balanceLabel = CreateLabel(18);
+        _dayLabel = UiFactory.CreateLabel(fontSize: 18);
+        _clockLabel = UiFactory.CreateLabel(fontSize: 18);
+        _balanceLabel = UiFactory.CreateLabel(fontSize: 18);
         header.AddChild(_dayLabel);
         header.AddChild(_clockLabel);
         header.AddChild(_balanceLabel);
-
-        var reputationLabel = CreateLabel(18);
-        reputationLabel.Text = "Reputation";
-        header.AddChild(reputationLabel);
+        header.AddChild(UiFactory.CreateLabel("Reputation", 18));
 
         _reputationBar = new ProgressBar
         {
@@ -155,26 +253,38 @@ public partial class ShopView : Node2D
         };
         header.AddChild(_reputationBar);
 
-        var partsButton = new Button { Text = "Parts & orders" };
-        partsButton.Pressed += () => _orderPanel.Open(_workshop, _day);
-        header.AddChild(partsButton);
-
-        _hintLabel = CreateLabel(16);
+        _hintLabel = UiFactory.CreateLabel();
         _hintLabel.Position = new Vector2(40, 572);
         hud.AddChild(_hintLabel);
 
-        _messageLabel = CreateLabel(16);
+        _messageLabel = UiFactory.CreateLabel();
         _messageLabel.Position = new Vector2(40, 602);
         hud.AddChild(_messageLabel);
 
-        _benchPanel = new BenchPanel
-        {
-            Position = new Vector2(600, 70),
-            CustomMinimumSize = new Vector2(520, 0)
-        };
-        _benchPanel.JobFinished += OnJobFinished;
+        _counterPanel = new CounterPanel { Position = new Vector2(440, 70) };
+        _counterPanel.JobTaken += OnJobTaken;
+        _counterPanel.JobFinished += OnJobFinished;
+        hud.AddChild(_counterPanel);
+
+        _benchPanel = new BenchPanel { Position = new Vector2(580, 70) };
         hud.AddChild(_benchPanel);
 
+        _shelfPanel = new ShelfPanel { Position = new Vector2(440, 70) };
+        hud.AddChild(_shelfPanel);
+
+        BuildSummaryPanel(hud);
+
+        _orderPanel = new OrderPanel
+        {
+            Position = new Vector2(236, 60),
+            CustomMinimumSize = new Vector2(680, 0)
+        };
+        _orderPanel.OrderPlaced += OnOrderPlaced;
+        hud.AddChild(_orderPanel);
+    }
+
+    private void BuildSummaryPanel(CanvasLayer hud)
+    {
         _summaryPanel = new PanelContainer
         {
             Position = new Vector2(276, 60),
@@ -192,38 +302,29 @@ public partial class ShopView : Node2D
         summaryBox.AddThemeConstantOverride("separation", 16);
         summaryMargin.AddChild(summaryBox);
 
-        _summaryLabel = CreateLabel(20);
+        _summaryLabel = UiFactory.CreateLabel(fontSize: 20);
         summaryBox.AddChild(_summaryLabel);
 
-        var upgradesTitle = CreateLabel(18);
-        upgradesTitle.Text = "Shop upgrades";
-        summaryBox.AddChild(upgradesTitle);
+        summaryBox.AddChild(UiFactory.CreateLabel("Shop upgrades", 18));
 
         _upgradeList = new VBoxContainer();
         _upgradeList.AddThemeConstantOverride("separation", 6);
         summaryBox.AddChild(_upgradeList);
 
+        var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", 12);
+        summaryBox.AddChild(actions);
+
+        var orderButton = new Button { Text = "Order parts" };
+        orderButton.Pressed += () => _orderPanel.Open(_workshop, _day);
+        actions.AddChild(orderButton);
+
         var nextDayButton = new Button { Text = "Start next day" };
         nextDayButton.Pressed += StartNextDay;
-        summaryBox.AddChild(nextDayButton);
-
-        _orderPanel = new OrderPanel
-        {
-            Position = new Vector2(236, 60),
-            CustomMinimumSize = new Vector2(680, 0)
-        };
-        _orderPanel.OrderPlaced += OnOrderPlaced;
-        hud.AddChild(_orderPanel);
-        nextDayButton.Pressed += StartNextDay;
-        summaryBox.AddChild(nextDayButton);
+        actions.AddChild(nextDayButton);
     }
 
-    private static Label CreateLabel(int fontSize)
-    {
-        var label = new Label();
-        label.AddThemeFontSizeOverride("font_size", fontSize);
-        return label;
-    }
+    // --- Day flow ---
 
     private void StartNextDay()
     {
@@ -238,10 +339,11 @@ public partial class ShopView : Node2D
         _minuteAccumulator = 0;
 
         _summaryPanel.Visible = false;
-        _benchPanel.Visible = false;
-        _orderPanel.Visible = false;
+        CloseStationPanels();
+        _player.Position = new Vector2(Stations[0].X, FloorY);
+
         _messageLabel.Text = _dayNumber == 1
-            ? "Dad's old shop is open! Check the parts shelf before you start."
+            ? "Dad's old shop is open! A/D to walk, E to interact, Esc to close."
             : DescribeDeliveries();
 
         SyncCustomers();
@@ -290,12 +392,10 @@ public partial class ShopView : Node2D
         }
     }
 
-    private void TakeNextCustomer()
+    private void OnJobTaken()
     {
-        _day.TakeNextCustomer();
         SyncCustomers();
-        _benchPanel.Open(_day);
-        _messageLabel.Text = "";
+        _messageLabel.Text = "Got it. Take the device to the bench.";
     }
 
     private void OnJobFinished(bool completed, int payment)
@@ -307,6 +407,28 @@ public partial class ShopView : Node2D
             : "The customer left grumbling...";
     }
 
+    private void OnOrderPlaced(string message)
+    {
+        _messageLabel.Text = message;
+
+        if (_summaryPanel.Visible)
+            ShowSummary();
+    }
+
+    private string DescribeDeliveries()
+    {
+        if (_day.DeliveredThisMorning.Count == 0)
+            return "A new day at the shop. No deliveries today.";
+
+        var items = _day.DeliveredThisMorning
+            .GroupBy(o => o.Part)
+            .Select(g => $"{g.Sum(o => o.Quantity)}× {g.Key.DisplayName}");
+
+        return $"Delivery arrived: {string.Join(", ", items)}";
+    }
+
+    // --- HUD ---
+
     private void UpdateHud()
     {
         _dayLabel.Text = $"Day {_dayNumber}";
@@ -317,12 +439,37 @@ public partial class ShopView : Node2D
         _reputationBar.Value = _workshop.Reputation.Value;
         _reputationBar.TooltipText = $"{_workshop.Reputation.Stars:0.0} / 5 stars";
 
-        _hintLabel.Text =
-            _day.CurrentJob is not null ? "" :
-            _day.CanTakeNextCustomer ? "Click the first customer in line to take their job." :
-            _day.IsClosed ? "The shop is closed." :
-            "Waiting for customers...";
+        _hintLabel.Text = _day.CurrentJob is { } job
+            ? job.Device.IsWorking
+                ? "Repaired! Hand it back at the counter."
+                : $"Repair the {job.Device.Model.Name} at the bench."
+            : _day.CanTakeNextCustomer ? "A customer is waiting. Go to the counter and press E."
+            : _day.IsClosed ? "The shop is closed."
+            : "Waiting for customers...";
     }
+
+    // --- End of day ---
+
+    private void ShowSummary()
+    {
+        var report = _day.Report;
+
+        CloseStationPanels();
+        _summaryPanel.Visible = true;
+        _summaryLabel.Text =
+            $"Day {report.DayNumber} is over\n\n" +
+            $"Repairs completed: {report.CompletedJobs}\n" +
+            $"Earned: {report.Earned} kr\n" +
+            $"Spent on parts: {report.PartsCost} kr\n" +
+            $"Profit: {report.Profit} kr\n\n" +
+            $"Customers who gave up: {report.LostCustomers}\n" +
+            $"Turned away: {report.TurnedAway}\n" +
+            $"Reputation: {FormatChange(report.ReputationChange)} (now {_workshop.Reputation.Value}/100)\n\n" +
+            $"Cash: {_workshop.Wallet.Balance} kr";
+
+        RefreshUpgrades();
+    }
+
     private void RefreshUpgrades()
     {
         foreach (var child in _upgradeList.GetChildren())
@@ -365,45 +512,6 @@ public partial class ShopView : Node2D
         ShowSummary();
     }
 
-    private string DescribeDeliveries()
-    {
-        if (_day.DeliveredThisMorning.Count == 0)
-            return "A new day at the shop. No deliveries today.";
-
-        var items = _day.DeliveredThisMorning
-            .GroupBy(o => o.Part)
-            .Select(g => $"{g.Sum(o => o.Quantity)}× {g.Key.DisplayName}");
-
-        return $"Delivery arrived: {string.Join(", ", items)}";
-    }
-
-    private void OnOrderPlaced(string message)
-    {
-        _messageLabel.Text = message;
-
-        if (_summaryPanel.Visible)
-            ShowSummary();
-    }
-
     private static string FormatChange(int change) =>
-    change > 0 ? $"+{change}" : change.ToString();
-    private void ShowSummary()
-    {
-        var report = _day.Report;
-
-        _benchPanel.Visible = false;
-        _summaryPanel.Visible = true;
-        _summaryLabel.Text =
-            $"Day {report.DayNumber} is over\n\n" +
-            $"Repairs completed: {report.CompletedJobs}\n" +
-            $"Earned: {report.Earned} kr\n" +
-            $"Spent on parts: {report.PartsCost} kr\n" +
-            $"Profit: {report.Profit} kr\n\n" +
-            $"Customers who gave up: {report.LostCustomers}\n" +
-            $"Turned away: {report.TurnedAway}\n" +
-            $"Reputation: {FormatChange(report.ReputationChange)} (now {_workshop.Reputation.Value}/100)\n\n" +
-            $"Cash: {_workshop.Wallet.Balance} kr";
-
-        RefreshUpgrades();
-    }
+        change > 0 ? $"+{change}" : change.ToString();
 }

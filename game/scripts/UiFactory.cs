@@ -1,0 +1,28 @@
+using Godot;
+
+public static class UiFactory
+{
+    public static VBoxContainer CreatePanelContent(PanelContainer panel, string title, int margin = 16)
+    {
+        var marginBox = new MarginContainer();
+        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
+            marginBox.AddThemeConstantOverride(side, margin);
+        panel.AddChild(marginBox);
+
+        var content = new VBoxContainer();
+        content.AddThemeConstantOverride("separation", 12);
+        marginBox.AddChild(content);
+
+        content.AddChild(CreateLabel(title, 14));
+        content.AddChild(CreateLabel("E / Esc to close", 12));
+
+        return content;
+    }
+
+    public static Label CreateLabel(string text = "", int fontSize = 16)
+    {
+        var label = new Label { Text = text };
+        label.AddThemeFontSizeOverride("font_size", fontSize);
+        return label;
+    }
+}
