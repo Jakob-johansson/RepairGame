@@ -60,7 +60,8 @@ public class WorkDay
     public bool TestComponent(ComponentType type) =>
         RequireCurrentJob().Device.TestComponent(type);
 
-    public int GetPartCost(ComponentType type) => _workshop.GetPartCost(type);
+    public int GetPartCost(ComponentType type) =>
+     _workshop.GetPartCost(RequireCurrentJob().Device.Model, type);
 
     public bool CanReplace(ComponentType type) =>
         CurrentJob is not null && _workshop.CanReplace(CurrentJob, type);
@@ -68,7 +69,7 @@ public class WorkDay
     public void ReplaceComponent(ComponentType type)
     {
         _workshop.ReplaceComponent(RequireCurrentJob(), type);
-        Report.RecordPartBought(_workshop.GetPartCost(type));
+        Report.RecordPartBought(GetPartCost(type));
     }
 
     public void CompleteCurrentJob()

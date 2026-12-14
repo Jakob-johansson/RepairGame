@@ -76,7 +76,7 @@ public partial class BenchPanel : PanelContainer
         if (job is null)
             return;
 
-        _customerLabel.Text = $"{job.CustomerName}: \"{job.Complaint}\"";
+        _customerLabel.Text = $"{job.CustomerName} ({job.Device.Model.Name}): \"{job.Complaint}\"";
         _priceLabel.Text = $"Customer pays: {job.Price} kr";
 
         foreach (var child in _componentList.GetChildren())

@@ -60,6 +60,7 @@ Opens when working on a device. This is where the hands-on repair happens.
 - [x] Shop view with customers walking in, queuing and leaving
 - [x] Reputation affecting customer flow and prices
 - [x] Shop upgrades bought between days
+- [x] Device models with categories and price tiers (3 phones to start)
 
 ## Roadmap
 

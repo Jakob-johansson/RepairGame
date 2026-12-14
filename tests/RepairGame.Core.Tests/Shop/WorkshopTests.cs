@@ -1,4 +1,4 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
@@ -10,7 +10,7 @@ public class WorkshopTests
     private static RepairJob CreateJobWithBrokenBattery() => new(
         "Kevin",
         "It dies after an hour.",
-        new Device("Fyxa 3", new[]
+        new Device(DeviceCatalog.PomeloX, new[]
         {
             new Component(ComponentType.Battery, isBroken: true),
             new Component(ComponentType.Screen)

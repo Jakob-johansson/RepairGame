@@ -1,4 +1,4 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 
 namespace RepairGame.Core.Tests.Jobs;
@@ -8,7 +8,7 @@ public class RepairJobTests
     private static RepairJob CreateJobWithBrokenScreen() => new(
         "Agneta",
         "The screen flickers.",
-        new Device("Fyxa 3", new[]
+        new Device(DeviceCatalog.PomeloX, new[]
         {
             new Component(ComponentType.Screen, isBroken: true),
             new Component(ComponentType.Battery)

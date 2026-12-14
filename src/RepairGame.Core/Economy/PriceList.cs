@@ -1,27 +1,42 @@
-﻿using RepairGame.Core.Devices;
+using RepairGame.Core.Devices;
 
 namespace RepairGame.Core.Economy;
 
 public class PriceList
 {
-    private readonly Dictionary<ComponentType, (int PartCost, int RepairPrice)> _prices;
+    private readonly Dictionary<ComponentType, (int PartCost, int RepairPrice)> _basePrices;
+    private readonly Dictionary<PriceTier, double> _tierMultipliers;
 
-    public PriceList(Dictionary<ComponentType, (int PartCost, int RepairPrice)> prices)
+    public PriceList(
+        Dictionary<ComponentType, (int PartCost, int RepairPrice)> basePrices,
+        Dictionary<PriceTier, double> tierMultipliers)
     {
-        _prices = prices;
+        _basePrices = basePrices;
+        _tierMultipliers = tierMultipliers;
     }
 
-    public static PriceList Default() => new(new()
-    {
-        [ComponentType.Battery]      = (150, 399),
-        [ComponentType.Screen]       = (400, 899),
-        [ComponentType.ChargingPort] = (100, 349),
-        [ComponentType.Motherboard]  = (900, 1799)
-    });
+    public static PriceList Default() => new(
+        new()
+        {
+            [ComponentType.Battery] = (150, 399),
+            [ComponentType.Screen] = (400, 899),
+            [ComponentType.ChargingPort] = (100, 349),
+            [ComponentType.Motherboard] = (900, 1799),
+            [ComponentType.Camera] = (250, 599)
+        },
+        new()
+        {
+            [PriceTier.Budget] = 0.7,
+            [PriceTier.Mid] = 1.0,
+            [PriceTier.Flagship] = 1.6
+        });
 
-    public int GetPartCost(ComponentType type) => _prices[type].PartCost;
+    public int GetPartCost(DeviceModel model, ComponentType type) =>
+        Scale(_basePrices[type].PartCost, model.Tier);
 
-    public int GetRepairPrice(ComponentType type) => _prices[type].RepairPrice;
+    public int GetRepairPrice(DeviceModel model, ComponentType type) =>
+        Scale(_basePrices[type].RepairPrice, model.Tier);
 
-
+    private int Scale(int price, PriceTier tier) =>
+        (int)Math.Round(price * _tierMultipliers[tier]);
 }

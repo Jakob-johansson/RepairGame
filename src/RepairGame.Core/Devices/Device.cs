@@ -1,17 +1,32 @@
-﻿namespace RepairGame.Core.Devices;
+namespace RepairGame.Core.Devices;
 
 public class Device
 {
     private readonly List<Component> _components;
 
-    public string Model { get; }
+    public DeviceModel Model { get; }
     public IReadOnlyList<Component> Components => _components;
     public bool IsWorking => _components.All(c => !c.IsBroken);
 
-    public Device(string model, IEnumerable<Component> components)
+    public Device(DeviceModel model, IEnumerable<Component> components)
     {
         Model = model;
         _components = components.ToList();
+
+        var unknown = _components.FirstOrDefault(c => !model.Components.Contains(c.Type));
+        if (unknown is not null)
+            throw new ArgumentException($"{model.Name} has no {unknown.Type}.", nameof(components));
+    }
+
+    public static Device CreateWithFault(DeviceModel model, ComponentType faultyComponent)
+    {
+        if (!model.Components.Contains(faultyComponent))
+            throw new ArgumentException($"{model.Name} has no {faultyComponent}.", nameof(faultyComponent));
+
+        var components = model.Components
+            .Select(type => new Component(type, isBroken: type == faultyComponent));
+
+        return new Device(model, components);
     }
 
     public bool TestComponent(ComponentType type) => GetComponent(type).Test();
@@ -20,5 +35,5 @@ public class Device
 
     public Component GetComponent(ComponentType type) =>
         _components.FirstOrDefault(c => c.Type == type)
-            ?? throw new InvalidOperationException($"{Model} has no {type}.");
+            ?? throw new InvalidOperationException($"{Model.Name} has no {type}.");
 }
