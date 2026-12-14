@@ -15,6 +15,7 @@ public partial class ShopView : Node2D
     private const float PlayerMaxX = 1090f;
     private const float CounterX = 725f;
     private const float StorageDoorX = 1070f;
+    private const float BenchX = 960f;
 
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
@@ -25,7 +26,6 @@ public partial class ShopView : Node2D
     private Interaction[] _interactions = null!;
 
     private CounterPanel _counterPanel = null!;
-    private BenchPanel _benchPanel = null!;
     private ShelfPanel _shelfPanel = null!;
     private OrderPanel _orderPanel = null!;
 
@@ -36,15 +36,19 @@ public partial class ShopView : Node2D
     private static GameSession Session => GameSession.Instance;
 
     private bool IsStationPanelOpen =>
-        _counterPanel.Visible || _benchPanel.Visible || _shelfPanel.Visible || _orderPanel.Visible;
-
+        _counterPanel.Visible || _shelfPanel.Visible || _orderPanel.Visible;
     public override void _Ready()
     {
         BuildRoom();
         BuildHud();
         BuildInteractions();
 
-        var startX = Session.ArrivalPoint == GameSession.FromStorage ? StorageDoorX : CounterX;
+        var startX = Session.ArrivalPoint switch
+        {
+            GameSession.FromStorage => StorageDoorX,
+            GameSession.FromBench => BenchX,
+            _ => CounterX
+        };
         _player.Position = new Vector2(startX, FloorY);
 
         SyncCustomers(placeInstantly: true);
@@ -109,15 +113,25 @@ public partial class ShopView : Node2D
             new Interaction("Counter", CounterX, () => _counterPanel.Open(Session.Day)),
             new Interaction("Shelf", 790f, () => _shelfPanel.Open(Session.Workshop)),
             new Interaction("Computer", 870f, () => _orderPanel.Open(Session.Workshop, Session.Day)),
-            new Interaction("Bench", 960f, () => _benchPanel.Open(Session.Day)),
+            new Interaction("Bench", BenchX, OpenBench),
             new Interaction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop))
         };
+    }
+
+    private void OpenBench()
+    {
+        if (Session.Day.CurrentJob is null)
+        {
+            Session.Message = "The bench is empty. Take a job at the counter first.";
+            return;
+        }
+
+        Session.ChangeScene(GameSession.BenchScene, GameSession.FromShop);
     }
 
     private void CloseStationPanels()
     {
         _counterPanel.Visible = false;
-        _benchPanel.Visible = false;
         _shelfPanel.Visible = false;
         _orderPanel.Visible = false;
     }
@@ -176,9 +190,6 @@ public partial class ShopView : Node2D
         _counterPanel.JobTaken += OnJobTaken;
         _counterPanel.JobFinished += OnJobFinished;
         _hud.AddChild(_counterPanel);
-
-        _benchPanel = new BenchPanel { Position = new Vector2(560, 70) };
-        _hud.AddChild(_benchPanel);
 
         _shelfPanel = new ShelfPanel { Position = new Vector2(440, 70) };
         _hud.AddChild(_shelfPanel);
