@@ -1,0 +1,119 @@
+using System.Linq;
+using Godot;
+using RepairGame.Core.Days;
+using RepairGame.Core.Economy;
+using RepairGame.Core.Jobs;
+using RepairGame.Core.Shop;
+
+public partial class GameSession : Node
+{
+    public const string ShopScene = "res://scenes/shop_view.tscn";
+    public const string StorageScene = "res://scenes/storage_view.tscn";
+
+    public const string FromShop = "from_shop";
+    public const string FromStorage = "from_storage";
+
+    private const int StartingBalance = 1000;
+    private const float FadeSeconds = 0.25f;
+
+    public static GameSession Instance { get; private set; } = null!;
+
+    public float GameMinutesPerSecond { get; set; } = 20f;
+
+    private readonly System.Random _random = new();
+    private RepairJobGenerator _generator = null!;
+    private float _minuteAccumulator;
+    private ColorRect _fade = null!;
+
+    public Workshop Workshop { get; private set; } = null!;
+    public WorkDay Day { get; private set; } = null!;
+    public int DayNumber { get; private set; }
+    public bool IsTransitioning { get; private set; }
+    public string ArrivalPoint { get; private set; } = "";
+    public string Message { get; set; } = "";
+
+    public override void _EnterTree()
+    {
+        Instance = this;
+    }
+
+    public override void _Ready()
+    {
+        var priceList = PriceList.Default();
+        _generator = new RepairJobGenerator(_random, priceList);
+        Workshop = new Workshop(new Wallet(StartingBalance), priceList);
+
+        BuildFade();
+        StartNextDay();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Day.IsOver || IsTransitioning)
+            return;
+
+        _minuteAccumulator += (float)delta * GameMinutesPerSecond;
+        var minutes = (int)_minuteAccumulator;
+
+        if(minutes > 0)
+        {
+            _minuteAccumulator -= minutes;
+            Day.Advance(minutes);
+        }
+    }
+
+    public void StartNextDay()
+    {
+        DayNumber++;
+        Day = new WorkDay(DayNumber, Workshop, _generator, _random);
+        _minuteAccumulator = 0;
+        ArrivalPoint = "";
+
+        Message = DayNumber == 1
+            ? "Dad's old shop is open! A/D to walk, E to interact, Esc to close."
+            : DescribeDeliveries();
+    }
+
+    public void ChangeScene(string scenePath, string arrivalPoint)
+    {
+        if (IsTransitioning)
+            return;
+
+        IsTransitioning = true;
+        ArrivalPoint = arrivalPoint;
+
+        var tween = CreateTween();
+        tween.TweenProperty(_fade, "modulate:a", 1f, FadeSeconds);
+        tween.TweenCallback(Callable.From(() => { GetTree().ChangeSceneToFile(scenePath); }));
+        tween.TweenProperty(_fade, "modulate:a", 0f, FadeSeconds);
+        tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
+    }
+
+    private void BuildFade()
+    {
+        var layer = new CanvasLayer { Layer = 100 };
+        AddChild(layer);
+
+        _fade = new ColorRect
+        {
+            Color = Colors.Black,
+            Modulate = new Color(1, 1, 1, 0),
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(_fade);
+    }
+
+    private string DescribeDeliveries()
+    {
+        if (Day.DeliveredThisMorning.Count == 0)
+            return "A new day at the shop. No deliveries today.";
+
+        var items = Day.DeliveredThisMorning
+            .GroupBy(o => o.Part)
+            .Select(g => $"{g.Sum(o => o.Quantity)}x {g.Key.DisplayName}");
+
+        return $"Delivery in the storage room: {string.Join(", ", items)}";
+    }
+
+}
