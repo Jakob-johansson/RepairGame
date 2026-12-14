@@ -137,7 +137,8 @@ public class WorkDayTests
 
         var (day, _) = CreateDay(workshop: workshop);
 
-        Assert.Equal(3, workshop.Inventory.GetCount(pomeloScreen));
+        Assert.Single(workshop.Storage);
+        Assert.Equal(0, workshop.Inventory.GetCount(pomeloScreen));
         Assert.Single(day.DeliveredThisMorning);
         Assert.Empty(workshop.PendingOrders);
     }
