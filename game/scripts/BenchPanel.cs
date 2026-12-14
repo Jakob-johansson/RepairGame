@@ -111,7 +111,7 @@ public partial class BenchPanel : PanelContainer
 
         var replaceButton = new Button
         {
-            Text = $"Replace ({_day.GetPartCost(component.Type)} kr)",
+            Text = $"Replace ({_day.GetStock(component.Type)} in stock)",
             Disabled = !_day.CanReplace(component.Type)
         };
         replaceButton.Pressed += () => OnReplacePressed(component.Type);

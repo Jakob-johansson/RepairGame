@@ -1,17 +1,28 @@
 using RepairGame.Core.Days;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Stock;
 
 namespace RepairGame.Core.Tests.Days;
 
 public class WorkDayTests
 {
-    private static (WorkDay Day, Workshop Workshop) CreateDay(int seed = 1)
+    private static Inventory FullStock()
+    {
+        var inventory = new Inventory();
+        foreach (var model in DeviceCatalog.All)
+            foreach (var type in model.Components)
+                inventory.Add(PartKey.For(model, type), 10);
+        return inventory;
+    }
+
+    private static (WorkDay Day, Workshop Workshop) CreateDay(int seed = 1, Workshop? workshop = null)
     {
         var random = new Random(seed);
         var prices = PriceList.Default();
-        var workshop = new Workshop(new Wallet(10_000), prices);
+        workshop ??= new Workshop(new Wallet(10_000), prices, inventory: FullStock());
         var generator = new RepairJobGenerator(random, prices);
         return (new WorkDay(1, workshop, generator, random), workshop);
     }
@@ -21,6 +32,8 @@ public class WorkDayTests
         var brokenType = day.CurrentJob!.Device.Components.Single(c => c.IsBroken).Type;
         day.ReplaceComponent(brokenType);
     }
+
+    // --- Customers and queue ---
 
     [Fact]
     public void NewDay_StartsAtOpeningWithOneCustomerWaiting()
@@ -106,20 +119,56 @@ public class WorkDayTests
     }
 
     [Fact]
+    public void Advance_WithZeroMinutes_Throws()
+    {
+        var (day, _) = CreateDay();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => day.Advance(0));
+    }
+
+    // --- Stock and orders ---
+
+    [Fact]
+    public void NewDay_DeliversPendingOrders()
+    {
+        var workshop = new Workshop(new Wallet(10_000), PriceList.Default(), inventory: new Inventory());
+        var pomeloScreen = PartKey.For(DeviceCatalog.PomeloX, ComponentType.Screen);
+        workshop.OrderParts(pomeloScreen, 3);
+
+        var (day, _) = CreateDay(workshop: workshop);
+
+        Assert.Equal(3, workshop.Inventory.GetCount(pomeloScreen));
+        Assert.Single(day.DeliveredThisMorning);
+        Assert.Empty(workshop.PendingOrders);
+    }
+
+    [Fact]
+    public void OrderingParts_IsRecordedInReport()
+    {
+        var (day, workshop) = CreateDay();
+        var pomeloBattery = PartKey.For(DeviceCatalog.PomeloX, ComponentType.Battery);
+        var cost = workshop.GetOrderCost(pomeloBattery, 2);
+
+        day.OrderParts(pomeloBattery, 2);
+
+        Assert.Equal(cost, day.Report.PartsCost);
+        Assert.Equal(-cost, day.Report.Profit);
+    }
+
+    // --- Report and reputation ---
+
+    [Fact]
     public void CompletingJob_IsRecordedInReport()
     {
         var (day, _) = CreateDay();
         day.TakeNextCustomer();
         var job = day.CurrentJob!;
-        var brokenType = job.Device.Components.Single(c => c.IsBroken).Type;
-        var partCost = day.GetPartCost(brokenType);
 
-        day.ReplaceComponent(brokenType);
+        RepairCurrentJob(day);
         day.CompleteCurrentJob();
 
         Assert.Equal(job.Price, day.Report.Earned);
-        Assert.Equal(partCost, day.Report.PartsCost);
-        Assert.Equal(job.Price - partCost, day.Report.Profit);
+        Assert.Equal(job.Price, day.Report.Profit);
         Assert.Equal(1, day.Report.CompletedJobs);
         Assert.Null(day.CurrentJob);
     }
@@ -171,13 +220,5 @@ public class WorkDayTests
         day.Advance(121);
 
         Assert.True(workshop.Reputation.Value < before);
-    }
-
-    [Fact]
-    public void Advance_WithZeroMinutes_Throws()
-    {
-        var (day, _) = CreateDay();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => day.Advance(0));
     }
 }

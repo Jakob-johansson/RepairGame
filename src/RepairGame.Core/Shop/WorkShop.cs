@@ -1,43 +1,99 @@
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Stock;
 
 namespace RepairGame.Core.Shop;
 
 public class Workshop
 {
+    public const int BulkThreshold = 5;
+    public const double BulkDiscount = 0.85;
+
     private readonly PriceList _priceList;
+    private readonly List<PartOrder> _pendingOrders = new();
 
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
+    public Inventory Inventory { get; }
     public ShopUpgrades Upgrades { get; } = new();
+    public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
 
     public double PriceMultiplier => Reputation.PriceMultiplier * Upgrades.PriceMultiplier;
     public double ArrivalGapMultiplier => Reputation.ArrivalGapMultiplier * Upgrades.ArrivalGapMultiplier;
 
-    public Workshop(Wallet wallet, PriceList priceList, Reputation? reputation = null)
+    public Workshop(
+        Wallet wallet,
+        PriceList priceList,
+        Reputation? reputation = null,
+        Inventory? inventory = null)
     {
         Wallet = wallet;
         _priceList = priceList;
         Reputation = reputation ?? new Reputation();
+        Inventory = inventory ?? Inventory.StartingStock();
     }
 
+    // --- Parts and ordering ---
+
     public int GetPartCost(DeviceModel model, ComponentType type) =>
-    (int)Math.Round(_priceList.GetPartCost(model, type) * Upgrades.PartCostMultiplier);
+        (int)Math.Round(_priceList.GetPartCost(model, type) * Upgrades.PartCostMultiplier);
+
+    public int GetPartCost(PartKey part) => GetPartCost(part.Model, part.Component);
+
+    public int GetOrderCost(PartKey part, int quantity)
+    {
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive.");
+
+        var total = GetPartCost(part) * quantity;
+
+        return quantity >= BulkThreshold
+            ? (int)Math.Round(total * BulkDiscount)
+            : total;
+    }
+
+    public bool CanOrder(PartKey part, int quantity) =>
+        quantity > 0 && Wallet.CanAfford(GetOrderCost(part, quantity));
+
+    public PartOrder OrderParts(PartKey part, int quantity)
+    {
+        var cost = GetOrderCost(part, quantity);
+
+        if (!Wallet.CanAfford(cost))
+            throw new InvalidOperationException("Not enough money for that order.");
+
+        Wallet.Spend(cost);
+
+        var order = new PartOrder(part, quantity, cost);
+        _pendingOrders.Add(order);
+        return order;
+    }
+
+    public IReadOnlyList<PartOrder> DeliverPendingOrders()
+    {
+        var delivered = _pendingOrders.ToList();
+
+        foreach (var order in delivered)
+            Inventory.Add(order.Part, order.Quantity);
+
+        _pendingOrders.Clear();
+        return delivered;
+    }
+
+    // --- Repairs ---
 
     public bool CanReplace(RepairJob job, ComponentType type) =>
         !job.Device.GetComponent(type).IsReplaced
-        && Wallet.CanAfford(GetPartCost(job.Device.Model, type));
+        && Inventory.Has(PartKey.For(job.Device.Model, type));
 
     public void ReplaceComponent(RepairJob job, ComponentType type)
     {
-        var cost = GetPartCost(job.Device.Model, type);
+        if (job.Device.GetComponent(type).IsReplaced)
+            throw new InvalidOperationException($"{type} has already been replaced.");
 
-        if (!Wallet.CanAfford(cost))
-            throw new InvalidOperationException("Not enough money for that part.");
-
+        Inventory.Take(PartKey.For(job.Device.Model, type));
         job.Device.ReplaceComponent(type);
-        Wallet.Spend(cost);
     }
 
     public void CompleteJob(RepairJob job)
@@ -45,6 +101,8 @@ public class Workshop
         job.Complete();
         Wallet.Earn(job.Price);
     }
+
+    // --- Upgrades ---
 
     public bool CanBuy(UpgradeType type)
     {

@@ -36,6 +36,7 @@ public partial class ShopView : Node2D
     private Label _hintLabel = null!;
     private Label _messageLabel = null!;
     private BenchPanel _benchPanel = null!;
+    private OrderPanel _orderPanel = null!;
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
     private VBoxContainer _upgradeList = null!;
@@ -154,6 +155,10 @@ public partial class ShopView : Node2D
         };
         header.AddChild(_reputationBar);
 
+        var partsButton = new Button { Text = "Parts & orders" };
+        partsButton.Pressed += () => _orderPanel.Open(_workshop, _day);
+        header.AddChild(partsButton);
+
         _hintLabel = CreateLabel(16);
         _hintLabel.Position = new Vector2(40, 572);
         hud.AddChild(_hintLabel);
@@ -201,6 +206,16 @@ public partial class ShopView : Node2D
         var nextDayButton = new Button { Text = "Start next day" };
         nextDayButton.Pressed += StartNextDay;
         summaryBox.AddChild(nextDayButton);
+
+        _orderPanel = new OrderPanel
+        {
+            Position = new Vector2(236, 60),
+            CustomMinimumSize = new Vector2(680, 0)
+        };
+        _orderPanel.OrderPlaced += OnOrderPlaced;
+        hud.AddChild(_orderPanel);
+        nextDayButton.Pressed += StartNextDay;
+        summaryBox.AddChild(nextDayButton);
     }
 
     private static Label CreateLabel(int fontSize)
@@ -224,9 +239,10 @@ public partial class ShopView : Node2D
 
         _summaryPanel.Visible = false;
         _benchPanel.Visible = false;
+        _orderPanel.Visible = false;
         _messageLabel.Text = _dayNumber == 1
-            ? "Dad's old shop is open!"
-            : "A new day at the shop.";
+            ? "Dad's old shop is open! Check the parts shelf before you start."
+            : DescribeDeliveries();
 
         SyncCustomers();
         UpdateHud();
@@ -347,6 +363,26 @@ public partial class ShopView : Node2D
     {
         _workshop.BuyUpgrade(type);
         ShowSummary();
+    }
+
+    private string DescribeDeliveries()
+    {
+        if (_day.DeliveredThisMorning.Count == 0)
+            return "A new day at the shop. No deliveries today.";
+
+        var items = _day.DeliveredThisMorning
+            .GroupBy(o => o.Part)
+            .Select(g => $"{g.Sum(o => o.Quantity)}× {g.Key.DisplayName}");
+
+        return $"Delivery arrived: {string.Join(", ", items)}";
+    }
+
+    private void OnOrderPlaced(string message)
+    {
+        _messageLabel.Text = message;
+
+        if (_summaryPanel.Visible)
+            ShowSummary();
     }
 
     private static string FormatChange(int change) =>
