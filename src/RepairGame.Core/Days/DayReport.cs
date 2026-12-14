@@ -29,7 +29,7 @@ public class DayReport
         CompletedJobs++;
     }
 
-    internal void RecordPartBought(int cost) => PartsCost += cost;
+    internal void RecordPartsOrdered(int cost) => PartsCost += cost;
 
     internal void RecordLost(int count) => LostCustomers += count;
 

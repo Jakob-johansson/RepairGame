@@ -1,6 +1,7 @@
 using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Stock;
 
 namespace RepairGame.Core.Days;
 
@@ -23,6 +24,7 @@ public class WorkDay
     public int CurrentTime { get; private set; } = OpeningTime;
     public RepairJob? CurrentJob { get; private set; }
     public IReadOnlyList<WaitingCustomer> Queue => _queue;
+    public IReadOnlyList<PartOrder> DeliveredThisMorning { get; }
     public DayReport Report { get; }
 
     public bool IsClosed => CurrentTime >= ClosingTime;
@@ -35,6 +37,7 @@ public class WorkDay
         _generator = generator;
         _random = random;
         Report = new DayReport(dayNumber, workshop.Reputation);
+        DeliveredThisMorning = workshop.DeliverPendingOrders();
 
         SpawnCustomer();
     }
@@ -60,16 +63,20 @@ public class WorkDay
     public bool TestComponent(ComponentType type) =>
         RequireCurrentJob().Device.TestComponent(type);
 
-    public int GetPartCost(ComponentType type) =>
-     _workshop.GetPartCost(RequireCurrentJob().Device.Model, type);
+    public int GetStock(ComponentType type) =>
+        _workshop.Inventory.GetCount(PartKey.For(RequireCurrentJob().Device.Model, type));
 
     public bool CanReplace(ComponentType type) =>
         CurrentJob is not null && _workshop.CanReplace(CurrentJob, type);
 
-    public void ReplaceComponent(ComponentType type)
-    {
+    public void ReplaceComponent(ComponentType type) =>
         _workshop.ReplaceComponent(RequireCurrentJob(), type);
-        Report.RecordPartBought(GetPartCost(type));
+
+    public PartOrder OrderParts(PartKey part, int quantity)
+    {
+        var order = _workshop.OrderParts(part, quantity);
+        Report.RecordPartsOrdered(order.Cost);
+        return order;
     }
 
     public void CompleteCurrentJob()

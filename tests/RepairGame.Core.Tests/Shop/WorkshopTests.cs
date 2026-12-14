@@ -2,11 +2,15 @@ using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Stock;
 
 namespace RepairGame.Core.Tests.Shop;
 
 public class WorkshopTests
 {
+    private static readonly PartKey PomeloBattery = PartKey.For(DeviceCatalog.PomeloX, ComponentType.Battery);
+    private static readonly PartKey PomeloScreen = PartKey.For(DeviceCatalog.PomeloX, ComponentType.Screen);
+
     private static RepairJob CreateJobWithBrokenBattery() => new(
         "Kevin",
         "It dies after an hour.",
@@ -17,88 +21,103 @@ public class WorkshopTests
         }),
         price: 399);
 
-    private static Workshop CreateWorkshop(int balance) =>
-        new(new Wallet(balance), PriceList.Default());
+    private static Workshop CreateWorkshop(int batteries = 2, int screens = 2)
+    {
+        var inventory = new Inventory();
+        if (batteries > 0) inventory.Add(PomeloBattery, batteries);
+        if (screens > 0) inventory.Add(PomeloScreen, screens);
+
+        return new Workshop(new Wallet(1000), PriceList.Default(), inventory: inventory);
+    }
 
     [Fact]
-    public void ReplaceComponent_ChargesPartCost()
+    public void ReplaceComponent_UsesPartFromStock()
     {
-        var workshop = CreateWorkshop(1000);
+        var workshop = CreateWorkshop(batteries: 2);
         var job = CreateJobWithBrokenBattery();
 
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
-        Assert.Equal(1000 - 150, workshop.Wallet.Balance);
+        Assert.Equal(1, workshop.Inventory.GetCount(PomeloBattery));
         Assert.True(job.Device.IsWorking);
+        Assert.Equal(1000, workshop.Wallet.Balance);
     }
 
     [Fact]
-    public void ReplaceComponent_WithoutEnoughMoney_ThrowsAndDoesNotRepair()
+    public void ReplaceComponent_WithoutStock_ThrowsAndDoesNotRepair()
     {
-        var workshop = CreateWorkshop(100);
+        var workshop = CreateWorkshop(batteries: 0);
         var job = CreateJobWithBrokenBattery();
 
         Assert.Throws<InvalidOperationException>(
             () => workshop.ReplaceComponent(job, ComponentType.Battery));
         Assert.False(job.Device.IsWorking);
-        Assert.Equal(100, workshop.Wallet.Balance);
     }
 
     [Fact]
-    public void ReplacingWorkingComponent_StillCostsMoney()
+    public void ReplacingWorkingComponent_StillUsesAPart()
     {
-        var workshop = CreateWorkshop(1000);
+        var workshop = CreateWorkshop(screens: 2);
         var job = CreateJobWithBrokenBattery();
 
         workshop.ReplaceComponent(job, ComponentType.Screen);
 
-        Assert.Equal(1000 - 400, workshop.Wallet.Balance);
+        Assert.Equal(1, workshop.Inventory.GetCount(PomeloScreen));
         Assert.False(job.Device.IsWorking);
     }
 
     [Fact]
-    public void CompleteJob_PaysJobPrice()
+    public void ReplacingSameComponentTwice_ThrowsAndOnlyUsesOnePart()
     {
-        var workshop = CreateWorkshop(1000);
-        var job = CreateJobWithBrokenBattery();
-        workshop.ReplaceComponent(job, ComponentType.Battery);
-
-        workshop.CompleteJob(job);
-
-        Assert.Equal(1000 - 150 + 399, workshop.Wallet.Balance);
-    }
-
-    [Fact]
-    public void CompleteJob_Twice_Throws()
-    {
-        var workshop = CreateWorkshop(1000);
-        var job = CreateJobWithBrokenBattery();
-        workshop.ReplaceComponent(job, ComponentType.Battery);
-        workshop.CompleteJob(job);
-
-        Assert.Throws<InvalidOperationException>(() => workshop.CompleteJob(job));
-    }
-
-    [Fact]
-    public void ReplacingSameComponentTwice_ThrowsAndOnlyChargesOnce()
-    {
-        var workshop = CreateWorkshop(1000);
+        var workshop = CreateWorkshop(batteries: 2);
         var job = CreateJobWithBrokenBattery();
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
         Assert.Throws<InvalidOperationException>(
             () => workshop.ReplaceComponent(job, ComponentType.Battery));
-        Assert.Equal(1000 - 150, workshop.Wallet.Balance);
+        Assert.Equal(1, workshop.Inventory.GetCount(PomeloBattery));
     }
 
     [Fact]
     public void CanReplace_AfterReplacing_ReturnsFalse()
     {
-        var workshop = CreateWorkshop(1000);
+        var workshop = CreateWorkshop();
         var job = CreateJobWithBrokenBattery();
 
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
         Assert.False(workshop.CanReplace(job, ComponentType.Battery));
+    }
+
+    [Fact]
+    public void CanReplace_WhenOutOfStock_ReturnsFalse()
+    {
+        var workshop = CreateWorkshop(batteries: 0);
+        var job = CreateJobWithBrokenBattery();
+
+        Assert.False(workshop.CanReplace(job, ComponentType.Battery));
+    }
+
+    [Fact]
+    public void CompleteJob_PaysJobPrice()
+    {
+        var workshop = CreateWorkshop();
+        var job = CreateJobWithBrokenBattery();
+        workshop.ReplaceComponent(job, ComponentType.Battery);
+
+        workshop.CompleteJob(job);
+
+        Assert.Equal(1000 + 399, workshop.Wallet.Balance);
+    }
+
+    [Fact]
+    public void CompleteJob_Twice_Throws()
+    {
+        var workshop = CreateWorkshop();
+        var job = CreateJobWithBrokenBattery();
+        workshop.ReplaceComponent(job, ComponentType.Battery);
+        workshop.CompleteJob(job);
+
+        Assert.Throws<InvalidOperationException>(() => workshop.CompleteJob(job));
     }
 }
