@@ -18,7 +18,7 @@ public class ShopUpgrades
     {
         if (!_owned.Add(type))
         {
-            throw new InvalidOperationException($"{type} is already woned.");
+            throw new InvalidOperationException($"{type} is already owned.");
         }
     }
 }

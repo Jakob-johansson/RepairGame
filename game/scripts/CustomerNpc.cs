@@ -11,9 +11,9 @@ public partial class CustomerNpc : Node2D
        new("#4f7cac"), new("#c0504d"), new("#9bbb59"), new("#8064a2"), new("#f79646")
     };
 
-    private ColorRect _patienceBar = null;
-    private ColorRect _patienceFill = null;
-    private Label _moodLabel = null;
+    private ColorRect _patienceBar = null!;
+    private ColorRect _patienceFill = null!;
+    private Label _moodLabel = null!;
     private float _targetX;
     private bool _isLeaving;
 
