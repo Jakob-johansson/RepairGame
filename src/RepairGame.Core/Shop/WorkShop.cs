@@ -13,6 +13,7 @@ public class Workshop
     private readonly PriceList _priceList;
     private readonly List<PartOrder> _pendingOrders = new();
     private readonly List<PartOrder> _storage = new();
+    private readonly List<DroppedOffJob> _repairShelf = new();
 
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
@@ -20,6 +21,7 @@ public class Workshop
     public ShopUpgrades Upgrades { get; } = new();
     public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
     public IReadOnlyList<PartOrder> Storage => _storage;
+    public IReadOnlyList<DroppedOffJob> RepairShelf => _repairShelf;
 
     public double PriceMultiplier => Reputation.PriceMultiplier * Upgrades.PriceMultiplier;
     public double ArrivalGapMultiplier => Reputation.ArrivalGapMultiplier * Upgrades.ArrivalGapMultiplier;
@@ -116,6 +118,26 @@ public class Workshop
         job.Complete();
         Wallet.Earn(job.Price);
     }
+
+    // --- Repair shelf ---
+
+    internal DroppedOffJob DropOff(RepairJob job, int pickupDay, int pickupMinute)
+    {
+        var droppedOff = new DroppedOffJob(job, pickupDay, pickupMinute);
+        _repairShelf.Add(droppedOff);
+        return droppedOff;
+    }
+
+    internal void CompletePickup(DroppedOffJob droppedOff)
+    {
+        if (!_repairShelf.Contains(droppedOff))
+            throw new InvalidOperationException("That device is not on the repair shelf.");
+
+        CompleteJob(droppedOff.Job);
+        _repairShelf.Remove(droppedOff);
+    }
+
+    internal void CancelDropOff(DroppedOffJob droppedOff) => _repairShelf.Remove(droppedOff);
 
     // --- Upgrades ---
 

@@ -8,5 +8,6 @@ public enum Tool
     Spudger,
     Tweezers,
     Multimeter,
-    Adhesive
+    Adhesive,
+    Brush
 }

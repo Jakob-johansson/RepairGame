@@ -7,7 +7,7 @@ public class Device
     public DeviceModel Model { get; }
     public DeviceAssembly Assembly { get; } = new();
     public IReadOnlyList<Component> Components => _components;
-    public bool IsWorking => _components.All(c => !c.IsBroken) && Assembly.IsClosed;
+    public bool IsWorking => _components.All(c => !c.IsBroken && !c.IsDirty) && Assembly.IsClosed;
 
     public Device(DeviceModel model, IEnumerable<Component> components)
     {
@@ -19,13 +19,18 @@ public class Device
             throw new ArgumentException($"{model.Name} has no {unknown.Type}.", nameof(components));
     }
 
-    public static Device CreateWithFault(DeviceModel model, ComponentType faultyComponent)
+    public static Device CreateWithFault(
+       DeviceModel model,
+       ComponentType faultyComponent,
+       FaultType fault = FaultType.Broken)
     {
         if (!model.Components.Contains(faultyComponent))
             throw new ArgumentException($"{model.Name} has no {faultyComponent}.", nameof(faultyComponent));
 
-        var components = model.Components
-            .Select(type => new Component(type, isBroken: type == faultyComponent));
+        var components = model.Components.Select(type => new Component(
+            type,
+            isBroken: type == faultyComponent && fault == FaultType.Broken,
+            isDirty: type == faultyComponent && fault == FaultType.Dirty));
 
         return new Device(model, components);
     }

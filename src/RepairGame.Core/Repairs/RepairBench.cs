@@ -1,6 +1,7 @@
 using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Stock;
 
 namespace RepairGame.Core.Repairs;
 
@@ -24,10 +25,29 @@ public class RepairBench
         _random = random;
     }
 
-    public RepairResult Use(Tool tool, ComponentType? target = null) =>
-        target is { } component
+       public int GetStock(ComponentType type) =>
+        _workshop.Inventory.GetCount(PartKey.For(Device.Model, type));
+
+    public RepairResult Use(Tool tool, ComponentType? target = null)
+    {
+        if (tool == Tool.Brush)
+            return target is { } dirtyPart ? Clean(dirtyPart) : WrongTool();
+
+        return target is { } component
             ? UseOnComponent(tool, component)
             : UseOnCase(tool);
+    }
+
+    private RepairResult Clean(ComponentType component)
+    {
+        var part = Device.GetComponent(component);
+
+        if (!part.IsDirty)
+            return NotPossible($"There is nothing to clean in the {component}.");
+
+        part.Clean();
+        return Done($"You brush the lint out of the {component}. Much better.");
+    }
 
     // --- The case ---
 

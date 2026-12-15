@@ -15,6 +15,8 @@ public class DayReport
     public int CompletedJobs { get; private set; }
     public int LostCustomers { get; private set; }
     public int TurnedAway { get; private set; }
+    public int DroppedOff { get; private set; }
+    public int MissedPickups { get; private set; }
 
     public DayReport(int dayNumber, Reputation reputation)
     {
@@ -34,4 +36,8 @@ public class DayReport
     internal void RecordLost(int count) => LostCustomers += count;
 
     internal void RecordTurnedAway() => TurnedAway++;
+
+    internal void RecordDroppedOff() => DroppedOff++;
+
+    internal void RecordMissedPickup() => MissedPickups++;
 }

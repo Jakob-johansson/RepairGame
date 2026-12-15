@@ -61,6 +61,17 @@ public class DeviceTests
     public void CreateWithFault_WithComponentTheModelDoesNotHave_Throws()
     {
         Assert.Throws<ArgumentException>(
-            () => Device.CreateWithFault(DeviceCatalog.Qelvo3, ComponentType.Camera));
+     () => Device.CreateWithFault(DeviceCatalog.Qelvo3, ComponentType.Camera));
+    }
+
+    [Fact]
+    public void DirtyComponent_StopsDeviceWorkingButIsNotBroken()
+    {
+        var phone = Device.CreateWithFault(DeviceCatalog.PomeloX, ComponentType.ChargingPort, FaultType.Dirty);
+        var port = phone.GetComponent(ComponentType.ChargingPort);
+
+        Assert.True(port.IsDirty);
+        Assert.False(port.IsBroken);
+        Assert.False(phone.IsWorking);
     }
 }

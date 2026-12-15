@@ -10,6 +10,8 @@ public class Reputation
     public const int TurnedAwayPenalty = 2;
     public const int GaveUpPenalty = 4;
     public const int SentHomePenalty = 1;
+    public const int MissedPickupPenalty = 3;
+    public const int AngryCustomerPenalty = 8;
 
     public int Value { get; private set; }
     public double Stars => Value / 20.0;
@@ -24,6 +26,8 @@ public class Reputation
 
     public void RecordHappyCustomer() => Change(HappyCustomerBonus);
     public void RecordTurnedAway() => Change(-TurnedAwayPenalty);
+    public void RecordMissedPickup() => Change(-MissedPickupPenalty);
+    public void RecordAngryCustomer() => Change(-AngryCustomerPenalty);
 
     public void RecordCustomersGaveUp(int count) =>
         Change(-GaveUpPenalty * RequireNonNegative(count));
