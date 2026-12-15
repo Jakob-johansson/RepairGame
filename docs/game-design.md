@@ -18,6 +18,7 @@ The mood is a mix of **cozy** (hands-on repairs, a warm little shop, a home abov
 
 The unique combination: **a cozy little repair shop, a living community and a real repair system.**
 
+
 ## The three pillars
 
 | Pillar | What it is |
