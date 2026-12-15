@@ -2,11 +2,41 @@
 
 Living document with the design direction for RepairGame. Updated as the game evolves.
 
+> **Build a business, find your place in the town, and continue the legacy your father left behind.**
+
 ## Pitch
 
-You take over your dad's small, run-down phone repair shop and move into the apartment above it. Repair devices by hand, keep customers happy and grow the shop into a real business: stock the shelves, renovate, buy better tools, hire staff and move to bigger locations. Outside the shop there is a town to explore and a life to build.
+RepairGame is a cozy business and life simulator. You take over your dad's small, run-down phone repair shop and move into the apartment above it. Repair devices by hand, keep customers happy and grow the shop into a real business. Outside the shop there is a small town to explore, people to get to know, and a family story to uncover.
 
 The mood is a mix of **cozy** (hands-on repairs, a warm little shop, a home above it) and **a little stressful** (promised pickup times, limited money, stock and time). The stress should come from planning, never from being rushed while thinking.
+
+**Inspiration** (not to copy, but to learn from what makes them engaging):
+- **Stardew Valley** – relationships, everyday life and progression
+- **Moonlighter** – running a shop, buying and selling
+- **Good Pizza, Great Pizza** – hands-on work and customer interactions
+- **Travellers Rest** – growing a business and building a cozy place
+
+The unique combination: **a cozy little repair shop, a living community and a real repair system.**
+
+## The three pillars
+
+| Pillar | What it is |
+|---|---|
+| **Business & Repairs** | Run the shop, diagnose and repair devices, manage stock, hire staff, grow the business |
+| **Life & Exploration** | Explore the town, visit the café, shop, meet people, discover places |
+| **Story & Relationships** | Dad's history, the townspeople's personal stories, rivals and the player's own growth |
+
+**The pillars should feed into each other.** Example: the player repairs an elderly customer's phone, gets to know her, hears about an old electronics shop, and through her finds a supplier who later offers rare parts. A repair leads to a relationship, which leads to a story, which leads back to the business.
+
+## Scope guardrails
+
+The vision below is big. To actually finish something fun, these rules apply:
+
+- **Build one thread deep before building wide.** Prove that the pillars work together with one NPC before adding many.
+- **Keep the town small for a long time.** Main Street with the shop and the café first. Every new place and character needs art, and art is the biggest bottleneck.
+- **Don't add empty time.** Evenings and new areas are only added when there is something fun to do there.
+- **Start simple, split later.** One relationship value before three, one reputation before four categories, until there is a real need.
+- **Placeholders are fine.** Game logic lives in `RepairGame.Core`; the look can be replaced later without touching gameplay.
 
 ## Views
 
@@ -51,7 +81,7 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 | Disconnecting a part while the battery is still connected | 30% chance to fry the motherboard |
 | Prying with the metal screwdriver | 50% chance to crack the screen |
 
-## Core loop
+## Core loop (today)
 
 1. A customer arrives at the counter with a problem
 2. Quick fixes are done while the customer waits; real repairs are dropped off with a promised pickup time
@@ -62,7 +92,7 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 7. Hand the device back when the customer returns, and get paid
 8. At closing time, review the day and spend money on upgrades
 
-## Progression
+## Progression (today)
 
 Customers only bring repairs the shop actually offers. New services unlock as the shop grows:
 
@@ -93,111 +123,256 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 - [x] Hold F to fast-forward time in debug builds
 - [x] Drop-off with promised pickup times, repair shelf, pickups and quick fixes (lint in the charging port)
 - [x] Repair services unlock by day, reputation and upgrades
+- [x] Cozy UI theme (dark wood panels, warm buttons, pixel font)
 
-## Roadmap
+## Roadmap (next steps)
 
-In the order they will be built.
+In the order they will be built. The goal is to prove that all three pillars work together with **one complete thread**, before building wide.
 
-### 1. Selling things
+### 1. Save and load
 
-A second way to earn money alongside repairs.
+Necessary for a longer game. The whole game state (workshop, wallet, reputation, inventory, orders, repair shelf, upgrades, day number) must be saved to a file and loaded back. Inventory already uses model ids instead of names, so renaming models does not break saves.
 
-**Refurbished devices**
-- Buy broken phones cheaply: at a second-hand market in town, or from customers who don't want to pay for a repair
-- Repair them at the bench like any other device
-- Sell them in the shop at a profit. Condition and price affect how fast they sell
+### 2. Dialogue system
 
-**Accessories**
-- A shelf with cases, chargers, cables and screen protectors
-- Sells passively to people passing by
-- Upsell at the counter: "Want a screen protector for that new screen?"
-- Restocked by ordering at the computer, like parts
+The foundation for story and relationships.
 
-### 2. Online bookings
+- Dialogue boxes with name, portrait and text, sometimes with choices
+- **Data-driven:** dialogue is written in data files, not in code, so new content can be added without touching game logic
 
-Customers book a time in advance and skip the queue when they arrive. Tomorrow's bookings are shown in the end-of-day summary so the player can plan the day and order parts ahead.
+### 3. Grandma Inga – the first complete thread
 
-This connects directly to [RepairDesk](https://github.com/YOUR-USERNAME/RepairDesk), where bookings and inventory are core concepts, and is a natural point to start sharing domain code between the two projects.
+A vertical slice that touches all three pillars with a single NPC:
 
-## World and story (vision)
+- She comes in with a phone that won't charge properly (a repair)
+- After the repair, she starts chatting (dialogue)
+- She comes back, sometimes without a repair, and a relationship value grows
+- She tells stories about how the town used to be, and that she knew the player's dad
+- She unlocks a page in dad's notebook, or introduces a supplier with rare parts
 
-The long-term direction is a more story-driven game where the shop is the heart of a living town.
+If this thread feels good, the whole vision holds.
 
-### Living above the shop
+### 4. The apartment and the day rhythm
 
-- The player moves into the small apartment upstairs after taking over dad's shop
-- Evenings become something the player does: go upstairs, eat, sleep, read dad's old notes
-- The end-of-day summary could become a scene at the kitchen table, going through the receipts
-- The apartment can be upgraded alongside the shop
+- Wake up in the apartment above the shop
+- Go downstairs and open the shop
+- After closing, go upstairs: the end-of-day summary, then sleep
+- Kept simple at first; evenings grow when there is content for them
+
+### 5. Main Street and the café
+
+The first place outside the shop. A street scene with the shop entrance and a café where some townspeople can be met.
+
+### Later
+
+- **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell
+- **Online bookings:** customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
+- **NPC schedules** and more townspeople
+- **Dad's story** chapter by chapter
+- **FixItFast** and the competition chapter
+- **Staff**
+
+## Long-term vision
+
+Everything below is direction, not a promise. It is built piece by piece, following the scope guardrails.
+
+### The Legacy – dad's story
+
+Dad ran the shop for many years and has handed it over. There is a lot the player doesn't know about his history. The story is told in chapters and discovered through notes, conversations, old customers and places, never all at once.
+
+| Chapter | Content |
+|---|---|
+| **1. A Fresh Start** | The player moves in above the shop. The business is run-down and money is tight. The first customers arrive. The goal: get the shop on its feet |
+| **2. Old Connections** | Old regulars who knew dad appear. Old photos, notes and stories start to surface |
+| **3. Competition** | FixItFast opens across the street with cheaper and faster repairs. The player must find the shop's own identity |
+| **4. The Past** | The player discovers that dad had plans to expand. Something got in the way. Old business contacts and relationships become important |
+| **5. Your Own Legacy** | The business is established. The player decides what the future holds: expansion, specialization, or staying the small beloved shop |
 
 ### Dad's notebook
 
-- Works as the tutorial and as progression: each page teaches a repair technique
-- New pages are found or unlocked over time
-- Dad's sticky notes around the shop become real hints ("never replace a battery without disconnecting it first!!")
+The game's most important collection and story system, not just a tutorial.
 
-### Rent and stakes
+- Repair techniques, sketches and diagrams
+- Old customer notes and personal thoughts
+- Phone numbers to suppliers
+- Photographs and small tips about the town
+- Some pages unlock through progression, others through exploration and relationships
 
-- Rent is due every week, giving a clear goal and a reason to plan ahead
-- The landlord knocks on the door if it's late, which is a natural story moment
+Dad's sticky notes around the shop become real hints ("never replace a battery without disconnecting it first!!").
 
 ### A living town
 
-- Streets outside the shop with other places to visit: a café, the second-hand market, the supplier, the park
-- **NPC schedules:** people in town have routines (the baker opens at 07:00, the neighbour walks the dog every evening)
-- People become regular customers, friends or rivals
-- **Regular customers with their own stories:** Grandma Inga who drops her phone every week, a teenager with a cracked screen after every football match, a business owner who offers a contract to repair the whole staff's phones
-- **FixItFast**, a big chain that opens across the street and becomes the antagonist
+A compact town split into connected areas and separate scenes, not a huge open world.
 
-### Cutscenes and dialogue
+| Area | Places and purpose |
+|---|---|
+| **Main Street** | The repair shop, café, grocery store, apartment buildings. The main meeting place with recurring NPCs |
+| **Market District** | Second-hand market, used electronics, flea market. Cheap phones, parts and finds |
+| **Town Park** | Benches, a fountain, dog owners. Spontaneous meetings and stories |
+| **Industrial District** | Parts supplier, electronics wholesaler, warehouses, the competitor's larger operation. Business opportunities and conflicts |
 
-In the style of Stardew Valley: no video clips, everything plays in the game engine.
+**NPC schedules:** people have daily routines and react to weather, weekdays and special events.
 
-- Characters walk, talk in dialogue boxes, the camera pans and the screen fades
-- **Dialogue system:** boxes with name, portrait and text, sometimes with choices
-- **Cutscenes as data:** a list of commands like `move Dad to counter`, `say "..."`, `wait 1s`, `fade out`, so story can be written without changing code
-- Triggered by events: a certain day, reputation level, first motherboard repair, rent paid
+| Time | NPC | Activity |
+|---|---|---|
+| 07:30 | The baker | Opens the café |
+| 09:00 | Grandma Inga | Goes shopping |
+| 12:00 | Erik | Has lunch |
+| 15:00 | Alex | Hangs out in the park |
+| 18:00 | The baker | Goes home |
 
-### Seasons and weather
+### Relationships
 
-- Rain brings water-damaged phones, icy winter days bring cracked screens
-- Town events and festivals on certain days
+Not a simple heart meter where gifts are traded for points. Starts with **one value per person**, with a possible split into three later:
 
-### The player's phone
+| Value | Meaning |
+|---|---|
+| Familiarity | How well the person knows the player |
+| Trust | How much the person trusts the player |
+| Friendship | How close friends they have become |
 
-Style reference: [cozy pixel art phone UI](LINK-TO-PAGE) (purchasable asset, not included in the repo)
+Someone can know the player well without trusting them. Features: friendships, personal story quests, recurring dialogue, unique events, memorable interactions and different endings to some personal stories.
 
-The player's own phone works as an in-game menu, shown close-up over a cozy background.
+**Regular customers with their own stories:** Grandma Inga who drops her phone every week, a teenager with a cracked screen after every football match, a business owner who offers a contract to repair the whole staff's phones.
 
-- **Alarm** that wakes the player in the apartment and starts the day
-- **Apps** as the interface for game systems: messages from customers and dad, online bookings, a map of the town, the bank, the parts supplier
-- **A review app** where customers leave ratings, making reputation visible in a fun way
-- Fits the theme: a repair shop owner whose most important tool is a phone
+### Days and weeks
 
-### Rooms as separate scenes
+The no-real-time-countdown rule for repairs stays. Each day can instead contain different kinds of activities. An example, not a locked schedule:
 
-- Walking through a door transitions to another scene
-- The storage room and the repair bench are already their own scenes
-- The apartment upstairs, new shop rooms and town locations follow the same pattern
+| Time | Activity |
+|---|---|
+| 07:00 | Wake up in the apartment |
+| 07:30 | Breakfast, read messages, check the weather and today's bookings |
+| 09:00 | Open the shop |
+| 09–17 | Customers and repairs (with a lunch break) |
+| 17:00 | Closing and the day report |
+| 17–21 | Free time in town: the café, friends, shopping, exploring |
+| 21–23 | At home: renovating, reading dad's notebook, preparing for tomorrow |
 
-### Technical foundation
+**Weekly rhythm** gives natural reasons to plan:
+- Rent due every week (the landlord knocks if it's late)
+- Flea market on Saturdays
+- Deliveries on weekdays
+- Music quiz at the café on Fridays
+- The town market once a month
 
-- **`GameSession` autoload** holds all game state (workshop, day, time) and survives scene changes. Scenes only read from it and draw themselves
-- **Scene transitions** fade to black, change scene and fade back, placing the player at the right door
-- **Still to do:** save and load, a dialogue system, data-driven cutscenes, NPC schedules. Inventory already uses model ids instead of names so that renaming models does not break saves
+### Growing the business
+
+**Reputation categories** (built on data the game already tracks):
+
+| Category | Affected by |
+|---|---|
+| Repair Quality | Damage and mistakes at the bench |
+| Customer Service | Turned away customers, waiting times |
+| Reliability | Keeping promised pickup times |
+| Pricing | Whether customers find prices fair |
+
+A shop can be great at repairs but have a bad reputation for overcharging.
+
+**Supplier relationships** instead of a single anonymous computer order:
+- A cheap supplier with slow deliveries
+- A premium supplier with high quality
+- A local supplier with a limited range
+- An old electronics dealer with rare parts
+
+Better relationships give better prices, faster deliveries and access to rare components.
+
+**FixItFast** is not an evil antagonist but a big chain with strengths and weaknesses:
+
+| FixItFast | The player |
+|---|---|
+| Lower prices | Personal service |
+| Faster standard repairs | Regular customers |
+| Bigger stock | Specialized skills |
+| More staff | Flexibility and local roots |
+
+There must be a reason customers choose the player's shop even when the competitor is cheaper.
+
+**Shop departments** built out as modules:
+
+| Department | Purpose |
+|---|---|
+| Reception | Customers and drop-offs |
+| Repair Bench | Standard repairs |
+| Advanced Lab | Motherboards and micro-soldering |
+| Retail | Accessories and refurbished devices |
+| Storage | Parts and deliveries |
+| Office | Finances, staff and orders |
+
+### Life events
+
+Things happen in town that the player can influence:
+
+| Event | Possible effect |
+|---|---|
+| Summer festival | More customers and activities |
+| Heavy rain | More water-damaged phones |
+| Power outage | The shop can't work normally |
+| Local market | Chance to buy used electronics |
+| FixItFast opens | Customers split between the shops |
+| Christmas market | Unique items and relationships |
+
+Also spontaneous events: walking through the park and seeing someone drop their phone in a puddle. The player can help, but it's never mandatory.
+
+### Systems that give the game its own identity
+
+- **The apartment above the shop** – renovate, buy furniture, change wallpaper, cook, and make it feel like home
+- **The player's phone** – the in-game menu: alarm, messages from customers and dad, bookings, a map, the bank, the supplier, a review app. Style reference: [cozy pixel art phone UI](https://assetstore.unity.com/packages/2d/gui/pixel-pocket-phone-social-media-ui-pack-100-icons-385608) (purchasable asset, not included in the repo)
+- **Collections** – old phone models, rare components, tools and gadgets, some displayed in the shop
+- **A shop mascot** – a cat or dog that starts showing up outside and becomes part of everyday life
+- **Hobbies** – fishing, an arcade, café activities. Optional and simple
+- **Seasons and weather** – water damage after rain, cracked screens on icy days
+
+### Long-term progression
+
+Not everything is locked behind a number of days. Progression mixes story events, reputation, relationships and money.
+
+| Phase | Content |
+|---|---|
+| **Early game – Starting Over** | Inherit and fix up the shop, learn the basics, meet the first customers, explore Main Street, get to know the neighbours, discover dad's notebook |
+| **Mid game – Building a Business** | Expand the shop, unlock advanced repairs, hire staff, sell refurbished phones, build relationships, meet FixItFast, explore more of the town |
+| **Late game – Your Own Legacy** | Run an established business, specialize, develop staff, uncover dad's whole story, take part in big town events, decide the shop's future |
+
+## Technical principles
+
+- **Game logic in `RepairGame.Core`**, presentation in Godot. Core never knows about Godot
+- **Separate systems**, each with one responsibility:
+
+| System | Responsibility |
+|---|---|
+| `GameSession` | Overall game state, survives scene changes (exists) |
+| `WorldSystem` | Time, weather, weekdays and NPC schedules |
+| `RelationshipSystem` | Relationships and friendships |
+| `QuestSystem` | Quests and story events |
+| `BusinessSystem` | Economy, stock and staff (today: `Workshop`) |
+| `DialogueSystem` | Dialogue and choices |
+
+- **Data-driven content:** dialogue, quests and cutscenes are written as data, so new content can be added without rewriting game code
+- **Cutscenes in the Stardew style:** no video, everything plays in the engine. Characters walk, talk in dialogue boxes, the camera pans and the screen fades. Written as a list of commands like `move Dad to counter`, `say "..."`, `wait 1s`, `fade out`
+- **Scene transitions** fade to black, change scene and fade back, placing the player at the right door (exists)
+
+## Open decisions
+
+| Decision | Options | Current leaning |
+|---|---|---|
+| **Dad's story** | Mystery (he disappeared) · Retired (alive, handed over the shop) · Family circumstances made him leave | Retired, but there is something he doesn't talk about. A red thread without making the game dark, and dad can visit the shop |
+| **Romance** | Yes · No · Maybe, but not central | Not now. Focus on friendship, family and community. Can be added later |
+| **The business end goal** | Expansion · Community · Specialization · Player chooses | The player chooses their own path, decided in chapter 5 |
 
 ## Decisions
 
 - **No fixed repair durations.** An earlier plan gave each repair a fixed time (e.g. screen = 40 min) while the player clicked a single button. It was dropped in favour of hands-on procedures.
 - **Drop-off by default.** Real-time pressure while working at the bench felt bad in playtesting. Most repairs are now dropped off with a promised pickup time, so the pressure comes from planning instead of from a growing queue.
 - **Services unlock over time.** On day one, customers asked for motherboard repairs the shop could neither afford nor do. Now customers only bring what the shop offers, and new services become goals to work towards.
+- **Gameplay before art.** The game is built with placeholders while the loop is made fun. Art can come later from free CC0 assets, a collaborator or the player's own drawings.
+- **One thread deep before building wide.** The vision is large, so the next steps prove the three pillars with one NPC (Grandma Inga) before adding a whole town.
 - **Fictional device brands.** Models like Qelvo and Pomelo X are made up to avoid trademark issues. Each model has a stable id separate from its display name.
-- **Inventory per model.** Parts are tracked per model and component (e.g. "Pomelo X Screen"), since a battery for one phone does not fit another. This also prepares for tablets and laptops.
+- **Inventory per model.** Parts are tracked per model and component (e.g. "Pomelo X Screen"), since a battery for one phone does not fit another.
 - **Risk-based mistakes.** Small mistakes only give a message; dangerous ones (like forgetting to disconnect the battery) have a chance to cause real damage.
 
 ## Backlog
 
-Ideas that are not scheduled yet.
+Smaller ideas that are not scheduled yet.
 
 ### Repairs and diagnosis
 
@@ -211,10 +386,8 @@ Ideas that are not scheduled yet.
 ### Business
 
 - [ ] Employees with skills (fast but sloppy, slow but careful), wages and moods
-- [ ] Separate roles at the counter and the bench
 - [ ] Let staff handle routine jobs so the player can focus on the hard ones
 - [ ] Move to a bigger location: more customers, higher rent
-- [ ] Multiple shops / a chain
 
 ### Atmosphere
 
@@ -224,6 +397,10 @@ Ideas that are not scheduled yet.
 
 ## Art direction
 
-The target look is **cozy pixel art**: warm wood tones, soft lighting, plants, clutter that feels lived-in, and a soft pastel UI with rounded shapes (see the phone style reference above).
+The target look is **cozy pixel art**: warm wood tones, soft lighting, plants, clutter that feels lived-in, and a soft UI with rounded shapes.
 
-The concept art is AI-generated and used only as reference and mood board. In-game art starts as simple placeholders and will be replaced with consistent pixel art (base resolution 640×360, characters 32×48, icons 16×16) or licensed assets.
+The concept art is AI-generated and used only as reference and mood board. In-game art starts as simple placeholders and will be replaced with consistent pixel art (base resolution 640×360, characters 32×48, icons 16×16), free CC0 assets, or both.
+
+## Credits
+
+- Font: Kenney Mini by Kenney (kenney.nl), CC0

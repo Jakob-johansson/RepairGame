@@ -4,6 +4,8 @@
       <BuildType Project="Debug" />
     </Project>
   </Folder>
+  <Folder Name="/game/assets/" />
+  <Folder Name="/game/assets/fonts/" />
   <Folder Name="/src/">
     <Project Path="src/RepairGame.Core/RepairGame.Core.csproj" />
   </Folder>

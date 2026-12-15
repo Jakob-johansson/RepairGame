@@ -17,7 +17,7 @@ public partial class PlayerCharacter : Node2D
             Size = new Vector2(120, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        _promptLabel.AddThemeFontSizeOverride("font_size", 14);
+        _promptLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(14));
         AddChild(_promptLabel);
     }
 
