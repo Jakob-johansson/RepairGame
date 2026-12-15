@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 
 public partial class ShopView : Node2D
@@ -229,8 +230,9 @@ public partial class ShopView : Node2D
         columns.AddThemeConstantOverride("separation", 40);
         summaryBox.AddChild(columns);
 
-        _summaryLabel = UiFactory.CreateLabel(fontSize: 18);
+        _summaryLabel = UiFactory.CreateLabel(fontSize: 16);
         _summaryLabel.CustomMinimumSize = new Vector2(300, 0);
+        _summaryLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         columns.AddChild(_summaryLabel);
 
         var upgradesColumn = new VBoxContainer();
@@ -392,7 +394,8 @@ public partial class ShopView : Node2D
             $"Turned away: {report.TurnedAway}\n" +
             $"Missed pickups: {report.MissedPickups}\n" +
             $"Reputation: {FormatChange(report.ReputationChange)} (now {workshop.Reputation.Value}/100)\n\n" +
-            $"Cash: {workshop.Wallet.Balance} kr";
+            $"Cash: {workshop.Wallet.Balance} kr\n\n" +
+            DescribeServices(report.DayNumber + 1);
 
         RefreshUpgrades();
     }
@@ -442,6 +445,21 @@ public partial class ShopView : Node2D
     {
         Session.Workshop.BuyUpgrade(type);
         ShowSummary();
+    }
+
+    private static string DescribeServices(int nextDay)
+    {
+        var workshop = Session.Workshop;
+        var allTypes = System.Enum.GetValues<ComponentType>();
+        var offered = allTypes.Where(t => RepairServices.IsOffered(t, nextDay, workshop)).ToList();
+        var locked = allTypes.Except(offered)
+            .Select(t => $"{t} ({RepairServices.DescribeUnlock(t)})")
+            .ToList();
+
+        var text = $"Tomorrow's services: {string.Join(", ", offered)}";
+        return locked.Count > 0
+            ? $"{text}\nLocked: {string.Join(", ", locked)}"
+            : text;
     }
 
     private static string FormatChange(int change) =>
