@@ -6,8 +6,8 @@ namespace RepairGame.Core.Tests.Jobs;
 
 public class RepairJobGeneratorTests
 {
-    private static RepairJobGenerator CreateGenerator(int seed) =>
-        new(new Random(seed), PriceList.Default());
+    private static RepairJobGenerator CreateGenerator(int seed, double quickFixChance = 0) =>
+        new(new Random(seed), PriceList.Default(), quickFixChance);
 
     [Theory]
     [InlineData(1)]
@@ -38,13 +38,14 @@ public class RepairJobGeneratorTests
     [Fact]
     public void Generate_WithSameSeed_GivesSameJob()
     {
-        var first = CreateGenerator(7).Generate();
-        var second = CreateGenerator(7).Generate();
+        var first = CreateGenerator(7, quickFixChance: 0.5).Generate();
+        var second = CreateGenerator(7, quickFixChance: 0.5).Generate();
 
         Assert.Equal(first.Device.Model, second.Device.Model);
         Assert.Equal(first.CustomerName, second.CustomerName);
         Assert.Equal(first.Complaint, second.Complaint);
         Assert.Equal(first.Price, second.Price);
+        Assert.Equal(first.IsQuickFix, second.IsQuickFix);
     }
 
     [Fact]
@@ -62,7 +63,7 @@ public class RepairJobGeneratorTests
     public void Generate_PriceMatchesModelAndBrokenComponent(int seed)
     {
         var prices = PriceList.Default();
-        var job = new RepairJobGenerator(new Random(seed), prices).Generate();
+        var job = new RepairJobGenerator(new Random(seed), prices, quickFixChance: 0).Generate();
 
         var brokenType = job.Device.Components.Single(c => c.IsBroken).Type;
 
@@ -73,7 +74,7 @@ public class RepairJobGeneratorTests
     public void Generate_AppliesPriceMultiplier()
     {
         var prices = PriceList.Default();
-        var job = new RepairJobGenerator(new Random(5), prices).Generate(priceMultiplier: 1.2);
+        var job = new RepairJobGenerator(new Random(5), prices, quickFixChance: 0).Generate(priceMultiplier: 1.2);
 
         var brokenType = job.Device.Components.Single(c => c.IsBroken).Type;
         var expected = (int)Math.Round(prices.GetRepairPrice(job.Device.Model, brokenType) * 1.2);
@@ -84,8 +85,20 @@ public class RepairJobGeneratorTests
     [Fact]
     public void Generate_WithNonPositiveMultiplier_Throws()
     {
-        var generator = new RepairJobGenerator(new Random(5), PriceList.Default());
+        var generator = CreateGenerator(5);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => generator.Generate(0));
+    }
+
+    [Fact]
+    public void QuickFixJob_HasDirtyChargingPortAndQuickFixPrice()
+    {
+        var prices = PriceList.Default();
+        var job = new RepairJobGenerator(new Random(5), prices, quickFixChance: 1).Generate();
+
+        Assert.True(job.IsQuickFix);
+        Assert.True(job.Device.GetComponent(ComponentType.ChargingPort).IsDirty);
+        Assert.DoesNotContain(job.Device.Components, c => c.IsBroken);
+        Assert.Equal(prices.QuickFixPrice, job.Price);
     }
 }

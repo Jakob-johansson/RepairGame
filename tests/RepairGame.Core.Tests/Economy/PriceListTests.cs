@@ -31,6 +31,17 @@ public class PriceListTests
 
         Assert.True(
             prices.GetPartCost(DeviceCatalog.Qelvo4Pro, ComponentType.Screen) >
-            prices.GetPartCost(DeviceCatalog.Qelvo3, ComponentType.Screen));
+                       prices.GetPartCost(DeviceCatalog.Qelvo3, ComponentType.Screen));
+    }
+
+    [Fact]
+    public void QuickFixPrice_IsCheaperThanAnyRepair()
+    {
+        var prices = PriceList.Default();
+        var cheapestRepair = DeviceCatalog.All
+            .SelectMany(m => m.Components.Select(t => prices.GetRepairPrice(m, t)))
+            .Min();
+
+        Assert.True(prices.QuickFixPrice < cheapestRepair);
     }
 }

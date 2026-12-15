@@ -7,12 +7,16 @@ public class PriceList
     private readonly Dictionary<ComponentType, (int PartCost, int RepairPrice)> _basePrices;
     private readonly Dictionary<PriceTier, double> _tierMultipliers;
 
+    public int QuickFixPrice { get; }
+
     public PriceList(
         Dictionary<ComponentType, (int PartCost, int RepairPrice)> basePrices,
-        Dictionary<PriceTier, double> tierMultipliers)
+        Dictionary<PriceTier, double> tierMultipliers,
+        int quickFixPrice = 149)
     {
         _basePrices = basePrices;
         _tierMultipliers = tierMultipliers;
+        QuickFixPrice = quickFixPrice;
     }
 
     public static PriceList Default() => new(

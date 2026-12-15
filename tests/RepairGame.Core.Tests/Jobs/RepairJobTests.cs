@@ -43,4 +43,16 @@ public class RepairJobTests
 
         Assert.Throws<InvalidOperationException>(() => job.Complete());
     }
+
+    [Fact]
+    public void Job_IsQuickFixOnlyWhenDeviceIsDirtyButNotBroken()
+    {
+        var dirty = new RepairJob("Lisa", "It only charges sometimes.",
+            Device.CreateWithFault(DeviceCatalog.PomeloX, ComponentType.ChargingPort, FaultType.Dirty), 149);
+        var broken = new RepairJob("Kevin", "It dies after an hour.",
+            Device.CreateWithFault(DeviceCatalog.PomeloX, ComponentType.Battery), 399);
+
+        Assert.True(dirty.IsQuickFix);
+        Assert.False(broken.IsQuickFix);
+    }
 }

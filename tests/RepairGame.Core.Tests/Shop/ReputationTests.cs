@@ -81,4 +81,17 @@ public class ReputationTests
         Assert.True(high.PriceMultiplier > low.PriceMultiplier);
         Assert.True(high.ArrivalGapMultiplier < low.ArrivalGapMultiplier);
     }
+
+    [Fact]
+    public void AngryCustomer_CostsMoreThanMissedPickup()
+    {
+        var missed = new Reputation(50);
+        var angry = new Reputation(50);
+
+        missed.RecordMissedPickup();
+        angry.RecordAngryCustomer();
+
+        Assert.True(missed.Value < 50);
+        Assert.True(angry.Value < missed.Value);
+    }
 }

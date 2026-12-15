@@ -215,4 +215,32 @@ public class RepairBenchTests
         Assert.Equal(RepairOutcome.Damaged, result.Outcome);
         Assert.True(job.Device.GetComponent(ComponentType.Screen).IsBroken);
     }
+
+    // --- Cleaning ---
+
+    [Fact]
+    public void Brush_CleansDirtyPort_WithoutOpening()
+    {
+        var model = DeviceCatalog.PomeloX;
+        var workshop = new Workshop(new Wallet(1000), PriceList.Default(), inventory: new Inventory());
+        var device = Device.CreateWithFault(model, ComponentType.ChargingPort, FaultType.Dirty);
+        var job = new RepairJob("Lisa", "It only charges sometimes.", device, 149);
+        var bench = new RepairBench(job, workshop, new FixedRandom(Lucky));
+
+        var result = bench.Use(Tool.Brush, ComponentType.ChargingPort);
+
+        Assert.Equal(RepairOutcome.Done, result.Outcome);
+        Assert.True(device.Assembly.IsClosed);
+        Assert.True(device.IsWorking);
+    }
+
+    [Fact]
+    public void Brush_OnCleanComponent_IsNotPossible()
+    {
+        var (bench, _, _) = CreateBench(faulty: ComponentType.Battery);
+
+        var result = bench.Use(Tool.Brush, ComponentType.ChargingPort);
+
+        Assert.Equal(RepairOutcome.NotPossible, result.Outcome);
+    }
 }

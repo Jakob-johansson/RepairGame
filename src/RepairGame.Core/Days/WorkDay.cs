@@ -1,4 +1,3 @@
-using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Repairs;
 using RepairGame.Core.Shop;
@@ -10,6 +9,9 @@ public class WorkDay
 {
     public const int OpeningTime = 9 * 60;
     public const int ClosingTime = 17 * 60;
+    public const int BeforeClosingPickupTime = ClosingTime - 30;
+    public const int TomorrowPickupTime = OpeningTime + 60;
+    public const int TwoHours = 120;
 
     private const int MinArrivalGap = 20;
     private const int MaxArrivalGap = 60;
@@ -22,24 +24,32 @@ public class WorkDay
     private readonly List<WaitingCustomer> _queue = new();
     private int _nextArrivalAt;
 
+    public int DayNumber { get; }
     public int CurrentTime { get; private set; } = OpeningTime;
-    public RepairJob? CurrentJob { get; private set; }
+    public RepairJob? QuickFixJob { get; private set; }
     public IReadOnlyList<WaitingCustomer> Queue => _queue;
+    public WaitingCustomer? NextCustomer => _queue.Count > 0 ? _queue[0] : null;
     public IReadOnlyList<PartOrder> DeliveredThisMorning { get; }
     public DayReport Report { get; }
 
     public bool IsClosed => CurrentTime >= ClosingTime;
-    public bool IsOver => IsClosed && CurrentJob is null;
-    public bool CanTakeNextCustomer => CurrentJob is null && _queue.Count > 0;
+    public bool IsOver => IsClosed && QuickFixJob is null;
+
+    public IReadOnlyList<RepairJob> BenchJobs =>
+        (QuickFixJob is { } quickFix ? new[] { quickFix } : Array.Empty<RepairJob>())
+            .Concat(_workshop.RepairShelf.Select(d => d.Job))
+            .ToList();
 
     public WorkDay(int dayNumber, Workshop workshop, RepairJobGenerator generator, Random random)
     {
+        DayNumber = dayNumber;
         _workshop = workshop;
         _generator = generator;
         _random = random;
         Report = new DayReport(dayNumber, workshop.Reputation);
         DeliveredThisMorning = workshop.DeliverPendingOrders();
 
+        SpawnDuePickups();
         SpawnCustomer();
     }
 
@@ -52,28 +62,134 @@ public class WorkDay
             AdvanceOneMinute();
     }
 
-    public void TakeNextCustomer()
-    {
-        if (!CanTakeNextCustomer)
-            throw new InvalidOperationException("There is no customer to take.");
+    // --- Counter: new customers ---
 
-        CurrentJob = _queue[0].Job;
-        _queue.RemoveAt(0);
+    public bool CanAcceptQuickFix =>
+        QuickFixJob is null && NextCustomer is { IsPickup: false } customer && customer.Job.IsQuickFix;
+
+    public void AcceptQuickFix()
+    {
+        if (!CanAcceptQuickFix)
+            throw new InvalidOperationException("The next customer has no quick fix, or the counter is busy.");
+
+        QuickFixJob = Dequeue().Job;
     }
 
-    public bool TestComponent(ComponentType type) =>
-     RequireCurrentJob().Device.TestComponent(type);
+    public bool IsPromiseAvailable(PickupPromise promise) => promise switch
+    {
+        PickupPromise.InTwoHours => CurrentTime + TwoHours <= BeforeClosingPickupTime,
+        PickupPromise.BeforeClosing => CurrentTime < BeforeClosingPickupTime,
+        PickupPromise.Tomorrow => true,
+        _ => false
+    };
 
-    public RepairBench OpenBench() => new(RequireCurrentJob(), _workshop, _random);
+    public (int Day, int Minute) GetPickupTime(PickupPromise promise) => promise switch
+    {
+        PickupPromise.InTwoHours => (DayNumber, CurrentTime + TwoHours),
+        PickupPromise.BeforeClosing => (DayNumber, BeforeClosingPickupTime),
+        _ => (DayNumber + 1, TomorrowPickupTime)
+    };
 
-    public int GetStock(ComponentType type) =>
-        _workshop.Inventory.GetCount(PartKey.For(RequireCurrentJob().Device.Model, type));
+    public bool CanAcceptDropOff(PickupPromise promise) =>
+        NextCustomer is { IsPickup: false } customer
+        && !customer.Job.IsQuickFix
+        && IsPromiseAvailable(promise);
 
-    public bool CanReplace(ComponentType type) =>
-        CurrentJob is not null && _workshop.CanReplace(CurrentJob, type);
+    public DroppedOffJob AcceptDropOff(PickupPromise promise)
+    {
+        if (!CanAcceptDropOff(promise))
+            throw new InvalidOperationException("Cannot accept that drop-off.");
 
-    public void ReplaceComponent(ComponentType type) =>
-        _workshop.ReplaceComponent(RequireCurrentJob(), type);
+        var job = Dequeue().Job;
+        var (day, minute) = GetPickupTime(promise);
+        Report.RecordDroppedOff();
+
+        return _workshop.DropOff(job, day, minute);
+    }
+
+    public bool CanTurnAwayNextCustomer => NextCustomer is { IsPickup: false };
+
+    public void TurnAwayNextCustomer()
+    {
+        if (!CanTurnAwayNextCustomer)
+            throw new InvalidOperationException("There is no new customer to turn away.");
+
+        Dequeue();
+        Report.RecordTurnedAway();
+        _workshop.Reputation.RecordTurnedAway();
+    }
+
+    // --- Counter: quick fix in progress ---
+
+    public bool CanCompleteQuickFix => QuickFixJob?.Device.IsWorking == true;
+
+    public void CompleteQuickFix()
+    {
+        var job = QuickFixJob ?? throw new InvalidOperationException("No quick fix in progress.");
+
+        _workshop.CompleteJob(job);
+        Report.RecordCompleted(job.Price);
+        _workshop.Reputation.RecordHappyCustomer();
+        QuickFixJob = null;
+    }
+
+    public void CancelQuickFix()
+    {
+        if (QuickFixJob is null)
+            throw new InvalidOperationException("No quick fix in progress.");
+
+        QuickFixJob = null;
+        Report.RecordTurnedAway();
+        _workshop.Reputation.RecordTurnedAway();
+    }
+
+    // --- Counter: pickups ---
+
+    public bool CanHandBackPickup => NextCustomer?.Pickup is { } pickup && pickup.Job.Device.IsWorking;
+
+    public bool CanExplainNotReady => NextCustomer?.Pickup is { } pickup && !pickup.Job.Device.IsWorking;
+
+    public void HandBackPickup()
+    {
+        if (!CanHandBackPickup)
+            throw new InvalidOperationException("There is no finished device to hand back.");
+
+        var pickup = Dequeue().Pickup!;
+        _workshop.CompletePickup(pickup);
+        Report.RecordCompleted(pickup.Job.Price);
+        _workshop.Reputation.RecordHappyCustomer();
+    }
+
+    public void ExplainNotReady()
+    {
+        if (!CanExplainNotReady)
+            throw new InvalidOperationException("There is no unfinished pickup to explain.");
+
+        var pickup = Dequeue().Pickup!;
+        Report.RecordMissedPickup();
+
+        if (pickup.MissedPickups == 0)
+        {
+            pickup.RecordMissedPickup();
+            pickup.Reschedule(DayNumber + 1, TomorrowPickupTime);
+            _workshop.Reputation.RecordMissedPickup();
+        }
+        else
+        {
+            _workshop.CancelDropOff(pickup);
+            _workshop.Reputation.RecordAngryCustomer();
+        }
+    }
+
+    // --- Bench and parts ---
+
+    public RepairBench OpenBench(RepairJob job)
+    {
+        if (!BenchJobs.Contains(job))
+            throw new InvalidOperationException("That device is not in the shop.");
+
+        return new RepairBench(job, _workshop, _random);
+    }
 
     public PartOrder OrderParts(PartKey part, int quantity)
     {
@@ -82,22 +198,7 @@ public class WorkDay
         return order;
     }
 
-    public void CompleteCurrentJob()
-    {
-        var job = RequireCurrentJob();
-        _workshop.CompleteJob(job);
-        Report.RecordCompleted(job.Price);
-        _workshop.Reputation.RecordHappyCustomer();
-        CurrentJob = null;
-    }
-
-    public void TurnAwayCurrentJob()
-    {
-        RequireCurrentJob();
-        Report.RecordTurnedAway();
-        _workshop.Reputation.RecordTurnedAway();
-        CurrentJob = null;
-    }
+    // --- Time ---
 
     private void AdvanceOneMinute()
     {
@@ -113,6 +214,7 @@ public class WorkDay
         }
 
         RemoveImpatientCustomers();
+        SpawnDuePickups();
 
         if (CurrentTime >= _nextArrivalAt)
             SpawnCustomer();
@@ -121,30 +223,58 @@ public class WorkDay
     private void SpawnCustomer()
     {
         var job = _generator.Generate(_workshop.PriceMultiplier);
-
-        var basePatience = _random.Next(MinPatience, MaxPatience + 1);
-        var patience = (int)Math.Round(basePatience * _workshop.Upgrades.PatienceMultiplier);
-        _queue.Add(new WaitingCustomer(job, CurrentTime, patience));
+        _queue.Add(new WaitingCustomer(job, CurrentTime, RollPatience()));
 
         var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier;
         _nextArrivalAt = CurrentTime + (int)Math.Round(gap);
     }
 
+    private void SpawnDuePickups()
+    {
+        foreach (var pickup in _workshop.RepairShelf)
+        {
+            if (!pickup.IsDue(DayNumber, CurrentTime) || _queue.Any(c => c.Pickup == pickup))
+                continue;
+
+            _queue.Add(new WaitingCustomer(pickup.Job, CurrentTime, RollPatience(), pickup));
+        }
+    }
+
+    private int RollPatience()
+    {
+        var basePatience = _random.Next(MinPatience, MaxPatience + 1);
+        return (int)Math.Round(basePatience * _workshop.Upgrades.PatienceMultiplier);
+    }
+
     private void RemoveImpatientCustomers()
     {
-        var lost = _queue.RemoveAll(c => c.HasGivenUp(CurrentTime));
-        Report.RecordLost(lost);
-        _workshop.Reputation.RecordCustomersGaveUp(lost);
+        var leaving = _queue.Where(c => c.HasGivenUp(CurrentTime)).ToList();
+        SendAway(leaving);
+        _workshop.Reputation.RecordCustomersGaveUp(leaving.Count);
     }
 
     private void SendQueueHome()
     {
-        var count = _queue.Count;
-        Report.RecordLost(count);
-        _workshop.Reputation.RecordCustomersSentHome(count);
-        _queue.Clear();
+        var leaving = _queue.ToList();
+        SendAway(leaving);
+        _workshop.Reputation.RecordCustomersSentHome(leaving.Count);
     }
 
-    private RepairJob RequireCurrentJob() =>
-        CurrentJob ?? throw new InvalidOperationException("There is no job on the bench.");
+    private void SendAway(List<WaitingCustomer> leaving)
+    {
+        foreach (var customer in leaving)
+        {
+            _queue.Remove(customer);
+            customer.Pickup?.Reschedule(DayNumber + 1, TomorrowPickupTime);
+        }
+
+        Report.RecordLost(leaving.Count);
+    }
+
+    private WaitingCustomer Dequeue()
+    {
+        var customer = _queue[0];
+        _queue.RemoveAt(0);
+        return customer;
+    }
 }

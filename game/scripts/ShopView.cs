@@ -37,6 +37,7 @@ public partial class ShopView : Node2D
 
     private bool IsStationPanelOpen =>
         _counterPanel.Visible || _shelfPanel.Visible || _orderPanel.Visible;
+
     public override void _Ready()
     {
         BuildRoom();
@@ -120,9 +121,9 @@ public partial class ShopView : Node2D
 
     private void OpenBench()
     {
-        if (Session.Day.CurrentJob is null)
+        if (Session.Day.BenchJobs.Count == 0)
         {
-            Session.Message = "The bench is empty. Take a job at the counter first.";
+            Session.Message = "No devices to work on. Take a job at the counter first.";
             return;
         }
 
@@ -186,9 +187,9 @@ public partial class ShopView : Node2D
         _hud = new GameHud();
         AddChild(_hud);
 
-        _counterPanel = new CounterPanel { Position = new Vector2(440, 70) };
-        _counterPanel.JobTaken += OnJobTaken;
-        _counterPanel.JobFinished += OnJobFinished;
+        _counterPanel = new CounterPanel { Position = new Vector2(420, 70) };
+        _counterPanel.CustomerServed += OnCustomerServed;
+        _counterPanel.QuickFixFinished += OnQuickFixFinished;
         _hud.AddChild(_counterPanel);
 
         _shelfPanel = new ShelfPanel { Position = new Vector2(440, 70) };
@@ -241,6 +242,7 @@ public partial class ShopView : Node2D
         _upgradeList = new VBoxContainer();
         _upgradeList.AddThemeConstantOverride("separation", 6);
         upgradesColumn.AddChild(_upgradeList);
+
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 12);
         summaryBox.AddChild(actions);
@@ -252,9 +254,7 @@ public partial class ShopView : Node2D
         var nextDayButton = new Button { Text = "Start next day" };
         nextDayButton.Pressed += OnStartNextDay;
         actions.AddChild(nextDayButton);
-    
-
-}
+    }
 
     // --- Customers ---
 
@@ -262,24 +262,14 @@ public partial class ShopView : Node2D
     {
         var day = Session.Day;
 
-        var goneFromQueue = _waiting.Keys.Where(c => !day.Queue.Contains(c)).ToList();
-        foreach (var customer in goneFromQueue)
+        var gaveUp = _waiting.Keys.Where(c => !day.Queue.Contains(c)).ToList();
+        foreach (var customer in gaveUp)
         {
-            var npc = _waiting[customer];
+            _waiting[customer].Leave(happy: false);
             _waiting.Remove(customer);
-
-            if (day.CurrentJob == customer.Job)
-            {
-                _counterNpc = npc;
-                npc.GoToCounter(CounterCustomerX);
-            }
-            else
-            {
-                npc.Leave(happy: false);
-            }
         }
 
-        if (placeInstantly && day.CurrentJob is { } job && _counterNpc is null)
+        if (placeInstantly && day.QuickFixJob is { } job && _counterNpc is null)
         {
             _counterNpc = SpawnCustomer(job.CustomerName, CounterCustomerX);
             _counterNpc.GoToCounter(CounterCustomerX);
@@ -292,7 +282,7 @@ public partial class ShopView : Node2D
 
             if (!_waiting.TryGetValue(customer, out var npc))
             {
-                npc = SpawnCustomer(customer.Job.CustomerName, placeInstantly ? queueX : SpawnX);
+                npc = SpawnCustomer(DisplayName(customer), placeInstantly ? queueX : SpawnX);
                 _waiting[customer] = npc;
             }
 
@@ -300,6 +290,9 @@ public partial class ShopView : Node2D
             npc.SetPatience(customer.PatienceLeft(day.CurrentTime) / (float)customer.Patience);
         }
     }
+
+    private static string DisplayName(WaitingCustomer customer) =>
+        customer.IsPickup ? $"{customer.Job.CustomerName} (pickup)" : customer.Job.CustomerName;
 
     private CustomerNpc SpawnCustomer(string name, float x)
     {
@@ -312,19 +305,29 @@ public partial class ShopView : Node2D
         return npc;
     }
 
-    private void OnJobTaken()
+    private void OnCustomerServed(WaitingCustomer customer, bool happy, string message)
     {
-        SyncCustomers(placeInstantly: false);
-        Session.Message = "Got it. Take the device to the bench.";
+        Session.Message = message;
+
+        if (!_waiting.Remove(customer, out var npc))
+            return;
+
+        if (Session.Day.QuickFixJob == customer.Job)
+        {
+            _counterNpc = npc;
+            npc.GoToCounter(CounterCustomerX);
+        }
+        else
+        {
+            npc.Leave(happy);
+        }
     }
 
-    private void OnJobFinished(bool completed, int payment)
+    private void OnQuickFixFinished(bool happy, string message)
     {
-        _counterNpc?.Leave(happy: completed);
+        Session.Message = message;
+        _counterNpc?.Leave(happy);
         _counterNpc = null;
-        Session.Message = completed
-            ? $"+{payment} kr! Happy customer."
-            : "The customer left grumbling...";
     }
 
     private void OnOrderPlaced(string message)
@@ -339,12 +342,15 @@ public partial class ShopView : Node2D
     {
         var day = Session.Day;
         var boxes = Session.Workshop.Storage.Count;
+        var unfinished = Session.Workshop.RepairShelf.Count(d => !d.Job.Device.IsWorking);
 
-        return day.CurrentJob is { } job
-            ? job.Device.IsWorking
-                ? "Repaired! Hand it back at the counter."
-                : $"Repair the {job.Device.Model.Name} at the bench."
-            : day.CanTakeNextCustomer ? "A customer is waiting. Go to the counter and press E."
+        return day.QuickFixJob is { } quickFix
+            ? quickFix.Device.IsWorking
+                ? "Quick fix done! Hand it back at the counter."
+                : $"{quickFix.CustomerName} is waiting. Fix it at the bench."
+            : day.NextCustomer is { IsPickup: true } ? "Someone is here to pick up. Go to the counter."
+            : day.NextCustomer is not null ? "A customer is waiting. Go to the counter and press E."
+            : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
             : day.IsClosed ? "The shop is closed."
             : "Waiting for customers...";
@@ -378,11 +384,13 @@ public partial class ShopView : Node2D
         _summaryLabel.Text =
             $"Day {report.DayNumber} is over\n\n" +
             $"Repairs completed: {report.CompletedJobs}\n" +
+            $"Devices dropped off: {report.DroppedOff}\n" +
             $"Earned: {report.Earned} kr\n" +
             $"Spent on parts: {report.PartsCost} kr\n" +
             $"Profit: {report.Profit} kr\n\n" +
             $"Customers who gave up: {report.LostCustomers}\n" +
             $"Turned away: {report.TurnedAway}\n" +
+            $"Missed pickups: {report.MissedPickups}\n" +
             $"Reputation: {FormatChange(report.ReputationChange)} (now {workshop.Reputation.Value}/100)\n\n" +
             $"Cash: {workshop.Wallet.Balance} kr";
 
