@@ -101,4 +101,16 @@ public class RepairJobGeneratorTests
         Assert.DoesNotContain(job.Device.Components, c => c.IsBroken);
         Assert.Equal(prices.QuickFixPrice, job.Price);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(42)]
+    [InlineData(1337)]
+    public void Generate_OnlyBreaksOfferedComponents(int seed)
+    {
+        var job = CreateGenerator(seed).Generate(offeredRepairs: new[] { ComponentType.Battery });
+
+        Assert.Equal(ComponentType.Battery, job.Device.Components.Single(c => c.IsBroken).Type);
+    }
 }
+

@@ -222,7 +222,7 @@ public class WorkDay
 
     private void SpawnCustomer()
     {
-        var job = _generator.Generate(_workshop.PriceMultiplier);
+        var job = _generator.Generate(_workshop.PriceMultiplier, RepairServices.Offered(DayNumber, _workshop));
         _queue.Add(new WaitingCustomer(job, CurrentTime, RollPatience()));
 
         var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier;

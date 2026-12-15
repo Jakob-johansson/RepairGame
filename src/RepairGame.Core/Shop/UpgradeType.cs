@@ -5,5 +5,6 @@ public enum UpgradeType
     WaitingChairs,
     ShopSign,
     BulkSupplier,
-    Renovation
+    Renovation,
+    MicroSolderingStation
 }
