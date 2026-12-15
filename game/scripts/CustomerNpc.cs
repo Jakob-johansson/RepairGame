@@ -40,11 +40,11 @@ public partial class CustomerNpc : Node2D
             Size = new Vector2(100, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        nameLabel.AddThemeFontSizeOverride("font_size", 12);
+        nameLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(12));
         AddChild(nameLabel);
 
         _moodLabel = new Label { Position = new Vector2(14, -112), Visible = false };
-        _moodLabel.AddThemeFontSizeOverride("font_size", 20);
+        _moodLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(20));
         AddChild(_moodLabel);
     }
 

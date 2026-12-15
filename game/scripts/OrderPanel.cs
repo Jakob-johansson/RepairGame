@@ -30,7 +30,7 @@ public partial class OrderPanel : PanelContainer
         margin.AddChild(root);
 
         var title = new Label { Text = "PARTS & ORDERS" };
-        title.AddThemeFontSizeOverride("font_size", 14);
+        title.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(14));
         root.AddChild(title);
 
         root.AddChild(new Label

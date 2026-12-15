@@ -27,10 +27,12 @@ public static class UiFactory
         MouseFilter = Control.MouseFilterEnum.Ignore
     };
 
+    public static int ToPixelFontSize(int requested) => requested >= 24 ? 32 : 16;
+
     public static Label CreateLabel(string text = "", int fontSize = 16)
     {
         var label = new Label { Text = text };
-        label.AddThemeFontSizeOverride("font_size", fontSize);
+        label.AddThemeFontSizeOverride("font_size", ToPixelFontSize(fontSize));
         return label;
     }
 }
