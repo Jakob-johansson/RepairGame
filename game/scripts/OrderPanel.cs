@@ -60,7 +60,9 @@ public partial class OrderPanel : PanelContainer
     {
         _workshop = workshop;
         _day = day;
-        _selectedModel = day.CurrentJob?.Device.Model ?? _selectedModel;
+        _selectedModel = day.QuickFixJob?.Device.Model
+        ?? day.NextCustomer?.Job.Device.Model
+        ?? _selectedModel;
         Visible = true;
         Refresh();
     }

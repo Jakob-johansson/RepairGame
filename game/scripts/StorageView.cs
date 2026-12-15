@@ -137,7 +137,7 @@ public partial class StorageView : Node2D
 
         return day.IsOver ? "The day is over. Head back to the shop."
             : boxes > 0 ? "Press E at the deliveries to unpack."
-            : day.CanTakeNextCustomer ? "Customers are waiting in the shop!"
+            : day.NextCustomer is not null ? "Customers are waiting in the shop!"
             : "Nothing to unpack. Head back to the shop.";
     }
 }

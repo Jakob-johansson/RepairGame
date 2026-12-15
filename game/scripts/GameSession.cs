@@ -33,6 +33,7 @@ public partial class GameSession : Node
     public bool IsTransitioning { get; private set; }
     public string ArrivalPoint { get; private set; } = "";
     public string Message { get; set; } = "";
+    public RepairJob? SelectedBenchJob { get; set; }
 
     public override void _EnterTree()
     {
