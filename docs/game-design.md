@@ -6,7 +6,7 @@ Living document with the design direction for RepairGame. Updated as the game ev
 
 You take over your dad's small, run-down phone repair shop and move into the apartment above it. Repair devices by hand, keep customers happy and grow the shop into a real business: stock the shelves, renovate, buy better tools, hire staff and move to bigger locations. Outside the shop there is a town to explore and a life to build.
 
-The mood is a mix of **cozy** (hands-on repairs, a warm little shop, a home above it) and **stressful** (a growing queue, impatient customers, limited money, stock and time).
+The mood is a mix of **cozy** (hands-on repairs, a warm little shop, a home above it) and **a little stressful** (promised pickup times, limited money, stock and time). The stress should come from planning, never from being rushed while thinking.
 
 ## Views
 
@@ -21,31 +21,42 @@ A cross-section of the shop, like a dollhouse. The player walks left and right b
 - **Counter** – take jobs, hand back repaired devices, turn customers away
 - **Parts shelf** – see what is in stock
 - **Computer** – order parts
-- **Workbench** – diagnose and repair
-- **Storage room** at the back – deliveries arrive here and are unpacked onto the shelf
+- **Workbench** – opens the repair bench scene
+- **Storage room** at the back – its own scene where deliveries are unpacked onto the shelf
 - HUD at the top: clock, day, cash and reputation
 
 Side view was chosen over top-down because movement is simpler (left/right), fewer sprite directions are needed, and the shop can grow sideways with new rooms.
 
-### 2. Repair bench view (close-up)
+### 2. Repair bench (close-up scene)
 
 ![Repair bench](concept-art/repair-bench.jpg)
 
-Opens when working on a device. This is where the hands-on repair happens.
+Its own scene, entered with **E** at the bench and left with **Esc**.
 
 - The device lies on a repair mat and is taken apart step by step
-- A customer ticket shows the complaint and test results per component
-- Tools: screwdrivers, heat gun, plastic pry tool, spudger, tweezers, multimeter, soldering station, adhesive
+- A customer ticket shows the complaint, what is known about each component and how many spare parts are in stock
+- Pick a tool (buttons or keys 1–7) and click the case or a component
+- Tools: heat gun, pry tool, screwdriver, spudger, tweezers, multimeter, adhesive
+
+**A battery replacement:** heat → pry open → unscrew shield → disconnect battery → remove → install new → connect → screw shield on → seal.
+
+**Mistakes have risk-based consequences:**
+
+| Mistake | Consequence |
+|---|---|
+| Wrong tool, wrong order, cold adhesive | Message only |
+| Disconnecting a part while the battery is still connected | 30% chance to fry the motherboard |
+| Prying with the metal screwdriver | 50% chance to crack the screen |
 
 ## Core loop
 
-1. A customer arrives and waits in line with limited patience
-2. Take the job at the counter
-3. Diagnose the device at the bench
+1. A customer arrives at the counter with a problem
+2. Quick fixes are done on the spot; real repairs are dropped off with a promised pickup time
+3. Diagnose dropped-off devices at the bench
 4. Check the shelf for the right part, or order it at the computer for the next day
 5. Unpack deliveries in the storage room
 6. Repair the device by hand, step by step with the right tools
-7. Hand the device back at the counter and get paid
+7. Hand the device back when the customer returns, and get paid
 8. At closing time, review the day and spend money on upgrades
 
 ## Implemented
@@ -63,36 +74,48 @@ Opens when working on a device. This is where the hands-on repair happens.
 - [x] Per-model inventory, part orders and next-day delivery
 - [x] Player walks between stations (counter, shelf, computer, bench), E to interact
 - [x] Storage room where deliveries arrive and are unpacked onto the shelf
+- [x] GameSession autoload holds game state across scenes, with fade transitions
+- [x] Hands-on repairs at the bench: tools, device assembly and risky mistakes, in its own scene
+- [x] Hold F to fast-forward time in debug builds
 
 ## Roadmap
 
 In the order they will be built. Each step builds on the previous ones.
 
-### 1. Hands-on repair procedures
+### 1. Drop-off, pickup and quick fixes
 
-Each repair is a sequence of steps, and each step needs the right tool.
+**Problem:** playtesting showed that working at the bench felt far too stressful, because the clock ran in real time while the queue kept growing and customers gave up. Thinking was punished, which goes against the whole point of hands-on repairs.
 
-> **Replacing a screen:** heat the edges with the heat gun → pry with a plastic pick → scrape off the old adhesive → disconnect the flex cable → fit the new screen → apply new adhesive → press it in place
+**Solution:** most customers leave their device and come back later, like in a real repair shop. Only quick fixes are done while the customer waits.
 
-- Repairs take time because the player is actually doing the work, not because of a fixed duration
-- The wrong tool or the wrong order can cause damage (a cracked new screen, a torn flex cable)
-- Better tools make steps faster or safer, e.g. a better heat gun or a microscope for motherboard work
-- Some steps involve waiting the player does not control, like adhesive curing or the heat gun warming up
+| | Quick fix | Drop-off |
+|---|---|---|
+| Examples | Lint in the charging port, an app acting up, a loose screen protector | Broken battery, screen, motherboard, camera |
+| The customer | Waits at the counter | Leaves the device and goes |
+| Requires | No opening, no new part | Opening, replacing a part, closing |
+| Pays | A little | More |
 
-### 2. Drop-off and pickup
+**At the counter** the customer explains the problem, and the player chooses:
+- **Fix it now** – for quick fixes, done while the customer waits
+- **Drop it off** – the player promises a pickup time: *in two hours*, *before closing* or *tomorrow*
 
-At the counter, the player chooses how to handle each job:
+**Repair shelf:** dropped-off devices are stored on a repair shelf. At the bench, the player picks which device to work on, and several can be in progress at once.
 
-- **Wait for it** – quick fixes done while the customer waits
-- **Drop it off** – the device goes on a shelf and the player promises a pickup time ("come back at 15:00" or "tomorrow")
+**Pickup:** the customer returns at the promised time and joins the queue.
+- **Ready** – payment and reputation
+- **Not ready** – reputation drops and the customer comes back the next day. If it happens again, the customer is angry and reputation drops more
 
-The customer returns at the promised time. A finished device gives payment and reputation; an unfinished one gives an unhappy customer and lost reputation. This pairs naturally with ordering: "I don't have that screen in stock, leave it and it'll be ready tomorrow."
+This creates real decisions: promise *tomorrow* and take it easy, or promise *before closing* and take on more work.
 
-### 3. Online bookings
+**New fault type – dirty, not broken:** lint in the charging port is cleaned with a tool without opening the device. This is the first quick fix.
+
+**Open question:** should the clock pause in the bench view? With customers no longer waiting in line during repairs, the promised pickup time may give the right amount of pressure on its own. Try without pausing first and adjust after playtesting.
+
+### 2. Online bookings
 
 Customers book a time in advance and skip the queue when they arrive. Tomorrow's bookings are shown in the end-of-day summary so the player can plan the day and order parts ahead.
 
-This connects directly to [RepairDesk](https://github.com/YOUR-USERNAME/RepairDesk), where bookings and inventory are core concepts, and is a natural point to start sharing domain code between the two projects.
+This connects directly to [RepairDesk](https://github.com/Jakob-johansson/RepairDesk), where bookings and inventory are core concepts, and is a natural point to start sharing domain code between the two projects.
 
 ## World and story (vision)
 
@@ -108,12 +131,12 @@ The long-term direction is a more story-driven game where the shop is the heart 
 ### Rooms as separate scenes
 
 - Walking through a door transitions to another scene instead of everything living in one view
-- The storage room, the apartment upstairs and later new shop rooms become their own scenes
-- The repair bench close-up can become its own scene or overlay
+- The storage room and the repair bench are already their own scenes
+- The apartment upstairs and later new shop rooms follow the same pattern
 
 ### The player's phone
 
-Style reference: [cozy pixel art phone UI](https://indigolay.itch.io/pixel-pocket-phone-social-media-ui-pack-100-icons) (purchasable Media UI pack, not included in the repo)
+Style reference: [cozy pixel art phone UI](https://indigolay.itch.io/pixel-pocket-phone-social-media-ui-pack-100-icons) (purchasable asset, not included in the repo)
 
 The player's own phone works as an in-game menu, shown close-up over a cozy background.
 
@@ -128,19 +151,19 @@ The player's own phone works as an in-game menu, shown close-up over a cozy back
 - A competitor's shop across the street
 - Suppliers, a market for used parts, places to spend money outside the business
 
-### Technical foundation needed
+### Technical foundation
 
-- **`GameSession` autoload:** today `ShopView` owns all game state (workshop, day, time). With several scenes that state must live in an autoload node that survives scene changes, and each scene reads from it. `RepairGame.Core` does not need to change, since game logic is already separate from Godot
-- **Scene transitions:** fade out → change scene → fade in, with the player placed at the right door
-- **Save and load:** a story-driven game must be savable. Inventory already uses model ids instead of names so that renaming models does not break saves
-
-Whether `GameSession` comes before or after the hands-on repairs is still open.
+- **`GameSession` autoload** holds all game state (workshop, day, time) and survives scene changes. Scenes only read from it and draw themselves. `RepairGame.Core` did not need to change when this was introduced
+- **Scene transitions** fade to black, change scene and fade back, placing the player at the right door
+- **Save and load** is still to do. Inventory already uses model ids instead of names so that renaming models does not break saves
 
 ## Decisions
 
-- **No fixed repair durations.** An earlier plan gave each repair a fixed time (e.g. screen = 40 min) while the player clicked a single button. It was dropped in favour of hands-on procedures, where time passes naturally while the player works. Waiting time is only added for things the player does not do themselves.
+- **No fixed repair durations.** An earlier plan gave each repair a fixed time (e.g. screen = 40 min) while the player clicked a single button. It was dropped in favour of hands-on procedures.
+- **Drop-off by default.** Real-time pressure while working at the bench felt bad. Most repairs are now dropped off with a promised pickup time, so the pressure comes from planning instead of from a growing queue.
 - **Fictional device brands.** Models like Qelvo and Pomelo X are made up to avoid trademark issues. Each model has a stable id separate from its display name.
 - **Inventory per model.** Parts are tracked per model and component (e.g. "Pomelo X Screen"), since a battery for one phone does not fit another. This also prepares for tablets and laptops.
+- **Risk-based mistakes.** Small mistakes only give a message; dangerous ones (like forgetting to disconnect the battery) have a chance to cause real damage. Dad's sticky-note advice becomes a rule the player learns.
 
 ## Backlog
 
@@ -152,6 +175,7 @@ Ideas that are not scheduled yet.
 - [ ] Used parts: cheaper, but sometimes faulty
 - [ ] Customers who lie about what happened ("I never dropped it in water…")
 - [ ] Tablets and laptops (with their own components like keyboard, hinge and fan), unlocked later
+- [ ] More tools: soldering iron and microscope for motherboard work
 
 ### Business
 
