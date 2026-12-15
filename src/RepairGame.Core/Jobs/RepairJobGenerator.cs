@@ -41,16 +41,30 @@ public class RepairJobGenerator
         _quickFixChance = quickFixChance;
     }
 
-    public RepairJob Generate(double priceMultiplier = 1.0)
+    public RepairJob Generate(
+    double priceMultiplier = 1.0,
+    IReadOnlyCollection<ComponentType>? offeredRepairs = null)
     {
         if (priceMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(priceMultiplier), "Multiplier must be positive.");
 
         var model = DeviceCatalog.All[_random.Next(DeviceCatalog.All.Count)];
 
-        return model.Components.Contains(ComponentType.ChargingPort) && _random.NextDouble() < _quickFixChance
-            ? CreateQuickFix(model, priceMultiplier)
-            : CreateRepair(model, priceMultiplier);
+        var canQuickFix = model.Components.Contains(ComponentType.ChargingPort);
+        if (canQuickFix && _random.NextDouble() < _quickFixChance)
+            return CreateQuickFix(model, priceMultiplier);
+
+        var repairable = model.Components
+            .Where(type => offeredRepairs is null || offeredRepairs.Contains(type))
+            .ToList();
+
+        if (repairable.Count == 0)
+            return canQuickFix
+                ? CreateQuickFix(model, priceMultiplier)
+                : throw new InvalidOperationException($"No offered repairs for {model.Name}.");
+
+        return CreateRepair(model, repairable, priceMultiplier);
+    
     }
 
     private RepairJob CreateQuickFix(DeviceModel model, double priceMultiplier)
@@ -62,9 +76,9 @@ public class RepairJobGenerator
         return new RepairJob(Pick(CustomerNames), complaint, device, price);
     }
 
-    private RepairJob CreateRepair(DeviceModel model, double priceMultiplier)
+    private RepairJob CreateRepair(DeviceModel model, IReadOnlyList<ComponentType> repairable, double priceMultiplier)
     {
-        var brokenType = model.Components[_random.Next(model.Components.Count)];
+        var brokenType = repairable[_random.Next(repairable.Count)];
         var device = Device.CreateWithFault(model, brokenType);
         var complaint = Pick(Complaints[brokenType]);
         var price = (int)Math.Round(_priceList.GetRepairPrice(model, brokenType) * priceMultiplier);

@@ -115,6 +115,19 @@ public class WorkDayTests
         Assert.True(workshop.Reputation.Value < before);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void FirstDay_CustomersOnlyBringStarterRepairs(int seed)
+    {
+        var (day, _) = CreateDay(seed);
+
+        var broken = day.Queue[0].Job.Device.Components.Single(c => c.IsBroken).Type;
+
+        Assert.Contains(broken, new[] { ComponentType.Battery, ComponentType.ChargingPort });
+    }
+
     // --- Drop-off ---
 
     [Fact]
