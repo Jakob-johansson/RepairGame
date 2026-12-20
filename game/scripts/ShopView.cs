@@ -253,9 +253,9 @@ public partial class ShopView : Node2D
         orderButton.Pressed += () => _orderPanel.Open(Session.Workshop, Session.Day);
         actions.AddChild(orderButton);
 
-        var nextDayButton = new Button { Text = "Start next day" };
-        nextDayButton.Pressed += OnStartNextDay;
-        actions.AddChild(nextDayButton);
+        var homeButton = new Button { Text = "Go home" };
+        homeButton.Pressed += () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromShop);
+        actions.AddChild(homeButton);
     }
 
     // --- Customers ---
