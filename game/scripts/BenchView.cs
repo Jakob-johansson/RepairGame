@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
@@ -8,30 +9,123 @@ using RepairGame.Core.Repairs;
 
 public partial class BenchView : Node2D
 {
-	private static readonly (Tool Tool, string Name)[] Tools =
+	// --- Desk layout ---
+	// The bench is laid out on a 960x540 pixel "desk", scaled up to the 1152x648 window.
+	// Every sprite (desk, mat, phone, tools) uses the same scale, so all pixels match.
+
+	private const float PixelScale = 1152f / 960f; // 1.2
+
+	/// <summary>Converts desk pixels (0-960, 0-540) to screen coordinates.</summary>
+	private static Vector2 Desk(float x, float y) => new Vector2(x, y) * PixelScale;
+
+	private static Rect2 DeskRect(float x, float y, float width, float height) =>
+		new(Desk(x, y), new Vector2(width, height) * PixelScale);
+
+	private const string DeskPath = "res://assets/sprites/desk.png";
+	private const string MatPath = "res://assets/sprites/repair_mat.png";
+	private const string ClipboardPath = "res://assets/sprites/clipboard.png";
+
+	// Read from the image, so the mat can be redrawn at any size.
+	private static Vector2 MatPixels => ResourceLoader.Exists(MatPath)
+		? GD.Load<Texture2D>(MatPath).GetSize()
+		: new Vector2(470, 320);
+
+	private static Vector2 MatOrigin => Desk(250, 118);
+	private static Vector2 MatSize => MatPixels * PixelScale;
+
+	/// <summary>Converts a point in mat pixels (0-470, 0-320) to screen coordinates.</summary>
+	private static Vector2 MatPoint(float x, float y) => MatOrigin + new Vector2(x, y) * PixelScale;
+
+	// The clipboard on the left. The ticket text is written inside PaperRect.
+	private static Rect2 ClipboardRect => DeskRect(28, 70, 194, 330);
+	private static Rect2 PaperRect => DeskRect(40, 92, 170, 298);
+
+	private static readonly Color Ink = new("#3a2c22");
+
+	// Customer portraits: assets/sprites/portraits/<name>.png, e.g. grandma_inga.png.
+	private const string PortraitFolder = "res://assets/sprites/portraits/";
+	private static Vector2 PortraitSize => Desk(36, 44);
+
+	// Where the multimeter's display sits on the multimeter sprite (sprite pixels).
+	private static readonly Rect2 MeterDisplayArea = new(10, 12, 80, 34);
+
+	// Decorations: drawn if the file exists, never clickable. Positions in desk pixels.
+	private static readonly (string Path, Vector2 Position)[] DeskProps =
 	{
-		(Tool.HeatGun, "Heat"),
-		(Tool.PryTool, "Pry"),
-		(Tool.Screwdriver, "Screw"),
-		(Tool.Spudger, "Spudger"),
-		(Tool.Tweezers, "Tweezers"),
-		(Tool.Multimeter, "Meter"),
-		(Tool.Adhesive, "Glue"),
-		(Tool.Brush, "Brush")
+		("res://assets/sprites/props/sticky_notes.png", new Vector2(250, 40)),
+		("res://assets/sprites/props/magnifier.png", new Vector2(430, 0)),
+		("res://assets/sprites/props/solder_wire.png", new Vector2(370, 40))
 	};
 
-	private static readonly Rect2 CaseRect = new(450, 100, 200, 360);
-	private static readonly Rect2 ClosedScreenRect = new(460, 110, 180, 320);
-	private static readonly Rect2 ClosedPortRect = new(515, 436, 70, 20);
-	private static readonly Rect2 ShieldRect = new(460, 110, 180, 270);
+	// --- Tools on the desk ---
+	// Each tool lies on the desk (position in desk pixels). Until a sprite exists,
+	// a coloured placeholder with the tool's number is shown.
+
+	private sealed record ToolSpot(Tool Tool, string Name, Rect2 Area, Color Color, string SpritePath);
+
+	// Tools are drawn small and shown ToolZoom times bigger than the mat and phone.
+	// Set to 1 if they're redrawn at full size later.
+	private const float ToolZoom = 1.5f;
+	private const float ToolScale = PixelScale * ToolZoom;
+
+	// Positions are in desk pixels. Placeholder sizes are the sprite sizes before zoom.
+	private static readonly ToolSpot[] Tools =
+	{
+		new(Tool.HeatGun, "Heat", new Rect2(28, 448, 96, 40), new Color("#8d3b2f"), "res://assets/sprites/tools/heat_gun.png"),
+		new(Tool.PryTool, "Pry", new Rect2(728, 290, 32, 40), new Color("#7891aa"), "res://assets/sprites/tools/pry_pick.png"),
+		new(Tool.Screwdriver, "Screw", new Rect2(735, 45, 24, 110), new Color("#c0392b"), "res://assets/sprites/tools/screwdriver.png"),
+		new(Tool.Spudger, "Spudger", new Rect2(778, 45, 16, 110), new Color("#2c2c2c"), "res://assets/sprites/tools/spudger.png"),
+		new(Tool.Tweezers, "Tweezer", new Rect2(885, 40, 24, 130), new Color("#b8bcc2"), "res://assets/sprites/tools/tweezers.png"),
+		new(Tool.Multimeter, "Meter", new Rect2(785, 270, 100, 160), new Color("#e8962e"), "res://assets/sprites/tools/multimeter.png"),
+		new(Tool.Adhesive, "Glue", new Rect2(812, 60, 36, 70), new Color("#d9d4c5"), "res://assets/sprites/tools/glue.png"),
+		new(Tool.Brush, "Brush", new Rect2(735, 225, 76, 22), new Color("#a0703c"), "res://assets/sprites/tools/brush.png")
+	};
+
+	// A picked-up tool is lifted this much, with a shadow under it.
+	private static Vector2 LiftOffset => Desk(0, -5);
+
+	// --- Phone on the mat ---
+	// All phone sprites are drawn on a 100x200 px canvas.
+
+	// Where the phone lies on the mat, in mat pixels.
+	private static Vector2 PhoneOrigin => MatPoint(136, 96);
+
+	/// <summary>Converts a rectangle in phone sprite pixels (0-100, 0-200) to screen coordinates.</summary>
+	private static Rect2 FromPixels(int x, int y, int width, int height) =>
+		new(PhoneOrigin + new Vector2(x, y) * PixelScale, new Vector2(width, height) * PixelScale);
+
+	private static Rect2 PhoneRect => FromPixels(0, 0, 100, 200);
+
+	private const string PhoneFramePath = "res://assets/sprites/phone_frame.png";
+	private const string PhoneOutsidePath = "res://assets/sprites/phone_outside.png";
+	private const string PortOutsidePath = "res://assets/sprites/charging_port_outside.png";
+	private const string ShieldPath = "res://assets/sprites/shield.png";
+
+	private static Rect2 CaseRect => PhoneRect;
+	private static Rect2 ClosedScreenRect => PhoneRect;
+	// Larger than the drawn slot (y 198-200) so it's easy to click.
+	private static Rect2 ClosedPortRect => FromPixels(36, 188, 28, 12);
+	private static Rect2 ShieldRect => FromPixels(7, 4, 86, 179);
+
+	// The screen swings out to the right of the phone when it's opened.
+	private static Rect2 OpenScreenRect => new(MatPoint(246, 96), new Vector2(100, 200) * PixelScale);
 
 	private static readonly Dictionary<ComponentType, Rect2> SlotRects = new()
 	{
-		[ComponentType.Battery] = new Rect2(465, 180, 90, 150),
-		[ComponentType.Motherboard] = new Rect2(565, 120, 75, 200),
-		[ComponentType.Camera] = new Rect2(580, 330, 50, 45),
-		[ComponentType.ChargingPort] = new Rect2(515, 415, 70, 30),
-		[ComponentType.Screen] = new Rect2(680, 110, 150, 300)
+		[ComponentType.Battery] = FromPixels(10, 59, 54, 110),
+		[ComponentType.Motherboard] = FromPixels(51, 20, 42, 105),
+		[ComponentType.Camera] = FromPixels(9, 12, 29, 31),
+		[ComponentType.ChargingPort] = FromPixels(37, 180, 26, 20),
+		[ComponentType.Screen] = OpenScreenRect
+	};
+
+	// Where a removed part is put down on the mat (top-left corner, in mat pixels).
+	private static readonly Dictionary<ComponentType, Vector2> ParkingSpots = new()
+	{
+		[ComponentType.Battery] = new Vector2(65, 109),
+		[ComponentType.Camera] = new Vector2(56, 227),
+		[ComponentType.ChargingPort] = new Vector2(100, 234),
+		[ComponentType.Motherboard] = new Vector2(393, 100)
 	};
 
 	private static readonly Dictionary<ComponentType, Color> SlotColors = new()
@@ -43,15 +137,51 @@ public partial class BenchView : Node2D
 		[ComponentType.Screen] = new Color("#1e293b")
 	};
 
-	private readonly List<Button> _toolButtons = new();
+	private static readonly Dictionary<ComponentType, string> SlotSprites = new()
+	{
+		[ComponentType.Battery] = "res://assets/sprites/batteryv3.png",
+		[ComponentType.Screen] = "res://assets/sprites/screen.png",
+		[ComponentType.ChargingPort] = "res://assets/sprites/charging_port.png",
+		[ComponentType.Motherboard] = "res://assets/sprites/motherboard.png",
+		[ComponentType.Camera] = "res://assets/sprites/camera.png"
+	};
 
+	// Sprites drawn on the full 100x200 phone canvas. They are placed over the
+	// whole phone, while the clickable area stays the part's own SlotRect.
+	private static readonly HashSet<ComponentType> FullCanvasSprites = new()
+	{
+		ComponentType.ChargingPort,
+		ComponentType.Motherboard,
+		ComponentType.Camera
+	};
+
+	// Built once per sprite and reused.
+	private static readonly Dictionary<string, Bitmap> HitMasks = new();
+	private static readonly Dictionary<string, Rect2> UsedRects = new();
+
+	private static bool HasPhoneFrame => ResourceLoader.Exists(PhoneFramePath);
+
+	private static bool TryGetSprite(ComponentType type, [NotNullWhen(true)] out string? path) =>
+		SlotSprites.TryGetValue(type, out path) && ResourceLoader.Exists(path);
+
+	private readonly List<PixelHitArea> _toolAreas = new();
+	private readonly List<Control> _toolShadows = new();
+	private readonly List<Vector2> _toolPositions = new();
 	private RepairBench _bench = null!;
 	private Tool? _selectedTool;
 	private GameHud? _hud;
 	private Node2D _deviceLayer = null!;
-	private Label _ticketLabel = null!;
+	private Label _ticketTitle = null!;
+	private Label _ticketHeadLabel = null!;
+	private RichTextLabel _ticketBody = null!;
+	private TextureRect _portrait = null!;
+	private ColorRect _portraitPlaceholder = null!;
+	private Label _portraitInitial = null!;
+	private Label _meterDisplay = null!;
+	private Button _prevJobButton = null!;
+	private Button _nextJobButton = null!;
 	private Label _resultLabel = null!;
-	private VBoxContainer _jobList = null!;
+	private Label _hintLabel = null!;
 
 	private static GameSession Session => GameSession.Instance;
 	private Device Device => _bench.Job.Device;
@@ -66,14 +196,13 @@ public partial class BenchView : Node2D
 		}
 
 		BuildDesk();
-		BuildTicket();
+		BuildClipboard();
 
 		_deviceLayer = new Node2D();
 		AddChild(_deviceLayer);
 
-		BuildToolTray();
-		BuildControls();
-		BuildJobList();
+		BuildTools();
+		BuildLabels();
 
 		_hud = new GameHud();
 		AddChild(_hud);
@@ -89,7 +218,9 @@ public partial class BenchView : Node2D
 
 	public override void _Process(double delta)
 	{
-		_hud?.Refresh(BuildHint());
+		// The hint is shown under the mat here, so the HUD's hint line stays empty.
+		_hud?.Refresh("");
+		_hintLabel.Text = BuildHint();
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
@@ -117,90 +248,270 @@ public partial class BenchView : Node2D
 
 	private void BuildDesk()
 	{
-		AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, 648), new Color("#7a5a3c")));
-		AddChild(UiFactory.CreateRect(new Vector2(320, 70), new Vector2(540, 420), new Color("#2f5d8a")));
+		if (ResourceLoader.Exists(DeskPath))
+			AddChild(CreatePixelSprite(DeskPath, Vector2.Zero));
+		else
+			AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, 648), new Color("#7a5a3c")));
 
-		var matLabel = UiFactory.CreateLabel("REPAIR MAT", 12);
-		matLabel.Position = new Vector2(330, 74);
-		AddChild(matLabel);
-	}
-
-	private void BuildTicket()
-	{
-		var content = CreateSidePanel(new Vector2(30, 70), 260, "CUSTOMER TICKET");
-
-		_ticketLabel = UiFactory.CreateLabel(fontSize: 15);
-		_ticketLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		_ticketLabel.CustomMinimumSize = new Vector2(228, 0);
-		content.AddChild(_ticketLabel);
-	}
-
-	private void BuildJobList()
-	{
-		var content = CreateSidePanel(new Vector2(880, 110), 250, "DEVICES IN THE SHOP");
-
-		_jobList = new VBoxContainer();
-		_jobList.AddThemeConstantOverride("separation", 6);
-		content.AddChild(_jobList);
-	}
-
-	private VBoxContainer CreateSidePanel(Vector2 position, float width, string title)
-	{
-		var panel = new PanelContainer
+		foreach (var (path, position) in DeskProps)
 		{
-			Position = position,
-			CustomMinimumSize = new Vector2(width, 0)
-		};
-		AddChild(panel);
-
-		var margin = new MarginContainer();
-		foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-			margin.AddThemeConstantOverride(side, 16);
-		panel.AddChild(margin);
-
-		var content = new VBoxContainer();
-		content.AddThemeConstantOverride("separation", 10);
-		margin.AddChild(content);
-
-		content.AddChild(UiFactory.CreateLabel(title, 14));
-		return content;
-	}
-
-	private void BuildToolTray()
-	{
-		var tray = new HBoxContainer { Position = new Vector2(320, 505) };
-		tray.AddThemeConstantOverride("separation", 6);
-		AddChild(tray);
-
-		for (var i = 0; i < Tools.Length; i++)
-		{
-			var (tool, name) = Tools[i];
-			var button = new Button
-			{
-				Text = $"{i + 1} {name}",
-				ToggleMode = true,
-				FocusMode = Control.FocusModeEnum.None
-			};
-			button.Pressed += () => SelectTool(tool);
-			tray.AddChild(button);
-			_toolButtons.Add(button);
+			if (ResourceLoader.Exists(path))
+				AddChild(CreatePixelSprite(path, Desk(position.X, position.Y)));
 		}
+
+		// Soft shadow so the mat looks like it lies on the desk.
+		AddChild(UiFactory.CreateRect(MatOrigin + Desk(5, 6), MatSize, new Color(0, 0, 0, 0.3f)));
+
+		if (ResourceLoader.Exists(MatPath))
+			AddChild(CreatePixelSprite(MatPath, MatOrigin));
+		else
+			AddChild(UiFactory.CreateRect(MatOrigin, MatSize, new Color("#2f5d8a")));
 	}
 
-	private void BuildControls()
+	/// <summary>A non-clickable sprite at its own pixel size, scaled like everything else.</summary>
+	private static TextureRect CreatePixelSprite(string path, Vector2 position)
 	{
+		var texture = GD.Load<Texture2D>(path);
+		return new TextureRect
+		{
+			Texture = texture,
+			Position = position,
+			Size = texture.GetSize() * PixelScale,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+	}
+
+	private void BuildClipboard()
+	{
+		if (ResourceLoader.Exists(ClipboardPath))
+		{
+			AddChild(CreatePixelSprite(ClipboardPath, ClipboardRect.Position));
+		}
+		else
+		{
+			AddChild(UiFactory.CreateRect(ClipboardRect.Position, ClipboardRect.Size, new Color("#96693e")));
+			AddChild(UiFactory.CreateRect(PaperRect.Position, PaperRect.Size, new Color("#f0e8d6")));
+			AddChild(UiFactory.CreateRect(Desk(90, 62), Desk(70, 18), new Color("#aaaaaf")));
+		}
+
+		var content = new VBoxContainer
+		{
+			Position = PaperRect.Position + Desk(8, 8),
+			CustomMinimumSize = new Vector2(PaperRect.Size.X - Desk(16, 0).X, 0)
+		};
+		content.AddThemeConstantOverride("separation", 8);
+		AddChild(content);
+
+		// Header: "TICKET 1/3" with buttons to flip between the devices in the shop.
+		var header = new HBoxContainer();
+		header.AddThemeConstantOverride("separation", 4);
+		content.AddChild(header);
+
+		_ticketTitle = CreateInkLabel(14);
+		_ticketTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		header.AddChild(_ticketTitle);
+
+		_prevJobButton = CreateSmallButton("<", () => CycleJob(-1));
+		_nextJobButton = CreateSmallButton(">", () => CycleJob(1));
+		header.AddChild(_prevJobButton);
+		header.AddChild(_nextJobButton);
+
+		// Portrait next to name, model and pickup time.
+		var customerRow = new HBoxContainer();
+		customerRow.AddThemeConstantOverride("separation", 8);
+		content.AddChild(customerRow);
+
+		var portraitFrame = new ColorRect
+		{
+			CustomMinimumSize = PortraitSize,
+			Color = new Color("#7a6e5d"),
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			SizeFlagsVertical = Control.SizeFlags.ShrinkBegin
+		};
+		customerRow.AddChild(portraitFrame);
+
+		_portraitPlaceholder = new ColorRect
+		{
+			Position = new Vector2(2, 2),
+			Size = PortraitSize - new Vector2(4, 4),
+			Color = new Color("#d8cbb5"),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		portraitFrame.AddChild(_portraitPlaceholder);
+
+		_portraitInitial = CreateInkLabel(20);
+		_portraitInitial.Size = _portraitPlaceholder.Size;
+		_portraitInitial.HorizontalAlignment = HorizontalAlignment.Center;
+		_portraitInitial.VerticalAlignment = VerticalAlignment.Center;
+		_portraitPlaceholder.AddChild(_portraitInitial);
+
+		_portrait = new TextureRect
+		{
+			Position = new Vector2(2, 2),
+			Size = PortraitSize - new Vector2(4, 4),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		portraitFrame.AddChild(_portrait);
+
+		_ticketHeadLabel = CreateInkLabel(13);
+		_ticketHeadLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_ticketHeadLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		customerRow.AddChild(_ticketHeadLabel);
+
+		// Complaint, price and coloured part status.
+		_ticketBody = new RichTextLabel
+		{
+			BbcodeEnabled = true,
+			FitContent = true,
+			ScrollActive = false,
+			CustomMinimumSize = new Vector2(content.CustomMinimumSize.X, 0),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_ticketBody.AddThemeColorOverride("default_color", Ink);
+		_ticketBody.AddThemeFontSizeOverride("normal_font_size", 13);
+		content.AddChild(_ticketBody);
+
 		var backButton = new Button
 		{
 			Text = "Back to shop (Esc)",
-			Position = new Vector2(880, 70),
-			FocusMode = Control.FocusModeEnum.None
+			FocusMode = Control.FocusModeEnum.None,
+			Position = Desk(28, 410),
+			CustomMinimumSize = new Vector2(ClipboardRect.Size.X, 0)
 		};
 		backButton.Pressed += GoBack;
 		AddChild(backButton);
+	}
 
-		_resultLabel = UiFactory.CreateLabel(fontSize: 16);
-		_resultLabel.Position = new Vector2(320, 545);
+	private static Label CreateInkLabel(int fontSize)
+	{
+		var label = UiFactory.CreateLabel(fontSize: fontSize);
+		label.AddThemeColorOverride("font_color", Ink);
+		return label;
+	}
+
+	private static Button CreateSmallButton(string text, System.Action onPressed)
+	{
+		var button = new Button
+		{
+			Text = text,
+			FocusMode = Control.FocusModeEnum.None,
+			CustomMinimumSize = new Vector2(26, 0)
+		};
+		button.Pressed += onPressed;
+		return button;
+	}
+
+	private void BuildTools()
+	{
+		for (var i = 0; i < Tools.Length; i++)
+		{
+			var spot = Tools[i];
+			var tool = spot.Tool;
+			var hasSprite = ResourceLoader.Exists(spot.SpritePath);
+
+			var position = Desk(spot.Area.Position.X, spot.Area.Position.Y);
+			var size = hasSprite
+				? GD.Load<Texture2D>(spot.SpritePath).GetSize() * ToolScale
+				: spot.Area.Size * ToolScale;
+
+			// The shadow has the tool's own shape. Small while it lies on the desk, bigger when lifted.
+			Control shadow = hasSprite
+				? new TextureRect
+				{
+					Texture = GD.Load<Texture2D>(spot.SpritePath),
+					Position = position + Desk(1, 1),
+					Size = size,
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.Scale,
+					TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+					MouseFilter = Control.MouseFilterEnum.Ignore,
+					Modulate = new Color(0, 0, 0, 0.35f)
+				}
+				: UiFactory.CreateRect(position + Desk(1, 1), size, new Color(0, 0, 0, 0.35f));
+			AddChild(shadow);
+
+			var area = new PixelHitArea
+			{
+				Position = position,
+				Size = size,
+				Color = hasSprite ? Colors.Transparent : spot.Color,
+				MouseFilter = Control.MouseFilterEnum.Stop,
+				MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+				TooltipText = $"{i + 1} {spot.Name}"
+			};
+			area.GuiInput += @event =>
+			{
+				if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+					SelectTool(tool);
+			};
+
+			if (hasSprite)
+			{
+				area.AddChild(new TextureRect
+				{
+					Texture = GD.Load<Texture2D>(spot.SpritePath),
+					Size = size,
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.Scale,
+					TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+					MouseFilter = Control.MouseFilterEnum.Ignore
+				});
+				ApplyHitMask(area, spot.SpritePath, Vector2.Zero, ToolScale);
+			}
+			else
+			{
+				var label = UiFactory.CreateLabel($"{i + 1}", 13);
+				label.Position = new Vector2(3, 1);
+				label.MouseFilter = Control.MouseFilterEnum.Ignore;
+				area.AddChild(label);
+			}
+
+			if (tool == Tool.Multimeter)
+			{
+				_meterDisplay = UiFactory.CreateLabel("--", 15);
+				_meterDisplay.AddThemeColorOverride("font_color", new Color("#1d2b1f"));
+				_meterDisplay.Position = MeterDisplayArea.Position * ToolScale;
+				_meterDisplay.Size = MeterDisplayArea.Size * ToolScale;
+				_meterDisplay.HorizontalAlignment = HorizontalAlignment.Center;
+				_meterDisplay.VerticalAlignment = VerticalAlignment.Center;
+				_meterDisplay.MouseFilter = Control.MouseFilterEnum.Ignore;
+
+				// Placeholder screen until the multimeter is drawn.
+				if (!hasSprite)
+				{
+					var screen = UiFactory.CreateRect(_meterDisplay.Position, _meterDisplay.Size, new Color("#9fb38a"));
+					screen.MouseFilter = Control.MouseFilterEnum.Ignore;
+					area.AddChild(screen);
+				}
+
+				area.AddChild(_meterDisplay);
+			}
+
+			AddChild(area);
+			_toolAreas.Add(area);
+			_toolShadows.Add(shadow);
+			_toolPositions.Add(position);
+		}
+	}
+
+	private void BuildLabels()
+	{
+		var below = MatOrigin.Y + MatSize.Y + 6;
+
+		_resultLabel = UiFactory.CreateLabel(fontSize: 15);
+		_resultLabel.Position = new Vector2(MatOrigin.X, below);
 		AddChild(_resultLabel);
+
+		_hintLabel = UiFactory.CreateLabel(fontSize: 14);
+		_hintLabel.Position = new Vector2(MatOrigin.X, below + 24);
+		_hintLabel.Modulate = new Color("#f0dcc0");
+		AddChild(_hintLabel);
 	}
 
 	// --- Choosing a device and tools ---
@@ -212,15 +523,33 @@ public partial class BenchView : Node2D
 
 		ShowResult(new RepairResult(RepairOutcome.Done,
 			$"Working on {job.CustomerName}'s {job.Device.Model.Name}. Pick a tool (1–8) and click."));
+
+		if (_meterDisplay is not null)
+			_meterDisplay.Text = "--";
 		RefreshAll();
+	}
+
+	private void CycleJob(int step)
+	{
+		var jobs = Session.Day.BenchJobs.ToList();
+		if (jobs.Count < 2)
+			return;
+
+		var index = jobs.IndexOf(_bench.Job);
+		SelectJob(jobs[(index + step + jobs.Count) % jobs.Count]);
 	}
 
 	private void SelectTool(Tool tool)
 	{
 		_selectedTool = tool;
 
+		// The picked-up tool is lifted off the desk with a shadow under it.
 		for (var i = 0; i < Tools.Length; i++)
-			_toolButtons[i].ButtonPressed = Tools[i].Tool == tool;
+		{
+			var picked = Tools[i].Tool == tool;
+			_toolAreas[i].Position = _toolPositions[i] + (picked ? LiftOffset : Vector2.Zero);
+			_toolShadows[i].Position = _toolPositions[i] + (picked ? Desk(3, 4) : Desk(1, 1));
+		}
 	}
 
 	private void OnTargetClicked(ComponentType? target)
@@ -232,6 +561,9 @@ public partial class BenchView : Node2D
 		}
 
 		ShowResult(_bench.Use(tool, target));
+
+		if (tool == Tool.Multimeter)
+			_meterDisplay.Text = ReadMeter(target);
 		RefreshAll();
 	}
 
@@ -257,43 +589,6 @@ public partial class BenchView : Node2D
 	{
 		RefreshDevice();
 		RefreshTicket();
-		RefreshJobList();
-	}
-
-	private void RefreshJobList()
-	{
-		foreach (var child in _jobList.GetChildren())
-			child.QueueFree();
-
-		foreach (var job in Session.Day.BenchJobs)
-		{
-			var button = new Button
-			{
-				Text = $"{job.CustomerName}, {job.Device.Model.Name}\n{DescribeTiming(job)}"
-					   + (job.Device.IsWorking ? "   [done]" : ""),
-				ToggleMode = true,
-				ButtonPressed = job == _bench.Job,
-				FocusMode = Control.FocusModeEnum.None,
-				Alignment = HorizontalAlignment.Left,
-				CustomMinimumSize = new Vector2(218, 0)
-			};
-			button.Pressed += () => SelectJob(job);
-			_jobList.AddChild(button);
-		}
-	}
-
-	private static string DescribeTiming(RepairJob job)
-	{
-		if (job == Session.Day.QuickFixJob)
-			return "Waiting at the counter";
-
-		var droppedOff = Session.Workshop.RepairShelf.First(d => d.Job == job);
-		var time = GameTime.Format(droppedOff.PickupMinute);
-		var today = Session.Day.DayNumber;
-
-		return droppedOff.PickupDay == today ? $"Pickup today {time}"
-			: droppedOff.PickupDay == today + 1 ? $"Pickup tomorrow {time}"
-			: $"Pickup day {droppedOff.PickupDay} {time}";
 	}
 
 	private void RefreshDevice()
@@ -303,16 +598,17 @@ public partial class BenchView : Node2D
 
 		var assembly = Device.Assembly;
 
-		AddClickable(CaseRect, new Color("#2b2f3a"), "", target: null);
+		var caseArea = AddClickable(CaseRect, new Color("#2b2f3a"), "", target: null);
+
+		var caseSprite = assembly.IsOpen ? PhoneFramePath : PhoneOutsidePath;
+		if (ResourceLoader.Exists(caseSprite))
+			AddSprite(caseArea, caseSprite);
+
+		DrawParkedParts();
 
 		if (assembly.IsClosed)
 		{
-			AddClickable(ClosedScreenRect, new Color("#111827"),
-				assembly.IsHeated ? "Screen (adhesive warm)" : "Screen", target: null);
-
-			if (Device.Model.Components.Contains(ComponentType.ChargingPort))
-				AddClickable(ClosedPortRect, SlotColors[ComponentType.ChargingPort], "Port", ComponentType.ChargingPort);
-
+			DrawClosedPhone();
 			return;
 		}
 
@@ -323,7 +619,84 @@ public partial class BenchView : Node2D
 		}
 
 		if (assembly.IsShieldOn)
-			AddClickable(ShieldRect, new Color("#9aa4ad"), "Shield\n(screwed on)", target: null);
+		{
+			var hasShieldSprite = ResourceLoader.Exists(ShieldPath);
+			var shield = AddClickable(ShieldRect, new Color("#9aa4ad"),
+				hasShieldSprite ? "" : "Shield\n(screwed on)", target: null);
+
+			if (hasShieldSprite)
+				AddSprite(shield, ShieldPath, fullCanvas: true);
+		}
+	}
+
+	/// <summary>Removed parts lie on their own spot on the mat until a part is put back.</summary>
+	private void DrawParkedParts()
+	{
+		foreach (var type in Device.Model.Components)
+		{
+			if (Device.Assembly.IsInstalled(type)
+				|| !ParkingSpots.TryGetValue(type, out var spot)
+				|| !TryGetSprite(type, out var path))
+				continue;
+
+			var texture = GD.Load<Texture2D>(path);
+			var used = GetUsedRect(path, texture);
+
+			_deviceLayer.AddChild(new TextureRect
+			{
+				// Only the drawn part of the 100x200 canvas, not the empty space around it.
+				Texture = new AtlasTexture { Atlas = texture, Region = used },
+				Position = MatPoint(spot.X, spot.Y),
+				Size = used.Size * PixelScale,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.Scale,
+				TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			});
+		}
+	}
+
+	private static Rect2 GetUsedRect(string path, Texture2D texture)
+	{
+		if (!UsedRects.TryGetValue(path, out var used))
+		{
+			var rect = texture.GetImage().GetUsedRect();
+			used = new Rect2(rect.Position, rect.Size);
+			UsedRects[path] = used;
+		}
+
+		return used;
+	}
+
+	private void DrawClosedPhone()
+	{
+		var assembly = Device.Assembly;
+		var hasScreenSprite = TryGetSprite(ComponentType.Screen, out var screenPath);
+
+		var screenText = hasScreenSprite ? ""
+			: assembly.IsHeated ? "Screen (adhesive warm)" : "Screen";
+
+		var screenArea = AddClickable(ClosedScreenRect, new Color("#111827"), screenText, target: null);
+		if (hasScreenSprite)
+			AddSprite(screenArea, screenPath!);
+
+		if (assembly.IsHeated)
+		{
+			screenArea.Modulate = new Color(1f, 0.8f, 0.65f); // warm orange glow
+			screenArea.TooltipText = "Adhesive warm";
+		}
+
+		if (!Device.Model.Components.Contains(ComponentType.ChargingPort))
+			return;
+
+		// The inside sprite (charging_port.png) must never show through the case.
+		// Until an outside sprite exists, show a placeholder.
+		var hasOutsideSprite = ResourceLoader.Exists(PortOutsidePath);
+		var port = AddClickable(ClosedPortRect, SlotColors[ComponentType.ChargingPort],
+			hasOutsideSprite ? "" : "Port", ComponentType.ChargingPort);
+
+		if (hasOutsideSprite)
+			AddSprite(port, PortOutsidePath, fullCanvas: true);
 	}
 
 	private void AddComponentSlot(ComponentType type, Rect2 rect)
@@ -333,23 +706,88 @@ public partial class BenchView : Node2D
 		var installed = assembly.IsInstalled(type);
 		var connected = assembly.IsConnected(type);
 
-		var label = !installed ? $"{type}\n(empty)"
-			: !connected ? $"{type}\n(unplugged)"
-			: type.ToString();
+		var status = !installed ? "(empty)"
+			: !connected ? "(unplugged)"
+			: "";
 
 		if (installed && component.IsReplaced)
-			label += "\nNEW";
+			status = $"{status} NEW".Trim();
 
-		var color = installed ? SlotColors[type] : new Color("#1f2937");
+		// Drawn parts explain themselves; their status is shown on hover instead.
+		var label = SlotSprites.ContainsKey(type) ? "" : $"{type}\n{status}".Trim();
+
+		var color = installed ? SlotColors[type]
+			: HasPhoneFrame ? Colors.Transparent
+			: new Color("#1f2937");
 		var slot = AddClickable(rect, color, label, type);
+		slot.TooltipText = $"{type} {status}".Trim();
+
+		if (TryGetSprite(type, out var spritePath))
+		{
+			var fullCanvas = FullCanvasSprites.Contains(type);
+
+			if (installed)
+				AddSprite(slot, spritePath, fullCanvas);
+			else if (fullCanvas)
+				ApplyHitMask(slot, spritePath); // empty slot still only reacts to its own shape
+		}
 
 		if (installed && !connected)
 			slot.Modulate = new Color(1, 1, 1, 0.6f);
 	}
 
-	private ColorRect AddClickable(Rect2 rect, Color color, string text, ComponentType? target)
+	/// <summary>
+	/// Puts a sprite behind the slot's label. A full-canvas sprite covers the
+	/// whole phone and makes clicks pixel-perfect; otherwise it is scaled to fit the slot.
+	/// </summary>
+	private static void AddSprite(PixelHitArea slot, string path, bool fullCanvas = false)
 	{
-		var area = new ColorRect
+		slot.Color = Colors.Transparent;
+
+		if (fullCanvas)
+			ApplyHitMask(slot, path);
+
+		var area = fullCanvas
+			? new Rect2(PhoneRect.Position - slot.Position, PhoneRect.Size)
+			: new Rect2(Vector2.Zero, slot.Size);
+
+		var sprite = new TextureRect
+		{
+			Texture = GD.Load<Texture2D>(path),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			Position = area.Position,
+			Size = area.Size
+		};
+
+		slot.AddChild(sprite);
+		slot.MoveChild(sprite, 0);
+	}
+
+	/// <summary>Makes a phone slot react only to clicks on the full-canvas sprite's visible pixels.</summary>
+	private static void ApplyHitMask(PixelHitArea slot, string path) =>
+		ApplyHitMask(slot, path, PhoneRect.Position - slot.Position);
+
+	/// <summary>Makes an area react only to clicks on visible pixels. maskOffset is where the sprite's top-left sits.</summary>
+	private static void ApplyHitMask(PixelHitArea area, string path, Vector2 maskOffset, float scale = PixelScale)
+	{
+		if (!HitMasks.TryGetValue(path, out var mask))
+		{
+			mask = new Bitmap();
+			mask.CreateFromImageAlpha(GD.Load<Texture2D>(path).GetImage());
+			HitMasks[path] = mask;
+		}
+
+		area.HitMask = mask;
+		area.MaskOffset = maskOffset;
+		area.MaskScale = scale;
+	}
+
+	private PixelHitArea AddClickable(Rect2 rect, Color color, string text, ComponentType? target)
+	{
+		var area = new PixelHitArea
 		{
 			Position = rect.Position,
 			Size = rect.Size,
@@ -382,22 +820,87 @@ public partial class BenchView : Node2D
 	private void RefreshTicket()
 	{
 		var job = _bench.Job;
-		var statusLines = Device.Components.Select(c =>
-			$"{c.Type}: {GetStatusText(c)}   (stock {_bench.GetStock(c.Type)})");
+		var jobs = Session.Day.BenchJobs.ToList();
 
-		_ticketLabel.Text =
-			$"{job.CustomerName}\n" +
-			$"{Device.Model.Name}\n" +
-			(job.IsQuickFix ? "Quick fix, customer is waiting" : "Drop-off") + "\n\n" +
+		_ticketTitle.Text = $"TICKET {jobs.IndexOf(job) + 1}/{jobs.Count}";
+		_prevJobButton.Disabled = jobs.Count < 2;
+		_nextJobButton.Disabled = jobs.Count < 2;
+
+		_ticketHeadLabel.Text = $"{job.CustomerName}\n{Device.Model.Name}\n{DescribeTiming(job)}";
+		RefreshPortrait(job.CustomerName);
+
+		var statusLines = Device.Components.Select(c =>
+		{
+			var (text, color) = GetStatus(c);
+			return $"{ShortName(c.Type)}: [color={color}]{text}[/color]  [color=#6e6559]({_bench.GetStock(c.Type)})[/color]";
+		});
+
+		_ticketBody.Text =
+			(Device.IsWorking ? "[color=#4a7c44]DONE[/color]\n\n" : "") +
 			$"\"{job.Complaint}\"\n\n" +
 			$"Pays {job.Price} kr\n\n" +
+			"[color=#6e6559]Part: status (in stock)[/color]\n" +
 			string.Join("\n", statusLines);
 	}
 
-	private static string GetStatusText(Component component) =>
-		component.IsReplaced && !component.IsBroken ? "New" :
-		!component.IsTested ? "?" :
-		component.IsBroken ? "Broken" : "OK";
+	// Short names so each status fits on one line of the paper.
+	private static string ShortName(ComponentType type) => type switch
+	{
+		ComponentType.ChargingPort => "Port",
+		ComponentType.Motherboard => "Board",
+		_ => type.ToString()
+	};
+
+	private void RefreshPortrait(string customerName)
+	{
+		var path = $"{PortraitFolder}{customerName.ToLowerInvariant().Replace(' ', '_')}.png";
+		var hasPortrait = ResourceLoader.Exists(path);
+
+		_portrait.Texture = hasPortrait ? GD.Load<Texture2D>(path) : null;
+		_portraitPlaceholder.Visible = !hasPortrait;
+		_portraitInitial.Text = customerName.Length > 0 ? customerName[..1] : "?";
+	}
+
+	/// <summary>A reading that matches what the meter really found. "--" until the part has been tested.</summary>
+	private string ReadMeter(ComponentType? target)
+	{
+		if (target is not { } type)
+			return "--";
+
+		var component = Device.GetComponent(type);
+		if (!component.IsTested)
+			return "--";
+
+		return (type, component.IsBroken) switch
+		{
+			(ComponentType.Battery, false) => "3.8V",
+			(ComponentType.Battery, true) => "0.2V",
+			(ComponentType.ChargingPort, false) => "5.0V",
+			(ComponentType.ChargingPort, true) => "OPEN",
+			(ComponentType.Motherboard, true) => "SHORT",
+			(_, true) => "ERR",
+			_ => "OK"
+		};
+	}
+
+	private static string DescribeTiming(RepairJob job)
+	{
+		if (job == Session.Day.QuickFixJob)
+			return "Quick fix, waiting at the counter";
+
+		var droppedOff = Session.Workshop.RepairShelf.First(d => d.Job == job);
+		var time = GameTime.Format(droppedOff.PickupMinute);
+		var today = Session.Day.DayNumber;
+
+		return droppedOff.PickupDay == today ? $"Drop-off, pickup today {time}"
+			: droppedOff.PickupDay == today + 1 ? $"Drop-off, pickup tomorrow {time}"
+			: $"Drop-off, pickup day {droppedOff.PickupDay} {time}";
+	}
+
+	private static (string Text, string Color) GetStatus(Component component) =>
+		component.IsReplaced && !component.IsBroken ? ("New", "#2f6f9f") :
+		!component.IsTested ? ("?", "#6e6559") :
+		component.IsBroken ? ("Broken", "#b8453a") : ("OK", "#4a7c44");
 
 	private string BuildHint()
 	{
