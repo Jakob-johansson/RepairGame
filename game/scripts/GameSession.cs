@@ -3,6 +3,7 @@ using Godot;
 using RepairGame.Core.Days;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 
 public partial class GameSession : Node
@@ -50,10 +51,17 @@ public partial class GameSession : Node
     {
         var priceList = PriceList.Default();
         _generator = new RepairJobGenerator(_random, priceList);
-        Workshop = new Workshop(new Wallet(StartingBalance), priceList);
 
         BuildFade();
+
+        var loadProblem = "";
+        if (!SaveFile.Exists || !TryLoad(priceList, out loadProblem))
+            Workshop = new Workshop(new Wallet(StartingBalance), priceList);
+
         StartNextDay();
+
+        if (loadProblem != "")
+            Message = loadProblem;
     }
 
     public override void _Process(double delta)
@@ -87,7 +95,7 @@ public partial class GameSession : Node
             : $"Good morning! {DescribeDeliveries()}";
     }
 
-    /// <summary>Fades to black, starts the next day and fades back in. The player stays in the apartment.</summary>
+    /// <summary>Fades to black, saves, starts the next day and fades back in. The player stays in the apartment.</summary>
     public void Sleep()
     {
         if (IsTransitioning)
@@ -97,7 +105,7 @@ public partial class GameSession : Node
 
         var tween = CreateTween();
         tween.TweenProperty(_fade, "modulate:a", 1f, SleepFadeSeconds);
-        tween.TweenCallback(Callable.From(StartNextDay));
+        tween.TweenCallback(Callable.From(SaveAndStartNextDay));
         tween.TweenInterval(0.5f);
         tween.TweenProperty(_fade, "modulate:a", 0f, SleepFadeSeconds);
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
@@ -116,6 +124,62 @@ public partial class GameSession : Node
         tween.TweenCallback(Callable.From(() => { GetTree().ChangeSceneToFile(scenePath); }));
         tween.TweenProperty(_fade, "modulate:a", 0f, FadeSeconds);
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
+    }
+
+    // Saves before the new day starts. Loading then simply plays that morning again,
+    // with deliveries and customers, so the running day never has to be stored.
+    private void SaveAndStartNextDay()
+    {
+        var saved = TrySave();
+        StartNextDay();
+
+        if (!saved)
+            Message = "The game could not be saved! Your progress is only kept until you quit.";
+    }
+
+    private bool TrySave()
+    {
+        try
+        {
+            SaveFile.Write(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead));
+            return true;
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Saving failed: {e}");
+            return false;
+        }
+    }
+
+    private bool TryLoad(PriceList priceList, out string problem)
+    {
+        problem = "";
+
+        try
+        {
+            var save = SaveFile.Read();
+            Workshop = SaveGameMapper.RestoreWorkshop(save, priceList);
+            DayNumber = save.CompletedDays;
+            NotebookPagesRead = save.NotebookPagesRead;
+            return true;
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Loading failed: {e}");
+        }
+
+        try
+        {
+            SaveFile.SetAsideBroken();
+            problem = "Your save could not be read, so a new game was started. The old file is kept as save.json.broken.";
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Could not set the broken save aside: {e}");
+            problem = "Your save could not be read. Quit before sleeping, or it will be overwritten!";
+        }
+
+        return false;
     }
 
     private void BuildFade()
