@@ -32,6 +32,9 @@ public class WorkDay
     public IReadOnlyList<PartOrder> DeliveredThisMorning { get; }
     public DayReport Report { get; }
 
+    /// <summary>False in the morning. Time stands still and nobody comes in until the player opens up.</summary>
+    public bool HasOpened { get; private set; }
+
     public bool IsClosed => CurrentTime >= ClosingTime;
     public bool IsOver => IsClosed && QuickFixJob is null;
 
@@ -48,9 +51,27 @@ public class WorkDay
         _random = random;
         Report = new DayReport(dayNumber, workshop.Reputation);
         DeliveredThisMorning = workshop.DeliverPendingOrders();
+    }
+
+    /// <summary>Opens the shop and lets the first customers in.</summary>
+    /// <param name="storyJob">A story customer who comes first, and waits all day if needed.</param>
+    public void OpenShop(RepairJob? storyJob = null)
+    {
+        if (HasOpened)
+            throw new InvalidOperationException("The shop has already opened today.");
+
+        HasOpened = true;
+
+        if (storyJob is not null)
+            _queue.Add(new WaitingCustomer(storyJob, CurrentTime, ClosingTime - OpeningTime));
 
         SpawnDuePickups();
-        SpawnCustomer();
+
+        // A story customer gets the shop to themselves for a while.
+        if (storyJob is null)
+            SpawnCustomer();
+        else
+            ScheduleNextArrival();
     }
 
     public void Advance(int minutes)
@@ -202,7 +223,7 @@ public class WorkDay
 
     private void AdvanceOneMinute()
     {
-        if (IsOver)
+        if (!HasOpened || IsOver)
             return;
 
         CurrentTime++;
@@ -224,7 +245,11 @@ public class WorkDay
     {
         var job = _generator.Generate(_workshop.PriceMultiplier, RepairServices.Offered(DayNumber, _workshop));
         _queue.Add(new WaitingCustomer(job, CurrentTime, RollPatience()));
+        ScheduleNextArrival();
+    }
 
+    private void ScheduleNextArrival()
+    {
         var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier;
         _nextArrivalAt = CurrentTime + (int)Math.Round(gap);
     }

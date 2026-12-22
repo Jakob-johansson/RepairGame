@@ -110,6 +110,7 @@ public class UpgradeTests
         var generator = new RepairJobGenerator(random, PriceList.Default());
 
         var day = new WorkDay(1, workshop, generator, random);
+        day.OpenShop();
 
         // Base patience is 60–120 min, so with chairs it must be at least 78
         Assert.True(day.Queue[0].Patience >= 78);

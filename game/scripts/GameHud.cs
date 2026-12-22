@@ -54,14 +54,17 @@ public partial class GameHud: CanvasLayer
         var workshop = session.Workshop;
 
         _dayLabel.Text = $"Day {session.DayNumber}";
-        _clockLabel.Text = day.IsClosed
+        _clockLabel.Text = day.IsClosed || !day.HasOpened
             ? $"{GameTime.Format(day.CurrentTime)} (closed)"
             : GameTime.Format(day.CurrentTime);
         _balanceLabel.Text = $"Cash: {workshop.Wallet.Balance} kr";
         _reputationBar.Value = workshop.Reputation.Value;
         _reputationBar.TooltipText = $"{workshop.Reputation.Stars:0.0} / 5 stars";
 
-        _hintLabel.Text = hint;
+        // The tutorial's goal replaces the usual hint. The bench sends an empty hint because it has its own line.
+        var goal = hint == "" ? null : session.Goal;
+        _hintLabel.Text = goal is null ? hint : $"Goal: {goal}";
+        _hintLabel.Modulate = goal is null ? Colors.White : new Color("#ffc870");
         _messageLabel.Text = session.Message;
     }
 }

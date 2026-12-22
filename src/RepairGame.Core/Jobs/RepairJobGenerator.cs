@@ -7,9 +7,10 @@ public class RepairJobGenerator
 {
     public const double DefaultQuickFixChance = 0.3;
 
+    // Everyday customers. Grandma Inga has her own story, see IngaStory.
     private static readonly string[] CustomerNames =
     {
-        "Agneta", "Mehmet", "Lisa", "Kevin", "Grandma Inga"
+        "Agneta", "Mehmet", "Lisa", "Kevin"
     };
 
     private static readonly Dictionary<ComponentType, string[]> Complaints = new()

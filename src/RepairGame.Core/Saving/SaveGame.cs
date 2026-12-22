@@ -8,6 +8,7 @@ namespace RepairGame.Core.Saving;
 /// so the queue, the clock and quick fixes at the counter never need to be stored.
 /// </summary>
 /// <param name="CompletedDays">The last finished day. The player wakes up on the day after.</param>
+/// <param name="SeenDialogues">Optional, so saves from before there were dialogues still load.</param>
 public record SaveGame(
     int Version,
     int CompletedDays,
@@ -18,7 +19,8 @@ public record SaveGame(
     IReadOnlyList<SavedPart> Stock,
     IReadOnlyList<SavedOrder> PendingOrders,
     IReadOnlyList<SavedOrder> Storage,
-    IReadOnlyList<SavedJob> RepairShelf)
+    IReadOnlyList<SavedJob> RepairShelf,
+    IReadOnlyList<string>? SeenDialogues = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;

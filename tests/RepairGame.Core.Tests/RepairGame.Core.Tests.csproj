@@ -22,4 +22,10 @@
     <ProjectReference Include="..\..\src\RepairGame.Core\RepairGame.Core.csproj" />
   </ItemGroup>
 
+  <!-- The game's real text files, so the tests can check them. -->
+  <ItemGroup>
+    <None Include="..\..\game\assets\dialogue\dialogue.json" Link="dialogue.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\game\assets\journal\journal.json" Link="journal.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

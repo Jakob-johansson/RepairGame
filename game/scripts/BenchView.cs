@@ -6,6 +6,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Repairs;
+using RepairGame.Core.Story;
 
 public partial class BenchView : Node2D
 {
@@ -43,7 +44,6 @@ public partial class BenchView : Node2D
 	private static readonly Color Ink = new("#3a2c22");
 
 	// Customer portraits: assets/sprites/portraits/<name>.png, e.g. grandma_inga.png.
-	private const string PortraitFolder = "res://assets/sprites/portraits/";
 	private static Vector2 PortraitSize => Desk(36, 44);
 
 	// Where the multimeter's display sits on the multimeter sprite (sprite pixels).
@@ -170,6 +170,7 @@ public partial class BenchView : Node2D
 	private RepairBench _bench = null!;
 	private Tool? _selectedTool;
 	private GameHud? _hud;
+	private JournalPanel _journalPanel = null!;
 	private Node2D _deviceLayer = null!;
 	private Label _ticketTitle = null!;
 	private Label _ticketHeadLabel = null!;
@@ -207,6 +208,8 @@ public partial class BenchView : Node2D
 		_hud = new GameHud();
 		AddChild(_hud);
 
+		BuildJournal();
+
 		var selected = Session.SelectedBenchJob is { } previous && jobs.Contains(previous)
 			? previous
 			: Session.Day.QuickFixJob
@@ -214,6 +217,14 @@ public partial class BenchView : Node2D
 			  ?? jobs[0];
 
 		SelectJob(selected);
+
+		if (selected.CustomerName == IngaStory.CustomerName
+			&& Session.Dialogues.FindById("tutorial_bench", Session.SeenDialogues) is { } introduction)
+		{
+			var dialogueBox = new DialogueBox();
+			_hud.AddChild(dialogueBox);
+			dialogueBox.Open(introduction);
+		}
 	}
 
 	public override void _Process(double delta)
@@ -231,6 +242,13 @@ public partial class BenchView : Node2D
 		if (@event.IsActionPressed("cancel"))
 		{
 			GoBack();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+
+		if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.J })
+		{
+			ToggleJournal();
 			GetViewport().SetInputAsHandled();
 			return;
 		}
@@ -498,6 +516,29 @@ public partial class BenchView : Node2D
 			_toolShadows.Add(shadow);
 			_toolPositions.Add(position);
 		}
+	}
+
+	private void BuildJournal()
+	{
+		var button = new Button
+		{
+			Text = "Dad's journal (J)",
+			FocusMode = Control.FocusModeEnum.None,
+			Position = new Vector2(930, 8)
+		};
+		button.Pressed += ToggleJournal;
+		_hud!.AddChild(button);
+
+		_journalPanel = new JournalPanel();
+		_hud.AddChild(_journalPanel);
+	}
+
+	private void ToggleJournal()
+	{
+		if (_journalPanel.Visible)
+			_journalPanel.Close();
+		else if (!Session.IsClockPaused) // paused here means someone is talking
+			_journalPanel.Open();
 	}
 
 	private void BuildLabels()
@@ -854,11 +895,8 @@ public partial class BenchView : Node2D
 
 	private void RefreshPortrait(string customerName)
 	{
-		var path = $"{PortraitFolder}{customerName.ToLowerInvariant().Replace(' ', '_')}.png";
-		var hasPortrait = ResourceLoader.Exists(path);
-
-		_portrait.Texture = hasPortrait ? GD.Load<Texture2D>(path) : null;
-		_portraitPlaceholder.Visible = !hasPortrait;
+		_portrait.Texture = Portraits.Find(customerName);
+		_portraitPlaceholder.Visible = _portrait.Texture is null;
 		_portraitInitial.Text = customerName.Length > 0 ? customerName[..1] : "?";
 	}
 
@@ -907,6 +945,15 @@ public partial class BenchView : Node2D
 	{
 		var assembly = Device.Assembly;
 		var nothingBroken = Device.Components.All(c => !c.IsBroken);
+
+		// Inga's phone is the tutorial, so every step is spelled out. Later repairs only get a nudge.
+		if (_bench.Job.CustomerName == IngaStory.CustomerName)
+		{
+			var step = RepairGuide.NextStep(Device, type => _bench.GetStock(type) > 0);
+			return step.Tool is { } tool
+				? $"[{System.Array.FindIndex(Tools, t => t.Tool == tool) + 1}] {step.Text}"
+				: step.Text;
+		}
 
 		return Device.IsWorking
 				? _bench.Job.IsQuickFix

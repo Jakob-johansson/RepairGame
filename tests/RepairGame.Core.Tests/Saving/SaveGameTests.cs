@@ -23,7 +23,9 @@ public class SaveGameTests
     {
         var random = new Random(1);
         var generator = new RepairJobGenerator(random, PriceList.Default(), quickFixChance: 0);
-        return new WorkDay(dayNumber, workshop, generator, random);
+        var day = new WorkDay(dayNumber, workshop, generator, random);
+        day.OpenShop();
+        return day;
     }
 
     // Goes through JSON, so the file format is covered by every test.
@@ -42,6 +44,29 @@ public class SaveGameTests
 
         Assert.Equal(7, save.CompletedDays);
         Assert.Equal(3, save.NotebookPagesRead);
+    }
+
+    [Fact]
+    public void SeenDialogues_AreKept()
+    {
+        var json = SaveGameSerializer.ToJson(
+            SaveGameMapper.Capture(CreateWorkshop(), 1, 0, new[] { "inga_first_visit" }));
+
+        Assert.Equal(new[] { "inga_first_visit" }, SaveGameSerializer.FromJson(json).SeenDialogues);
+    }
+
+    [Fact]
+    public void SaveFromBeforeDialogues_StillLoads()
+    {
+        const string json = """
+            { "Version": 1, "CompletedDays": 2, "NotebookPagesRead": 1, "Balance": 500, "Reputation": 40,
+              "Upgrades": [], "Stock": [], "PendingOrders": [], "Storage": [], "RepairShelf": [] }
+            """;
+
+        var save = SaveGameSerializer.FromJson(json);
+
+        Assert.Equal(2, save.CompletedDays);
+        Assert.Null(save.SeenDialogues);
     }
 
     [Fact]

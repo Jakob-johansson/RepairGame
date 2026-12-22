@@ -1,0 +1,35 @@
+[
+  {
+    "Title": "Basics",
+    "Text": "In: heat, pry, unscrew the shield, unplug the battery. Always in that order.\n\nOut again: plug everything in with the battery last, screw the shield on, seal with glue.\n\nNever pry with the screwdriver. It's metal, and screens crack. Ask me how I know."
+  },
+  {
+    "Title": "Lint",
+    "Text": "\"It only charges sometimes.\" Nine times out of ten it's just pocket lint in the port.\n\nBrush it out before you do anything else. You don't even have to open the phone, and they can wait at the counter.\n\nCheap for them, quick for you, and everyone goes home happy."
+  },
+  {
+    "Title": "Battery",
+    "Component": "Battery",
+    "Text": "Signs: dies after an hour, or shuts off at 30%.\n\nThe meter should say 3.8V. A tired battery says 0.2V.\n\nUnplug it with the spudger, lift it out with the tweezers, put in the new one and plug it in. The easiest job in the shop."
+  },
+  {
+    "Title": "Port",
+    "Component": "ChargingPort",
+    "Text": "Signs: won't charge at all, or the plug feels loose.\n\nThe meter says 5.0V if it's fine, OPEN if it's broken.\n\nUnplug the BATTERY first, then the port. Swap it with the tweezers. Plug in the port, then the battery."
+  },
+  {
+    "Title": "Screen",
+    "Component": "Screen",
+    "Text": "Signs: it flickers, or half of it is black.\n\nIt's still attached when you open the phone, so be gentle. Battery first, then the screen.\n\nScreens are expensive. Order the right model, and test before you swap. Sometimes it's not the screen at all."
+  },
+  {
+    "Title": "Board",
+    "Component": "Motherboard",
+    "Text": "Signs: won't turn on, or restarts by itself.\n\nYou need the micro-soldering station before people will trust you with these.\n\nIf the meter says SHORT, someone unplugged a part with the battery still in. Don't let it be you. I fried two in my first year."
+  },
+  {
+    "Title": "Camera",
+    "Component": "Camera",
+    "Text": "Signs: blurry photos, or a black camera app.\n\nOnly the fancy phones have one worth fixing. It's small, so use the tweezers and a steady hand.\n\nBattery out first, then the camera. Take a test photo when you're done. I always took one of the cat."
+  }
+]

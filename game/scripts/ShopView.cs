@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
+using RepairGame.Core.Dialogues;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 
@@ -29,6 +30,7 @@ public partial class ShopView : Node2D
     private CounterPanel _counterPanel = null!;
     private ShelfPanel _shelfPanel = null!;
     private OrderPanel _orderPanel = null!;
+    private DialogueBox _dialogueBox = null!;
 
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
@@ -96,7 +98,7 @@ public partial class ShopView : Node2D
 
     private void MovePlayer(double delta)
     {
-        if (IsStationPanelOpen)
+        if (IsStationPanelOpen || _dialogueBox.Visible)
         {
             _player.SetPrompt("");
             return;
@@ -113,12 +115,38 @@ public partial class ShopView : Node2D
     {
         _interactions = new[]
         {
-            new Interaction("Counter", CounterX, () => _counterPanel.Open(Session.Day)),
+            new Interaction("Counter", CounterX, OpenCounter),
             new Interaction("Shelf", 790f, () => _shelfPanel.Open(Session.Workshop)),
             new Interaction("Computer", 870f, () => _orderPanel.Open(Session.Workshop, Session.Day)),
             new Interaction("Bench", BenchX, OpenBench),
             new Interaction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop))
         };
+    }
+
+    // A customer with something new to say talks first. The counter opens when they are done.
+    private void OpenCounter()
+    {
+        var day = Session.Day;
+        DialogueMoment? moment = day.CanHandBackPickup ? DialogueMoment.PickupReady
+            : day.NextCustomer is { IsPickup: false } ? DialogueMoment.NewJob
+            : null;
+
+        var dialogue = moment is { } now
+            ? Session.Dialogues.FindForCustomer(day.NextCustomer!.Job.CustomerName, now, Session.SeenDialogues)
+            : null;
+
+        if (dialogue is null)
+            _counterPanel.Open(Session.Day);
+        else
+            _dialogueBox.Open(dialogue, () => _counterPanel.Open(Session.Day));
+    }
+
+    private void OnOpenShopPressed()
+    {
+        Session.OpenShop();
+
+        // Close the panel, so the player sees the first customer walk in.
+        CloseStationPanels();
     }
 
     private void OpenBench()
@@ -192,6 +220,7 @@ public partial class ShopView : Node2D
         _counterPanel = new CounterPanel { Position = new Vector2(420, 70) };
         _counterPanel.CustomerServed += OnCustomerServed;
         _counterPanel.QuickFixFinished += OnQuickFixFinished;
+        _counterPanel.OpenShopPressed += OnOpenShopPressed;
         _hud.AddChild(_counterPanel);
 
         _shelfPanel = new ShelfPanel { Position = new Vector2(340, 70) };
@@ -206,6 +235,9 @@ public partial class ShopView : Node2D
         };
         _orderPanel.OrderPlaced += OnOrderPlaced;
         _hud.AddChild(_orderPanel);
+
+        _dialogueBox = new DialogueBox();
+        _hud.AddChild(_dialogueBox);
     }
 
     private void BuildSummaryPanel()
@@ -361,6 +393,7 @@ public partial class ShopView : Node2D
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
             : day.IsClosed ? "The shop is closed."
+            : !day.HasOpened ? "Press E at the counter to open the shop."
             : "Waiting for customers...";
     }
 
