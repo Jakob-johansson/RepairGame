@@ -37,8 +37,8 @@ public partial class BenchView : Node2D
 	private static Vector2 MatPoint(float x, float y) => MatOrigin + new Vector2(x, y) * PixelScale;
 
 	// The clipboard on the left. The ticket text is written inside PaperRect.
-	private static Rect2 ClipboardRect => DeskRect(28, 70, 194, 330);
-	private static Rect2 PaperRect => DeskRect(40, 92, 170, 298);
+	private static Rect2 ClipboardRect => DeskRect(18, 60, 222, 340);
+	private static Rect2 PaperRect => DeskRect(28, 80, 202, 312);
 
 	private static readonly Color Ink = new("#3a2c22");
 
@@ -294,7 +294,7 @@ public partial class BenchView : Node2D
 		{
 			AddChild(UiFactory.CreateRect(ClipboardRect.Position, ClipboardRect.Size, new Color("#96693e")));
 			AddChild(UiFactory.CreateRect(PaperRect.Position, PaperRect.Size, new Color("#f0e8d6")));
-			AddChild(UiFactory.CreateRect(Desk(90, 62), Desk(70, 18), new Color("#aaaaaf")));
+			AddChild(UiFactory.CreateRect(Desk(94, 52), Desk(70, 18), new Color("#aaaaaf")));
 		}
 
 		var content = new VBoxContainer
@@ -374,14 +374,14 @@ public partial class BenchView : Node2D
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		_ticketBody.AddThemeColorOverride("default_color", Ink);
-		_ticketBody.AddThemeFontSizeOverride("normal_font_size", 13);
+		_ticketBody.AddThemeFontSizeOverride("normal_font_size", UiFactory.ToPixelFontSize(13));
 		content.AddChild(_ticketBody);
 
 		var backButton = new Button
 		{
 			Text = "Back to shop (Esc)",
 			FocusMode = Control.FocusModeEnum.None,
-			Position = Desk(28, 410),
+			Position = Desk(18, 410),
 			CustomMinimumSize = new Vector2(ClipboardRect.Size.X, 0)
 		};
 		backButton.Pressed += GoBack;
@@ -502,14 +502,16 @@ public partial class BenchView : Node2D
 
 	private void BuildLabels()
 	{
+		// Starts left of the mat, so long messages stop before the multimeter.
+		const float LabelX = 222f;
 		var below = MatOrigin.Y + MatSize.Y + 6;
 
 		_resultLabel = UiFactory.CreateLabel(fontSize: 15);
-		_resultLabel.Position = new Vector2(MatOrigin.X, below);
+		_resultLabel.Position = new Vector2(LabelX, below);
 		AddChild(_resultLabel);
 
 		_hintLabel = UiFactory.CreateLabel(fontSize: 14);
-		_hintLabel.Position = new Vector2(MatOrigin.X, below + 24);
+		_hintLabel.Position = new Vector2(LabelX, below + 24);
 		_hintLabel.Modulate = new Color("#f0dcc0");
 		AddChild(_hintLabel);
 	}
@@ -522,7 +524,7 @@ public partial class BenchView : Node2D
 		_bench = Session.Day.OpenBench(job);
 
 		ShowResult(new RepairResult(RepairOutcome.Done,
-			$"Working on {job.CustomerName}'s {job.Device.Model.Name}. Pick a tool (1–8) and click."));
+			$"{job.CustomerName}'s {job.Device.Model.Name}. Pick a tool (1-8) and click."));
 
 		if (_meterDisplay is not null)
 			_meterDisplay.Text = "--";
@@ -556,7 +558,7 @@ public partial class BenchView : Node2D
 	{
 		if (_selectedTool is not { } tool)
 		{
-			ShowResult(new RepairResult(RepairOutcome.NotPossible, "Pick a tool first (keys 1–8)."));
+			ShowResult(new RepairResult(RepairOutcome.NotPossible, "Pick a tool first (keys 1-8)."));
 			return;
 		}
 
@@ -836,10 +838,9 @@ public partial class BenchView : Node2D
 		});
 
 		_ticketBody.Text =
-			(Device.IsWorking ? "[color=#4a7c44]DONE[/color]\n\n" : "") +
-			$"\"{job.Complaint}\"\n\n" +
-			$"Pays {job.Price} kr\n\n" +
-			"[color=#6e6559]Part: status (in stock)[/color]\n" +
+			$"\"{job.Complaint}\"\n" +
+			$"Pays {job.Price} kr" + (Device.IsWorking ? "  [color=#4a7c44]DONE[/color]" : "") + "\n" +
+			"[color=#6e6559]Part: status (stock)[/color]\n" +
 			string.Join("\n", statusLines);
 	}
 
@@ -886,15 +887,15 @@ public partial class BenchView : Node2D
 	private static string DescribeTiming(RepairJob job)
 	{
 		if (job == Session.Day.QuickFixJob)
-			return "Quick fix, waiting at the counter";
+			return "Waiting now";
 
 		var droppedOff = Session.Workshop.RepairShelf.First(d => d.Job == job);
 		var time = GameTime.Format(droppedOff.PickupMinute);
 		var today = Session.Day.DayNumber;
 
-		return droppedOff.PickupDay == today ? $"Drop-off, pickup today {time}"
-			: droppedOff.PickupDay == today + 1 ? $"Drop-off, pickup tomorrow {time}"
-			: $"Drop-off, pickup day {droppedOff.PickupDay} {time}";
+		return droppedOff.PickupDay == today ? $"Today {time}"
+			: droppedOff.PickupDay == today + 1 ? $"Tomorrow {time}"
+			: $"Day {droppedOff.PickupDay} {time}";
 	}
 
 	private static (string Text, string Color) GetStatus(Component component) =>
@@ -916,6 +917,6 @@ public partial class BenchView : Node2D
 			: nothingBroken && assembly.IsFullyAssembled && assembly.IsShieldOn ? "Seal it with glue to close it."
 			: nothingBroken && assembly.IsFullyAssembled ? "Screw the shield back on, then seal it."
 			: assembly.IsShieldOn ? "Unscrew the shield to reach the parts."
-			: "Test with the meter. Unplug the battery first, then swap the broken part.";
+			: "Test with the meter. Unplug the battery before swapping parts.";
 	}
 }

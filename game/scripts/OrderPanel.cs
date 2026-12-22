@@ -112,9 +112,9 @@ public partial class OrderPanel : PanelContainer
             .Where(o => o.Part == part)
             .Sum(o => o.Quantity);
 
-        row.AddChild(new Label { Text = part.Component.ToString(), CustomMinimumSize = new Vector2(110, 0) });
-        row.AddChild(new Label { Text = $"In stock: {workshop.Inventory.GetCount(part)}", CustomMinimumSize = new Vector2(100, 0) });
-        row.AddChild(new Label { Text = $"Ordered: {pending}", CustomMinimumSize = new Vector2(90, 0) });
+        row.AddChild(new Label { Text = part.Component.ToString(), CustomMinimumSize = new Vector2(150, 0) });
+        row.AddChild(new Label { Text = $"In stock: {workshop.Inventory.GetCount(part)}", CustomMinimumSize = new Vector2(120, 0) });
+        row.AddChild(new Label { Text = $"Ordered: {pending}", CustomMinimumSize = new Vector2(120, 0) });
 
         foreach (var quantity in new[] { 1, Workshop.BulkThreshold })
         {

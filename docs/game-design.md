@@ -404,4 +404,4 @@ The concept art is AI-generated and used only as reference and mood board. In-ga
 
 ## Credits
 
-- Font: Kenney Mini by Kenney (kenney.nl), CC0
+- Font: Kenney Pixel by Kenney (kenney.nl), CC0

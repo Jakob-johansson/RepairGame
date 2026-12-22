@@ -1,6 +1,10 @@
 [gd_resource type="Theme" format=3 uid="uid://cfv6412431k25"]
 
-[ext_resource type="FontFile" uid="uid://c2wf04w661lwn" path="res://assets/fonts/Kenney Mini.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Kenney Pixel.ttf" id="1_font"]
+
+[sub_resource type="FontVariation" id="FontVariation_ui"]
+base_font = ExtResource("1_font")
+spacing_glyph = 1
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_disabled"]
 content_margin_left = 10.0
@@ -81,8 +85,8 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [resource]
-default_font = ExtResource("1_font")
-default_font_size = 16
+default_font = SubResource("FontVariation_ui")
+default_font_size = 32
 Button/colors/font_color = Color(0.965, 0.918, 0.827, 1)
 Button/colors/font_disabled_color = Color(0.549, 0.478, 0.416, 1)
 Button/colors/font_hover_color = Color(1, 0.973, 0.91, 1)

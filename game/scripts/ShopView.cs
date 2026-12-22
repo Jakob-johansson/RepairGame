@@ -10,7 +10,7 @@ public partial class ShopView : Node2D
     private const float FloorY = 520f;
     private const float SpawnX = -40f;
     private const float QueueStartX = 420f;
-    private const float QueueSpacing = 60f;
+    private const float QueueSpacing = 90f;
     private const float CounterCustomerX = 490f;
     private const float PlayerMinX = 715f;
     private const float PlayerMaxX = 1090f;
@@ -33,6 +33,7 @@ public partial class ShopView : Node2D
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
     private VBoxContainer _upgradeList = null!;
+    private Label _servicesLabel = null!;
 
     private static GameSession Session => GameSession.Instance;
 
@@ -162,9 +163,9 @@ public partial class ShopView : Node2D
         AddRoomLabel("Door", new Vector2(76, 315));
         AddRoomLabel("Counter", new Vector2(580, 415));
         AddRoomLabel("Shelf", new Vector2(770, 275));
-        AddRoomLabel("Computer", new Vector2(835, 400));
+        AddRoomLabel("Computer", new Vector2(818, 400));
         AddRoomLabel("Bench", new Vector2(940, 405));
-        AddRoomLabel("Storage", new Vector2(1044, 395));
+        AddRoomLabel("Storage", new Vector2(1020, 395));
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
@@ -193,7 +194,7 @@ public partial class ShopView : Node2D
         _counterPanel.QuickFixFinished += OnQuickFixFinished;
         _hud.AddChild(_counterPanel);
 
-        _shelfPanel = new ShelfPanel { Position = new Vector2(440, 70) };
+        _shelfPanel = new ShelfPanel { Position = new Vector2(340, 70) };
         _hud.AddChild(_shelfPanel);
 
         BuildSummaryPanel();
@@ -211,8 +212,8 @@ public partial class ShopView : Node2D
     {
         _summaryPanel = new PanelContainer
         {
-            Position = new Vector2(100, 70),
-            CustomMinimumSize = new Vector2(950, 0),
+            Position = new Vector2(40, 70),
+            CustomMinimumSize = new Vector2(1072, 0),
             Visible = false
         };
         _hud.AddChild(_summaryPanel);
@@ -244,6 +245,11 @@ public partial class ShopView : Node2D
         _upgradeList = new VBoxContainer();
         _upgradeList.AddThemeConstantOverride("separation", 6);
         upgradesColumn.AddChild(_upgradeList);
+
+        _servicesLabel = UiFactory.CreateLabel(fontSize: 16);
+        _servicesLabel.CustomMinimumSize = new Vector2(680, 0);
+        _servicesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        upgradesColumn.AddChild(_servicesLabel);
 
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 12);
@@ -380,8 +386,8 @@ public partial class ShopView : Node2D
             $"Turned away: {report.TurnedAway}\n" +
             $"Missed pickups: {report.MissedPickups}\n" +
             $"Reputation: {FormatChange(report.ReputationChange)} (now {workshop.Reputation.Value}/100)\n\n" +
-            $"Cash: {workshop.Wallet.Balance} kr\n\n" +
-            DescribeServices(report.DayNumber + 1);
+            $"Cash: {workshop.Wallet.Balance} kr";
+        _servicesLabel.Text = "\n" + DescribeServices(report.DayNumber + 1);
 
         RefreshUpgrades();
     }
@@ -404,7 +410,8 @@ public partial class ShopView : Node2D
         row.AddChild(new Label
         {
             Text = $"{upgrade.Name}: {upgrade.Description}",
-            CustomMinimumSize = new Vector2(360, 0)
+            CustomMinimumSize = new Vector2(430, 0),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
 
         var buyButton = new Button

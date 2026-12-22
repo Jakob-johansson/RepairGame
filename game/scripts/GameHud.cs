@@ -37,11 +37,13 @@ public partial class GameHud: CanvasLayer
         header.AddChild(_reputationBar);
 
         _hintLabel = UiFactory.CreateLabel();
-        _hintLabel.Position = new Vector2(40, 572);
+        _hintLabel.Position = new Vector2(40, 564);
         AddChild(_hintLabel);
 
         _messageLabel = UiFactory.CreateLabel();
-        _messageLabel.Position = new Vector2(40, 602);
+        _messageLabel.Position = new Vector2(40, 591);
+        _messageLabel.CustomMinimumSize = new Vector2(1072, 0);
+        _messageLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         AddChild(_messageLabel);
     }
 

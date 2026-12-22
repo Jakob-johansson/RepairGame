@@ -13,8 +13,8 @@ public partial class PlayerCharacter : Node2D
 
         _promptLabel = new Label
         {
-            Position = new Vector2(-60, -116),
-            Size = new Vector2(120, 20),
+            Position = new Vector2(-120, -140),
+            Size = new Vector2(240, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
         _promptLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(14));
