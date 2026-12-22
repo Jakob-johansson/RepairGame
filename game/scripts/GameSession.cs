@@ -1,10 +1,13 @@
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
+using RepairGame.Core.Dialogues;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Story;
 
 public partial class GameSession : Node
 {
@@ -12,6 +15,9 @@ public partial class GameSession : Node
     public const string StorageScene = "res://scenes/storage_view.tscn";
     public const string BenchScene = "res://scenes/bench_view.tscn";
     public const string ApartmentScene = "res://scenes/apartment_view.tscn";
+
+    private const string DialoguePath = "res://assets/dialogue/dialogue.json";
+    private const string JournalPath = "res://assets/journal/journal.json";
 
     public const string FromShop = "from_shop";
     public const string FromStorage = "from_storage";
@@ -27,6 +33,7 @@ public partial class GameSession : Node
     public float GameMinutesPerSecond { get; set; } = 1f;
 
     private readonly System.Random _random = new();
+    private readonly PriceList _priceList = PriceList.Default();
     private RepairJobGenerator _generator = null!;
     private float _minuteAccumulator;
     private ColorRect _fade = null!;
@@ -42,6 +49,20 @@ public partial class GameSession : Node
     /// <summary>How many pages of Dad's notebook the player has read.</summary>
     public int NotebookPagesRead { get; set; }
 
+    public DialogueLibrary Dialogues { get; private set; } = null!;
+
+    /// <summary>Dad's repair tips.</summary>
+    public IReadOnlyList<JournalPage> Journal { get; private set; } = [];
+
+    /// <summary>What the tutorial wants the player to do next, or null.</summary>
+    public string? Goal => Tutorial.NextGoal(Day, Workshop, NotebookPagesRead, SeenDialogues);
+
+    /// <summary>Ids of the dialogues the player has already had.</summary>
+    public HashSet<string> SeenDialogues { get; } = new();
+
+    /// <summary>True while someone is talking, so nobody loses patience in the middle of a conversation.</summary>
+    public bool IsClockPaused { get; set; }
+
     public override void _EnterTree()
     {
         Instance = this;
@@ -49,14 +70,15 @@ public partial class GameSession : Node
 
     public override void _Ready()
     {
-        var priceList = PriceList.Default();
-        _generator = new RepairJobGenerator(_random, priceList);
+        _generator = new RepairJobGenerator(_random, _priceList);
+        Dialogues = LoadData(DialoguePath, DialogueLibrary.FromJson, new DialogueLibrary([]));
+        Journal = LoadData<IReadOnlyList<JournalPage>>(JournalPath, JournalPage.ListFromJson, []);
 
         BuildFade();
 
         var loadProblem = "";
-        if (!SaveFile.Exists || !TryLoad(priceList, out loadProblem))
-            Workshop = new Workshop(new Wallet(StartingBalance), priceList);
+        if (!SaveFile.Exists || !TryLoad(out loadProblem))
+            Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
 
         StartNextDay();
 
@@ -66,7 +88,7 @@ public partial class GameSession : Node
 
     public override void _Process(double delta)
     {
-        if (Day.IsOver || IsTransitioning)
+        if (Day.IsOver || IsTransitioning || IsClockPaused)
             return;
 
         var speed = OS.IsDebugBuild() && Input.IsActionPressed("fast_forward")
@@ -93,6 +115,18 @@ public partial class GameSession : Node
         Message = DayNumber == 1
             ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc to close."
             : $"Good morning! {DescribeDeliveries()}";
+    }
+
+    /// <summary>Turns the sign on the door. From now on time passes and customers come in.</summary>
+    public void OpenShop()
+    {
+        var ingasJob = IngaStory.ShouldVisit(Workshop, SeenDialogues)
+            ? IngaStory.CreateJob(_priceList, Workshop.PriceMultiplier)
+            : null;
+
+        Day.OpenShop(ingasJob);
+        _minuteAccumulator = 0;
+        Message = "You turn the sign on the door. The shop is open!";
     }
 
     /// <summary>Fades to black, saves, starts the next day and fades back in. The player stays in the apartment.</summary>
@@ -141,7 +175,7 @@ public partial class GameSession : Node
     {
         try
         {
-            SaveFile.Write(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead));
+            SaveFile.Write(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
             return true;
         }
         catch (System.Exception e)
@@ -151,16 +185,17 @@ public partial class GameSession : Node
         }
     }
 
-    private bool TryLoad(PriceList priceList, out string problem)
+    private bool TryLoad(out string problem)
     {
         problem = "";
 
         try
         {
             var save = SaveFile.Read();
-            Workshop = SaveGameMapper.RestoreWorkshop(save, priceList);
+            Workshop = SaveGameMapper.RestoreWorkshop(save, _priceList);
             DayNumber = save.CompletedDays;
             NotebookPagesRead = save.NotebookPagesRead;
+            SeenDialogues.UnionWith(save.SeenDialogues ?? []);
             return true;
         }
         catch (System.Exception e)
@@ -180,6 +215,20 @@ public partial class GameSession : Node
         }
 
         return false;
+    }
+
+    private static T LoadData<T>(string path, System.Func<string, T> read, T fallback)
+    {
+        try
+        {
+            return read(FileAccess.GetFileAsString(path));
+        }
+        catch (System.Exception e)
+        {
+            // The game still works without these texts, so a typo in the file shouldn't stop it.
+            GD.PushError($"Could not read {path}: {e}");
+            return fallback;
+        }
     }
 
     private void BuildFade()

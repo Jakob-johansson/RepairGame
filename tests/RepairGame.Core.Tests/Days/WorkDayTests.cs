@@ -36,7 +36,9 @@ public class WorkDayTests
     {
         var random = new Random(seed + dayNumber);
         var generator = new RepairJobGenerator(random, PriceList.Default(), quickFixChance);
-        return new WorkDay(dayNumber, workshop, generator, random);
+        var day = new WorkDay(dayNumber, workshop, generator, random);
+        day.OpenShop();
+        return day;
     }
 
     private static WaitingCustomer PickupFor(WorkDay day, DroppedOffJob droppedOff) =>
@@ -46,6 +48,44 @@ public class WorkDayTests
     {
         while (day.NextCustomer != target)
             day.TurnAwayNextCustomer();
+    }
+
+    // --- Opening the shop ---
+
+    [Fact]
+    public void BeforeOpening_TimeStandsStillAndNobodyComes()
+    {
+        var random = new Random(1);
+        var day = new WorkDay(1, CreateWorkshop(), new RepairJobGenerator(random, PriceList.Default()), random);
+
+        day.Advance(300);
+
+        Assert.False(day.HasOpened);
+        Assert.Equal(WorkDay.OpeningTime, day.CurrentTime);
+        Assert.Empty(day.Queue);
+    }
+
+    [Fact]
+    public void OpeningTwice_IsNotAllowed()
+    {
+        var (day, _) = CreateDay();
+
+        Assert.Throws<InvalidOperationException>(() => day.OpenShop());
+    }
+
+    [Fact]
+    public void StoryCustomer_ComesFirstAndWaitsAllDay()
+    {
+        var random = new Random(1);
+        var generator = new RepairJobGenerator(random, PriceList.Default());
+        var day = new WorkDay(1, CreateWorkshop(), generator, random);
+        var storyJob = generator.Generate();
+
+        day.OpenShop(storyJob);
+        Assert.Same(storyJob, Assert.Single(day.Queue).Job);
+
+        day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime - 1);
+        Assert.Same(storyJob, day.NextCustomer?.Job);
     }
 
     // --- Customers and queue ---

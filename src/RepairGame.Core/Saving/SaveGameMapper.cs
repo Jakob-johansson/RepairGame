@@ -9,7 +9,11 @@ namespace RepairGame.Core.Saving;
 /// <summary>Turns a workshop into a <see cref="SaveGame"/> and back again.</summary>
 public static class SaveGameMapper
 {
-    public static SaveGame Capture(Workshop workshop, int completedDays, int notebookPagesRead) => new(
+    public static SaveGame Capture(
+        Workshop workshop,
+        int completedDays,
+        int notebookPagesRead,
+        IEnumerable<string>? seenDialogues = null) => new(
         SaveGame.CurrentVersion,
         completedDays,
         notebookPagesRead,
@@ -22,7 +26,8 @@ public static class SaveGameMapper
             .ToList(),
         workshop.PendingOrders.Select(ToSaved).ToList(),
         workshop.Storage.Select(ToSaved).ToList(),
-        workshop.RepairShelf.Select(ToSaved).ToList());
+        workshop.RepairShelf.Select(ToSaved).ToList(),
+        seenDialogues?.ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {

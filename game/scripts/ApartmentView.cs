@@ -45,6 +45,8 @@ public partial class ApartmentView : Node2D
 	private PlayerCharacter _player = null!;
 	private GameHud _hud = null!;
 	private OrderPanel _orderPanel = null!;
+	private JournalPanel _journalPanel = null!;
+	private DialogueBox _dialogueBox = null!;
 	private PanelContainer _notebookPanel = null!;
 	private Label _notebookTitle = null!;
 	private Label _notebookText = null!;
@@ -58,7 +60,8 @@ public partial class ApartmentView : Node2D
 
 	private static int UnlockedPages => Mathf.Min(Session.DayNumber, NotebookPages.Length);
 
-	private bool IsPanelOpen => _orderPanel.Visible || _notebookPanel.Visible;
+	private bool IsPanelOpen => _orderPanel.Visible || _notebookPanel.Visible
+		|| _journalPanel.Visible || _dialogueBox.Visible;
 
 	public override void _Ready()
 	{
@@ -77,6 +80,12 @@ public partial class ApartmentView : Node2D
 
 		BuildNotebookPanel();
 
+		_journalPanel = new JournalPanel();
+		_hud.AddChild(_journalPanel);
+
+		_dialogueBox = new DialogueBox();
+		_hud.AddChild(_dialogueBox);
+
 		_interactions = new[]
 		{
 			new Interaction("Stairs down", DoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromApartment)),
@@ -89,6 +98,9 @@ public partial class ApartmentView : Node2D
 		var startX = Session.ArrivalPoint is GameSession.FromStorage or GameSession.FromShop ? DoorX : BedX;
 		_player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
 		AddChild(_player);
+
+		if (Session.DayNumber == 1 && Session.Dialogues.FindById("tutorial_intro", Session.SeenDialogues) is { } intro)
+			_dialogueBox.Open(intro);
 	}
 
 	public override void _Process(double delta)
@@ -137,7 +149,9 @@ public partial class ApartmentView : Node2D
 	{
 		if (!Session.Day.IsOver)
 		{
-			Session.Message = "You're not tired yet. The shop downstairs is still open.";
+			Session.Message = Session.Day.HasOpened
+				? "You're not tired yet. The shop downstairs is still open."
+				: "You just got up! The shop needs opening first.";
 			return;
 		}
 
@@ -180,6 +194,7 @@ public partial class ApartmentView : Node2D
 
 		return day.IsOver ? "It's late. Press E at the bed to sleep."
 			: Session.NotebookPagesRead < UnlockedPages ? "Dad's notebook has a page you haven't read."
+			: !day.HasOpened ? "Take the stairs down and open the shop when you're ready."
 			: day.NextCustomer is not null ? "Customers are waiting downstairs!"
 			: "Take the stairs down to the shop.";
 	}
@@ -254,6 +269,14 @@ public partial class ApartmentView : Node2D
 		_nextPageButton = new Button { Text = "Next >", FocusMode = Control.FocusModeEnum.None };
 		_nextPageButton.Pressed += () => TurnPage(1);
 		buttons.AddChild(_nextPageButton);
+
+		var tipsButton = new Button { Text = "Repair tips", FocusMode = Control.FocusModeEnum.None };
+		tipsButton.Pressed += () =>
+		{
+			ClosePanels();
+			_journalPanel.Open();
+		};
+		buttons.AddChild(tipsButton);
 
 		var closeButton = new Button { Text = "Close (E)", FocusMode = Control.FocusModeEnum.None };
 		closeButton.Pressed += ClosePanels;

@@ -1,0 +1,38 @@
+[
+  {
+    "Id": "tutorial_intro",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "Good morning! If you're reading this, you made it up the stairs with all your boxes." },
+      { "Speaker": "Dad's note", "Text": "The shop is downstairs, through the storage room. Nobody comes in until you open up at the counter, so take your time." },
+      { "Speaker": "Dad's note", "Text": "Lost? Your next goal is always at the bottom of the screen. Start with my notebook. Everything I know about repairs is in there." }
+    ]
+  },
+  {
+    "Id": "tutorial_bench",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "This is where the magic happens. The ticket on the left shows what's wrong and which spare parts you have." },
+      { "Speaker": "Dad's note", "Text": "Pick up a tool by clicking it, or with the keys 1 to 8. Then click the phone, or a part inside it." },
+      { "Speaker": "Dad's note", "Text": "The line under the mat guides you through this first one. After that, press J to look things up in my journal." }
+    ]
+  },
+  {
+    "Id": "inga_first_visit",
+    "Customer": "Grandma Inga",
+    "When": "NewJob",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Oh! You're not your father. But you have his eyes, dear." },
+      { "Speaker": "Grandma Inga", "Text": "He always looked after this old phone for me. Never once did he tell me to buy a new one." },
+      { "Speaker": "Grandma Inga", "Text": "And now it won't charge anymore. All the pictures of my grandchildren are in there. Would you take a look at it?" }
+    ]
+  },
+  {
+    "Id": "inga_pickup",
+    "Customer": "Grandma Inga",
+    "When": "PickupReady",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Is it ready? Oh, look, it's charging! Now I can show you little Elsa on her new bicycle." },
+      { "Speaker": "Grandma Inga", "Text": "Your father used to hum while he worked. I could hear you humming too, all the way from the door." },
+      { "Speaker": "Grandma Inga", "Text": "Thank you, dear. The shop feels like itself again. I'll be back, this phone always finds a way." }
+    ]
+  }
+]

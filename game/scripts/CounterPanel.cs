@@ -6,6 +6,7 @@ public partial class CounterPanel : PanelContainer
 {
     public event Action<WaitingCustomer, bool, string>? CustomerServed;
     public event Action<bool, string>? QuickFixFinished;
+    public event Action? OpenShopPressed;
 
     private WorkDay? _day;
 
@@ -13,7 +14,9 @@ public partial class CounterPanel : PanelContainer
     private Label _quickFixLabel = null!;
     private Button _quickFixHandBackButton = null!;
 
+    private Label _nextTitle = null!;
     private Label _nextLabel = null!;
+    private Button _openShopButton = null!;
     private Button _handBackButton = null!;
     private Button _notReadyButton = null!;
     private Button _fixNowButton = null!;
@@ -39,9 +42,12 @@ public partial class CounterPanel : PanelContainer
         AddButton(quickFixRow, "Give up on it", OnQuickFixCancel);
         _quickFixSection.AddChild(new HSeparator());
 
-        content.AddChild(UiFactory.CreateLabel("NEXT IN LINE", 13));
+        _nextTitle = UiFactory.CreateLabel("NEXT IN LINE", 13);
+        content.AddChild(_nextTitle);
         _nextLabel = CreateWrappedLabel();
         content.AddChild(_nextLabel);
+
+        _openShopButton = AddButton(CreateRow(content), "Open the shop", () => OpenShopPressed?.Invoke());
 
         var pickupRow = CreateRow(content);
         _handBackButton = AddButton(pickupRow, "", OnHandBackPickup);
@@ -137,6 +143,14 @@ public partial class CounterPanel : PanelContainer
         _beforeClosingButton.Visible = showPromises;
         _tomorrowButton.Visible = showPromises;
         _turnAwayButton.Visible = newJob is not null;
+        _openShopButton.Visible = !day.HasOpened;
+        _nextTitle.Visible = day.HasOpened;
+
+        if (!day.HasOpened)
+        {
+            _nextLabel.Text = "The sign on the door says CLOSED. Time stands still until you open, so get ready in peace.";
+            return;
+        }
 
         if (next is null)
         {
