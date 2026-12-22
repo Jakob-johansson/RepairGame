@@ -10,13 +10,16 @@ public partial class GameSession : Node
     public const string ShopScene = "res://scenes/shop_view.tscn";
     public const string StorageScene = "res://scenes/storage_view.tscn";
     public const string BenchScene = "res://scenes/bench_view.tscn";
+    public const string ApartmentScene = "res://scenes/apartment_view.tscn";
 
     public const string FromShop = "from_shop";
     public const string FromStorage = "from_storage";
     public const string FromBench = "from_bench";
+    public const string FromApartment = "from_apartment";
 
     private const int StartingBalance = 1000;
     private const float FadeSeconds = 0.25f;
+    private const float SleepFadeSeconds = 0.8f;
 
     public static GameSession Instance { get; private set; } = null!;
 
@@ -34,6 +37,9 @@ public partial class GameSession : Node
     public string ArrivalPoint { get; private set; } = "";
     public string Message { get; set; } = "";
     public RepairJob? SelectedBenchJob { get; set; }
+
+    /// <summary>How many pages of Dad's notebook the player has read.</summary>
+    public int NotebookPagesRead { get; set; }
 
     public override void _EnterTree()
     {
@@ -56,13 +62,13 @@ public partial class GameSession : Node
             return;
 
         var speed = OS.IsDebugBuild() && Input.IsActionPressed("fast_forward")
-         ? GameMinutesPerSecond * 20
-         : GameMinutesPerSecond;
+            ? GameMinutesPerSecond * 20
+            : GameMinutesPerSecond;
 
         _minuteAccumulator += (float)delta * speed;
         var minutes = (int)_minuteAccumulator;
 
-        if(minutes > 0)
+        if (minutes > 0)
         {
             _minuteAccumulator -= minutes;
             Day.Advance(minutes);
@@ -77,8 +83,24 @@ public partial class GameSession : Node
         ArrivalPoint = "";
 
         Message = DayNumber == 1
-            ? "Dad's old shop is open! A/D to walk, E to interact, Esc to close."
-            : DescribeDeliveries();
+            ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc to close."
+            : $"Good morning! {DescribeDeliveries()}";
+    }
+
+    /// <summary>Fades to black, starts the next day and fades back in. The player stays in the apartment.</summary>
+    public void Sleep()
+    {
+        if (IsTransitioning)
+            return;
+
+        IsTransitioning = true;
+
+        var tween = CreateTween();
+        tween.TweenProperty(_fade, "modulate:a", 1f, SleepFadeSeconds);
+        tween.TweenCallback(Callable.From(StartNextDay));
+        tween.TweenInterval(0.5f);
+        tween.TweenProperty(_fade, "modulate:a", 0f, SleepFadeSeconds);
+        tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
     }
 
     public void ChangeScene(string scenePath, string arrivalPoint)
@@ -114,7 +136,7 @@ public partial class GameSession : Node
     private string DescribeDeliveries()
     {
         if (Day.DeliveredThisMorning.Count == 0)
-            return "A new day at the shop. No deliveries today.";
+            return "No deliveries today.";
 
         var items = Day.DeliveredThisMorning
             .GroupBy(o => o.Part)
@@ -122,5 +144,4 @@ public partial class GameSession : Node
 
         return $"Delivery in the storage room: {string.Join(", ", items)}";
     }
-
 }

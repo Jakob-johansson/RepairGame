@@ -253,9 +253,9 @@ public partial class ShopView : Node2D
         orderButton.Pressed += () => _orderPanel.Open(Session.Workshop, Session.Day);
         actions.AddChild(orderButton);
 
-        var nextDayButton = new Button { Text = "Start next day" };
-        nextDayButton.Pressed += OnStartNextDay;
-        actions.AddChild(nextDayButton);
+        var homeButton = new Button { Text = "Go home" };
+        homeButton.Pressed += () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromShop);
+        actions.AddChild(homeButton);
     }
 
     // --- Customers ---
@@ -360,21 +360,7 @@ public partial class ShopView : Node2D
 
     // --- End of day ---
 
-    private void OnStartNextDay()
-    {
-        Session.StartNextDay();
-
-        foreach (var child in _customerLayer.GetChildren())
-            child.QueueFree();
-        _waiting.Clear();
-        _counterNpc = null;
-
-        _summaryPanel.Visible = false;
-        CloseStationPanels();
-        _player.Position = new Vector2(CounterX, FloorY);
-
-        SyncCustomers(placeInstantly: true);
-    }
+    
 
     private void ShowSummary()
     {

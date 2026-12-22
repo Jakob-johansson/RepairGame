@@ -7,6 +7,7 @@ public partial class StorageView : Node2D
     private const float PlayerMaxX = 1040f;
     private const float DoorX = 145f;
     private const float DeliveriesX = 760f;
+    private const float StairsX = 990f;
     private const int MaxVisibleBoxes = 12;
 
     private PlayerCharacter _player = null!;
@@ -32,10 +33,13 @@ public partial class StorageView : Node2D
         _interactions = new[]
         {
             new Interaction("Shop", DoorX, () => Session.ChangeScene(GameSession.ShopScene, GameSession.FromStorage)),
-            new Interaction("Deliveries", DeliveriesX, () => _storagePanel.Open(Session.Workshop))
+            new Interaction("Deliveries", DeliveriesX, () => _storagePanel.Open(Session.Workshop)),
+            new Interaction("Stairs up (home)", StairsX, () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromStorage))
         };
 
-        _player = new PlayerCharacter { Position = new Vector2(DoorX, FloorY) };
+        // Coming down from the apartment puts you at the stairs.
+        var startX = Session.ArrivalPoint == GameSession.FromApartment ? StairsX : DoorX;
+        _player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
         AddChild(_player);
     }
 
@@ -94,8 +98,13 @@ public partial class StorageView : Node2D
 
         AddChild(UiFactory.CreateRect(new Vector2(680, 500), new Vector2(160, 20), new Color("#3a2a1e")));  // pallet
 
+        // Stairs up to the apartment: a few steps going up to the right.
+        for (var i = 0; i < 6; i++)
+            AddChild(UiFactory.CreateRect(new Vector2(940 + i * 18, 490 - i * 30), new Vector2(120 - i * 18, 30), new Color("#6b5443")));
+
         AddLabel("To the shop", new Vector2(100, 315));
         AddLabel("Deliveries", new Vector2(725, 300));
+        AddLabel("Home", new Vector2(990, 285));
 
         _boxLayer = new Node2D();
         AddChild(_boxLayer);
@@ -135,9 +144,9 @@ public partial class StorageView : Node2D
         var day = Session.Day;
         var boxes = Session.Workshop.Storage.Count;
 
-        return day.IsOver ? "The day is over. Head back to the shop."
+        return day.IsOver ? "The day is over. Take the stairs up to go home."
             : boxes > 0 ? "Press E at the deliveries to unpack."
             : day.NextCustomer is not null ? "Customers are waiting in the shop!"
-            : "Nothing to unpack. Head back to the shop.";
+            : "Nothing to unpack. Head to the shop.";
     }
 }
