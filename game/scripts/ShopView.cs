@@ -360,21 +360,7 @@ public partial class ShopView : Node2D
 
     // --- End of day ---
 
-    private void OnStartNextDay()
-    {
-        Session.StartNextDay();
-
-        foreach (var child in _customerLayer.GetChildren())
-            child.QueueFree();
-        _waiting.Clear();
-        _counterNpc = null;
-
-        _summaryPanel.Visible = false;
-        CloseStationPanels();
-        _player.Position = new Vector2(CounterX, FloorY);
-
-        SyncCustomers(placeInstantly: true);
-    }
+    
 
     private void ShowSummary()
     {
