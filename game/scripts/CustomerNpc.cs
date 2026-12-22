@@ -36,8 +36,8 @@ public partial class CustomerNpc : Node2D
         var nameLabel = new Label
         {
             Text = CustomerName,
-            Position = new Vector2(-50, -126),
-            Size = new Vector2(100, 20),
+            Position = new Vector2(-100, -126),
+            Size = new Vector2(200, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
         nameLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(12));

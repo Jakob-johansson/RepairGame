@@ -27,7 +27,7 @@ public static class UiFactory
         MouseFilter = Control.MouseFilterEnum.Ignore
     };
 
-    public static int ToPixelFontSize(int requested) => requested >= 24 ? 32 : 16;
+    public static int ToPixelFontSize(int requested) => requested >= 24 ? 64 : 32;
 
     public static Label CreateLabel(string text = "", int fontSize = 16)
     {
