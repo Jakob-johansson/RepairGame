@@ -83,6 +83,13 @@ public class Workshop
         return delivered;
     }
 
+    /// <summary>Puts back orders from a save. They were paid for when they were placed.</summary>
+    internal void RestoreOrders(IEnumerable<PartOrder> pending, IEnumerable<PartOrder> storage)
+    {
+        _pendingOrders.AddRange(pending);
+        _storage.AddRange(storage);
+    }
+
     public void UnpackBox(PartOrder box)
     {
         if (!_storage.Remove(box))

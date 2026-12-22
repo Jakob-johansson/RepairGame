@@ -15,6 +15,11 @@ public class Component
         IsDirty = isDirty;
     }
 
+    /// <summary>Recreates a component from a save.</summary>
+    internal static Component Restore(
+        ComponentType type, bool isBroken, bool isDirty, bool isTested, bool isReplaced) =>
+        new(type, isBroken, isDirty) { IsTested = isTested, IsReplaced = isReplaced };
+
     public bool Test()
     {
         IsTested = true;

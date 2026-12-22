@@ -13,6 +13,9 @@ public class DeviceAssembly
     public bool IsClosed => !IsOpen;
     public bool IsFullyAssembled => _disconnected.Count == 0 && _removed.Count == 0;
 
+    internal IReadOnlyCollection<ComponentType> Disconnected => _disconnected;
+    internal IReadOnlyCollection<ComponentType> Removed => _removed;
+
     public bool IsInstalled(ComponentType type) => !_removed.Contains(type);
 
     public bool IsConnected(ComponentType type) => IsInstalled(type) && !_disconnected.Contains(type);

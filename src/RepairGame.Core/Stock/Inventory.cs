@@ -6,6 +6,8 @@ public class Inventory
 {
     private readonly Dictionary<PartKey, int> _stock = new();
 
+    public IReadOnlyDictionary<PartKey, int> Stock => _stock;
+
     public static Inventory StartingStock()
     {
         var inventory = new Inventory();
