@@ -22,7 +22,14 @@ public sealed record CharacterLook(
         new("Agneta", "#c98a3f", "#4f7cac", "#3c4454", LongHair: true),
         new("Mehmet", "#2b2320", "#5f8f5a", "#4a4038", "#c98f63"),
         new("Lisa", "#8e3f2e", "#e0b44f", "#46597a", LongHair: true),
-        new("Kevin", "#e0c078", "#c0504d", "#39424f")
+        new("Kevin", "#e0c078", "#c0504d", "#39424f"),
+        new("Emelie", "#8a4a38", "#4a4a5e", "#3a4468", Bun: true),
+        new("Ralf", "#2b2430", "#5a3048", "#2e2e40", "#d8a67c"),
+        new("Viggo", "#e0c078", "#c0403a", "#2c2f36"),
+        new("Nilla", "#b5532f", "#3f7a6a", "#46402f", LongHair: true),
+        new("Seller 1", "#8b8782", "#8a5a3c", "#3c4454"),
+        new("Seller 2", "#5a3a28", "#c98aa0", "#46597a", LongHair: true),
+        new("Seller 3", "#2b2320", "#a67c09", "#373636", "#c98f63")
     ];
 
     public static CharacterLook For(string name) =>
@@ -37,6 +44,11 @@ public static class CharacterArt
 {
     private const string Folder = "res://assets/sprites/characters/";
     private const string Outline = "#261a0e";
+
+    // A sheet in the evening style: rows for side, down and up, and columns for standing, eight steps and reaching.
+    private const int CellWidth = 40;
+    private const int CellHeight = 66;
+    private const int WalkFrames = 9;
 
     private static readonly Dictionary<string, Texture2D[]> Cache = new();
 
@@ -89,18 +101,46 @@ public static class CharacterArt
 
     /// <summary>The first picture is standing still, the others are steps. A sprite file has only one picture.</summary>
     public static Texture2D[] ForRoom(CharacterLook look) =>
-        Get(look, "", () => Frames(look, WithHair(look, RoomBody, 1, 1), RoomLegs));
+        FromSheet(look, Facing.Side) ?? Get(look, "", () => Frames(look, WithHair(look, RoomBody, 1, 1), RoomLegs));
 
-    public static Texture2D[] ForTown(CharacterLook look, Facing facing) => facing switch
+    public static Texture2D[] ForTown(CharacterLook look, Facing facing) => FromSheet(look, facing) ?? facing switch
     {
         Facing.Up => Get(look, "_up", () => Frames(look, WithHair(look, TownBack, 2, 8), TownLegs)),
         Facing.Side => Get(look, "_side", () => Frames(look, WithHair(look, TownSide, 2, 1), TownSideLegs)),
         _ => Get(look, "_down", () => Frames(look, WithHair(look, TownFront, 1, 10), TownLegs))
     };
 
+    /// <summary>An arm reaching for something, or null if there is no such picture.</summary>
+    public static Texture2D? Reaching(CharacterLook look) =>
+        FindSheet(look) is { } sheet ? Cut(sheet, WalkFrames, 0) : null;
+
+    private static Texture2D? FindSheet(CharacterLook look) =>
+        ArtStyle.Find($"characters/{FileName(look)}") ?? ArtStyle.Find("characters/stranger");
+
+    private static Texture2D[]? FromSheet(CharacterLook look, Facing facing)
+    {
+        if (FindSheet(look) is not { } sheet)
+            return null;
+
+        var key = $"modern/{look.Name}/{facing}";
+        if (Cache.TryGetValue(key, out var frames))
+            return frames;
+
+        var row = facing switch { Facing.Side => 0, Facing.Down => 1, _ => 2 };
+        return Cache[key] = Enumerable.Range(0, WalkFrames).Select(column => Cut(sheet, column, row)).ToArray();
+    }
+
+    private static Texture2D Cut(Texture2D sheet, int column, int row) => new AtlasTexture
+    {
+        Atlas = sheet,
+        Region = new Rect2(column * CellWidth, row * CellHeight, CellWidth, CellHeight)
+    };
+
+    private static string FileName(CharacterLook look) => look.Name.ToLowerInvariant().Replace(' ', '_');
+
     private static Texture2D[] Get(CharacterLook look, string suffix, System.Func<Texture2D[]> draw)
     {
-        var key = look.Name.ToLowerInvariant().Replace(' ', '_') + suffix;
+        var key = FileName(look) + suffix;
         if (Cache.TryGetValue(key, out var textures))
             return textures;
 

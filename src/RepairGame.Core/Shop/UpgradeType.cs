@@ -6,5 +6,11 @@ public enum UpgradeType
     ShopSign,
     BulkSupplier,
     Renovation,
-    MicroSolderingStation
+    MicroSolderingStation,
+    TabletKit,
+    LaptopBench,
+    MarketStall,
+    Expansion,
+    GrandShop,
+    BookingPage
 }

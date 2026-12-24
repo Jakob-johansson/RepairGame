@@ -5,13 +5,14 @@ public class Device
     private readonly List<Component> _components;
 
     public DeviceModel Model { get; }
-    public DeviceAssembly Assembly { get; } = new();
+    public DeviceAssembly Assembly { get; }
     public IReadOnlyList<Component> Components => _components;
     public bool IsWorking => _components.All(c => !c.IsBroken && !c.IsDirty) && Assembly.IsClosed;
 
     public Device(DeviceModel model, IEnumerable<Component> components)
     {
         Model = model;
+        Assembly = new DeviceAssembly(hasShield: !model.IsScrewed);
         _components = components.ToList();
 
         var unknown = _components.FirstOrDefault(c => !model.Components.Contains(c.Type));

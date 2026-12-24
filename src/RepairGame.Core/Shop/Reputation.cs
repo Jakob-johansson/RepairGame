@@ -7,6 +7,7 @@ public class Reputation
     public const int StartingValue = 30;
 
     public const int HappyCustomerBonus = 3;
+    public const int RescueBonus = 3;
     public const int TurnedAwayPenalty = 2;
     public const int GaveUpPenalty = 4;
     public const int SentHomePenalty = 1;
@@ -25,6 +26,10 @@ public class Reputation
     }
 
     public void RecordHappyCustomer() => Change(HappyCustomerBonus);
+
+    /// <summary>On top of the bonus for a happy customer. People talk about who did it right.</summary>
+    public void RecordRescue() => Change(RescueBonus);
+
     public void RecordTurnedAway() => Change(-TurnedAwayPenalty);
     public void RecordMissedPickup() => Change(-MissedPickupPenalty);
     public void RecordAngryCustomer() => Change(-AngryCustomerPenalty);

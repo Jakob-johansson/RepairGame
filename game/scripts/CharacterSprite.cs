@@ -3,13 +3,21 @@ using Godot;
 /// <summary>A person with a simple walk animation. Position is where the feet are.</summary>
 public partial class CharacterSprite : Node2D
 {
-    private const float StepsPerSecond = 7f;
+    /// <summary>How far a person gets in two steps. The feet follow the ground, however fast somebody walks.</summary>
+    private const float CycleLength = 104f;
+
+    // The legs start side by side, which looks better than a big step from standing still.
+    private const float FirstStep = 0.25f;
+
+    // Longer than this in one frame is a move to another place, not walking.
+    private const float LongestStep = 40f;
 
     private readonly CharacterLook _look;
     private readonly bool _inTown;
     private Sprite2D _sprite = null!;
     private Facing _facing = Facing.Down;
-    private float _time;
+    private float _cycle = FirstStep;
+    private Vector2 _lastPosition;
 
     // Godot needs a constructor without parameters.
     public CharacterSprite() : this(CharacterLook.Player, false) { }
@@ -33,14 +41,18 @@ public partial class CharacterSprite : Node2D
         };
         AddChild(_sprite);
         ShowFrame(0);
+        _lastPosition = GlobalPosition;
     }
 
     /// <summary>Call every frame. A direction of zero means standing still.</summary>
-    public void Animate(Vector2 direction, double delta)
+    public void Animate(Vector2 direction)
     {
+        var distance = GlobalPosition.DistanceTo(_lastPosition);
+        _lastPosition = GlobalPosition;
+
         if (direction == Vector2.Zero)
         {
-            _time = 0;
+            _cycle = FirstStep;
             ShowFrame(0);
             return;
         }
@@ -56,21 +68,37 @@ public partial class CharacterSprite : Node2D
             _sprite.FlipH = false;
         }
 
-        _time += (float)delta * StepsPerSecond;
+        if (distance < LongestStep)
+            _cycle = (_cycle + distance / CycleLength) % 1;
 
-        // Step, stand, other step, stand.
-        ShowFrame(((int)_time % 4) switch { 0 => 1, 2 => 2, _ => 0 });
+        // The first picture is standing still. A sheet has the whole walk after it,
+        // while the people drawn in code only have two steps, with a stand in between.
+        var steps = Frames.Length - 1;
+        ShowFrame(steps > 2 ? 1 + (int)(_cycle * steps) : (int)(_cycle * 4) switch { 0 => 1, 2 => 2, _ => 0 });
     }
+
+    /// <summary>Reaches for something. The next <see cref="Animate"/> puts the arm down again.</summary>
+    public void Reach()
+    {
+        if (CharacterArt.Reaching(_look) is { } texture)
+            Show(texture, 0);
+    }
+
+    private Texture2D[] Frames => _inTown ? CharacterArt.ForTown(_look, _facing) : CharacterArt.ForRoom(_look);
 
     private void ShowFrame(int frame)
     {
-        var frames = _inTown ? CharacterArt.ForTown(_look, _facing) : CharacterArt.ForRoom(_look);
+        var frames = Frames;
         var texture = frames[Mathf.Min(frame, frames.Length - 1)];
-        var size = texture.GetSize();
-
         // A sprite file has a single picture, so it hops a little instead.
         var hop = frames.Length == 1 && frame > 0 ? 2 : 0;
 
+        Show(texture, hop);
+    }
+
+    private void Show(Texture2D texture, int hop)
+    {
+        var size = texture.GetSize();
         _sprite.Texture = texture;
         _sprite.Offset = new Vector2(-(int)(size.X / 2), -size.Y - hop);
     }

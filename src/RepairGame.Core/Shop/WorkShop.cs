@@ -1,8 +1,12 @@
+using RepairGame.Core.Accessories;
+using RepairGame.Core.Bookings;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Shop;
 
@@ -15,15 +19,38 @@ public class Workshop
     private readonly List<PartOrder> _pendingOrders = new();
     private readonly List<PartOrder> _storage = new();
     private readonly List<DroppedOffJob> _repairShelf = new();
+    private readonly List<OwnPhone> _ownPhones = new();
 
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
     public Inventory Inventory { get; }
     public ShopUpgrades Upgrades { get; } = new();
     public Relationships Relationships { get; } = new();
+    public Biscuit Biscuit { get; } = new();
+    public BookingCalendar Bookings { get; } = new();
+    public AccessoryShelf Accessories { get; internal set; } = AccessoryShelf.StartingStock();
+
+    /// <summary>A thermos from the cafe, for the customers on the next day the shop opens.</summary>
+    public bool HasCoffee { get; internal set; }
     public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
     public IReadOnlyList<PartOrder> Storage => _storage;
     public IReadOnlyList<DroppedOffJob> RepairShelf => _repairShelf;
+
+    /// <summary>Phones bought to repair and sell, both broken ones and those for sale.</summary>
+    public IReadOnlyList<OwnPhone> OwnPhones => _ownPhones;
+
+    /// <summary>How many phones can be for sale at once: in the window, the display case and the market stall.</summary>
+    public int WindowSpots =>
+        3 + (Upgrades.Has(UpgradeType.Expansion) ? 2 : 0) + (Upgrades.Has(UpgradeType.MarketStall) ? 3 : 0);
+
+    /// <summary>Rent the player couldn't pay. The landlord allows no upgrades until it's settled.</summary>
+    public int RentDebt { get; internal set; }
+
+    /// <summary>The errand from the notice board the player is working on, or null.</summary>
+    public Errand? ActiveErrand { get; private set; }
+
+    private readonly HashSet<string> _completedErrands = new();
+    public IReadOnlySet<string> CompletedErrands => _completedErrands;
 
     public double PriceMultiplier => Reputation.PriceMultiplier * Upgrades.PriceMultiplier;
     public double ArrivalGapMultiplier => Reputation.ArrivalGapMultiplier * Upgrades.ArrivalGapMultiplier;
@@ -76,9 +103,46 @@ public class Workshop
         return order;
     }
 
+    // --- Accessories ---
+
+    public int GetAccessoryCost(Accessory type, int quantity) => AccessoryCatalog.Get(type).Cost * quantity;
+
+    public bool CanOrderAccessories(Accessory type, int quantity) =>
+        quantity > 0 && Wallet.CanAfford(GetAccessoryCost(type, quantity));
+
+    internal int OrderAccessories(Accessory type, int quantity)
+    {
+        if (!CanOrderAccessories(type, quantity))
+            throw new InvalidOperationException("That can't be ordered.");
+
+        var cost = GetAccessoryCost(type, quantity);
+        Wallet.Spend(cost);
+        Accessories.Order(type, quantity);
+        return cost;
+    }
+
+    internal int SellAccessory(Accessory type)
+    {
+        var price = AccessoryCatalog.Get(type).Price;
+        Accessories.Take(type);
+        Wallet.Earn(price);
+        return price;
+    }
+
+    // --- Parts over the counter at Nilla's ---
+
+    public int GetDealerPrice(PartKey part) =>
+        (int)Math.Round(GetPartCost(part.Model, part.Component) * PartsDealer.Markup);
+
+    internal void BuyFromDealer(PartKey part)
+    {
+        Wallet.Spend(GetDealerPrice(part));
+        Inventory.Add(part, 1);
+    }
+
     public IReadOnlyList<PartOrder> DeliverPendingOrders()
     {
-      var delivered = _pendingOrders.ToList();
+        var delivered = _pendingOrders.ToList();
 
         _storage.AddRange(delivered);
         _pendingOrders.Clear();
@@ -148,6 +212,120 @@ public class Workshop
 
     internal void CancelDropOff(DroppedOffJob droppedOff) => _repairShelf.Remove(droppedOff);
 
+    // --- Refurbished phones ---
+
+    public OwnPhone BuyPhone(PhoneOffer offer)
+    {
+        if (!Wallet.CanAfford(offer.Price))
+            throw new InvalidOperationException("Not enough money for that phone.");
+
+        Wallet.Spend(offer.Price);
+        return AddOwnPhone(offer.Device, offer.Clue, offer.Price);
+    }
+
+    internal OwnPhone AddOwnPhone(Device device, string clue, int boughtFor)
+    {
+        var phone = new OwnPhone(device, clue, boughtFor);
+        _ownPhones.Add(phone);
+        return phone;
+    }
+
+    public bool CanPutInWindow(OwnPhone phone) =>
+        !phone.IsInWindow
+        && phone.Device.IsWorking
+        && _ownPhones.Contains(phone)
+        && _ownPhones.Count(p => p.IsInWindow) < WindowSpots;
+
+    public void PutInWindow(OwnPhone phone, AskingPrice asking = AskingPrice.Fair)
+    {
+        if (!CanPutInWindow(phone))
+            throw new InvalidOperationException("That phone can't go in the window.");
+
+        phone.IsInWindow = true;
+        phone.Asking = asking;
+    }
+
+    public bool HasSteepPrices => _ownPhones.Any(p => p.IsInWindow && p.Asking == AskingPrice.Steep);
+
+    /// <summary>For when nobody wants to pay that much. Customers who are already here pay what the note said.</summary>
+    public void LowerSteepPrices()
+    {
+        foreach (var phone in _ownPhones.Where(p => p.IsInWindow && p.Asking == AskingPrice.Steep))
+            phone.Asking = AskingPrice.Fair;
+    }
+
+    internal void SellPhone(OwnPhone phone, int price)
+    {
+        if (!_ownPhones.Remove(phone))
+            throw new InvalidOperationException("That phone is not in the shop.");
+
+        Wallet.Earn(price);
+    }
+
+    // --- Errands from the notice board ---
+
+    public void TakeErrand(Errand errand)
+    {
+        if (ActiveErrand is not null || _completedErrands.Contains(errand.Id))
+            throw new InvalidOperationException("That errand can't be taken.");
+
+        ActiveErrand = errand;
+    }
+
+    internal void CompleteErrand()
+    {
+        _completedErrands.Add(ActiveErrand!.Id);
+        ActiveErrand = null;
+    }
+
+    internal void RestoreErrands(string? active, IEnumerable<string> completed)
+    {
+        ActiveErrand = Errands.Find(active);
+        _completedErrands.UnionWith(completed);
+    }
+
+    // --- Coffee from the cafe ---
+
+    public bool CanBuyCoffee => !HasCoffee && Wallet.CanAfford(Cafe.CoffeePrice);
+
+    public void BuyCoffee()
+    {
+        if (!CanBuyCoffee)
+            throw new InvalidOperationException("There is coffee already, or not enough money for it.");
+
+        Wallet.Spend(Cafe.CoffeePrice);
+        HasCoffee = true;
+    }
+
+    // --- Rent ---
+
+    /// <summary>Takes the rent if there is enough money for all of it. Otherwise it's owed, with a fee.</summary>
+    public RentResult CollectRent()
+    {
+        var amount = RentDebt + Rent.WeeklyAmount(Upgrades);
+
+        if (!Wallet.CanAfford(amount))
+        {
+            RentDebt = amount + Rent.LateFee;
+            return new RentResult(amount, IsPaid: false);
+        }
+
+        Wallet.Spend(amount);
+        RentDebt = 0;
+        return new RentResult(amount, IsPaid: true);
+    }
+
+    public bool CanPayRentDebt => RentDebt > 0 && Wallet.CanAfford(RentDebt);
+
+    public void PayRentDebt()
+    {
+        if (!CanPayRentDebt)
+            throw new InvalidOperationException("There is no debt, or not enough money for it.");
+
+        Wallet.Spend(RentDebt);
+        RentDebt = 0;
+    }
+
     // --- Upgrades ---
 
     public bool CanBuy(UpgradeType type)
@@ -155,6 +333,8 @@ public class Workshop
         var upgrade = UpgradeCatalog.Get(type);
 
         return !Upgrades.Has(type)
+            && RentDebt == 0
+            && (upgrade.Requires is not { } first || Upgrades.Has(first))
             && Reputation.Value >= upgrade.RequiredReputation
             && Wallet.CanAfford(upgrade.Cost);
     }
@@ -168,5 +348,10 @@ public class Workshop
 
         Wallet.Spend(upgrade.Cost);
         Upgrades.Add(type);
+
+        if (type == UpgradeType.TabletKit)
+            Inventory.AddStarterParts(DeviceCatalog.PomeloSlate);
+        if (type == UpgradeType.LaptopBench)
+            Inventory.AddStarterParts(DeviceCatalog.LumoBook);
     }
 }

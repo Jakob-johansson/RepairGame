@@ -6,7 +6,7 @@ using Godot;
 /// </summary>
 public partial class TownPlayer : CharacterBody2D
 {
-    private const float WalkSpeed = 220f;
+    private const float WalkSpeed = 170f;
 
     private readonly CharacterSprite _sprite = new(CharacterLook.Player, inTown: true);
 
@@ -28,6 +28,6 @@ public partial class TownPlayer : CharacterBody2D
     {
         Velocity = direction * WalkSpeed;
         MoveAndSlide();
-        _sprite.Animate(direction, delta);
+        _sprite.Animate(direction);
     }
 }

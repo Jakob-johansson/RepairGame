@@ -1,3 +1,5 @@
+using RepairGame.Core.Accessories;
+using RepairGame.Core.Bookings;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
@@ -31,6 +33,22 @@ public static class SaveGameMapper
         workshop.Relationships.People
             .Select(p => new SavedRelationship(
                 p, workshop.Relationships.GetFriendship(p), workshop.Relationships.GetLastPickupDay(p)))
+            .ToList(),
+        workshop.OwnPhones
+            .Select(p => new SavedOwnPhone(p.Job.Complaint, p.BoughtFor, p.IsInWindow, ToSaved(p.Device), p.Asking))
+            .ToList(),
+        workshop.RentDebt,
+        workshop.ActiveErrand?.Id,
+        workshop.CompletedErrands.ToList(),
+        workshop.HasCoffee,
+        workshop.Biscuit.Visits,
+        AccessoryCatalog.All
+            .Select(a => new SavedAccessory(
+                a.Type, workshop.Accessories.GetCount(a.Type), workshop.Accessories.GetOrdered(a.Type)))
+            .ToList(),
+        workshop.Bookings.All
+            .Select(b => new SavedBooking(
+                b.Job.CustomerName, b.Job.Complaint, b.Job.Price, b.Day, b.Minute, b.IsAccepted, ToSaved(b.Job.Device)))
             .ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
@@ -52,7 +70,7 @@ public static class SaveGameMapper
 
         foreach (var saved in save.RepairShelf)
         {
-            var job = new RepairJob(saved.CustomerName, saved.Complaint, FromSaved(saved.Device), saved.Price);
+            var job = new RepairJob(saved.CustomerName, saved.Complaint, FromSaved(saved.Device), saved.Price, saved.IsRescue);
             var droppedOff = workshop.DropOff(job, saved.PickupDay, saved.PickupMinute);
 
             for (var i = 0; i < saved.MissedPickups; i++)
@@ -64,6 +82,30 @@ public static class SaveGameMapper
             workshop.Relationships.ChangeFriendship(saved.Person, saved.Friendship);
             workshop.Relationships.RecordPickup(saved.Person, saved.LastPickupDay);
         }
+
+        foreach (var saved in save.OwnPhones ?? [])
+        {
+            var phone = workshop.AddOwnPhone(FromSaved(saved.Device), saved.Clue, saved.BoughtFor);
+            phone.IsInWindow = saved.IsInWindow;
+            phone.Asking = saved.Asking;
+        }
+
+        workshop.RentDebt = save.RentDebt;
+        workshop.HasCoffee = save.HasCoffee;
+        workshop.Biscuit.Visits = save.CatVisits;
+
+        // Saves from before there were accessories get the ones Dad left.
+        if (save.Accessories is { } accessories)
+            workshop.Accessories = AccessoryShelf.Restore(
+                accessories.ToDictionary(a => a.Type, a => a.InStock),
+                accessories.ToDictionary(a => a.Type, a => a.Ordered));
+
+        foreach (var saved in save.Bookings ?? [])
+            workshop.Bookings.Add(new Booking(
+                new RepairJob(saved.CustomerName, saved.Complaint, FromSaved(saved.Device), saved.Price),
+                saved.Day, saved.Minute, saved.IsAccepted));
+
+        workshop.RestoreErrands(save.ActiveErrand, save.CompletedErrands ?? []);
 
         return workshop;
     }
@@ -81,7 +123,8 @@ public static class SaveGameMapper
         droppedOff.PickupDay,
         droppedOff.PickupMinute,
         droppedOff.MissedPickups,
-        ToSaved(droppedOff.Job.Device));
+        ToSaved(droppedOff.Job.Device),
+        droppedOff.Job.IsRescue);
 
     private static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,

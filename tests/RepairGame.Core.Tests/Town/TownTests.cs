@@ -85,7 +85,7 @@ public class TownTests
         Assert.Equal("sune_first_meeting", Talk());
 
         seen.Add("sune_first_meeting");
-        Assert.Equal("sune_waiting", Talk());
+        Assert.StartsWith("sune_business", Talk());
     }
 
     [Fact]

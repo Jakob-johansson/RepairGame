@@ -25,6 +25,8 @@ public partial class ShopView : Node2D
 
     private Node2D _customerLayer = null!;
     private RoomWindow _window = null!;
+    private Node2D _windowPhones = null!;
+    private string? _shownPhones;
     private bool _summarySeen;
     private CustomerNpc? _counterNpc;
     private PlayerCharacter _player = null!;
@@ -38,7 +40,8 @@ public partial class ShopView : Node2D
 
     private PanelContainer _summaryPanel = null!;
     private Label _summaryLabel = null!;
-    private VBoxContainer _upgradeList = null!;
+    private UpgradePanel _upgradePanel = null!;
+    private Button _payRentButton = null!;
     private Label _servicesLabel = null!;
 
     private static GameSession Session => GameSession.Instance;
@@ -78,9 +81,14 @@ public partial class ShopView : Node2D
         _hud.Refresh(BuildHint());
 
         _window.IsNight = Session.Day.IsOver;
+        RefreshWindowPhones();
 
         if (Session.Day.IsOver && !_summarySeen)
+        {
+            // What happened at the counter is in the summary now.
+            Session.Message = "";
             ShowSummary();
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -151,7 +159,8 @@ public partial class ShopView : Node2D
         }
 
         DialogueMoment? moment = day.CanHandBackPickup ? DialogueMoment.PickupReady
-            : day.NextCustomer is { IsPickup: false } ? DialogueMoment.NewJob
+            : day.NextCustomer is { HasNewJob: true } ? DialogueMoment.NewJob
+            : day.NextCustomer?.Errand is not null ? DialogueMoment.Errand
             : null;
 
         Dialogue? dialogue = null;
@@ -208,12 +217,50 @@ public partial class ShopView : Node2D
 
     private void BuildRoom()
     {
+        var stage = Session.Workshop.Upgrades.ShopStage;
+        var hasPicture = ArtStyle.TryAddPicture(this, $"rooms/shop_{stage}", new Vector2(0, 80));
+        if (!hasPicture)
+            DrawRoom(stage);
+
+        _window = new RoomWindow(new Vector2(200, 180), new Vector2(180, 128));
+        AddChild(_window);
+        _windowPhones = new Node2D();
+        AddChild(_windowPhones);
+
+        if (!hasPicture || !ArtStyle.TryAddPicture(this, $"rooms/counter_{stage}", new Vector2(498, 396)))
+            DrawFront();
+
+        _customerLayer = new Node2D();
+        AddChild(_customerLayer);
+
+        _player = new PlayerCharacter();
+        AddChild(_player);
+        AddChild(new RoomMood());
+    }
+
+    private void DrawRoom(int stage)
+    {
         var room = new PixelCanvas();
         AddChild(room);
 
-        room.Wall(0, 80, 1152, 440, "#c19a6b", "#875535");
-        room.BarePatch(6, 128, 96, 76).BarePatch(1060, 150, 88, 70);
-        room.Floor(0, 520, 1152, 40, "#a66e43");
+        // Every step of the renovation changes the walls and the floor.
+        var (plaster, panels, floor) = stage switch
+        {
+            0 => ("#c19a6b", "#875535", "#a66e43"),
+            1 => ("#d9c39a", "#a66e43", "#bb8350"),
+            2 => ("#a9b89c", "#a66e43", "#bb8350"),
+            _ => ("#8fb0bd", "#68402b", "#c08a58")
+        };
+        room.Wall(0, 80, 1152, 440, plaster, panels);
+        if (stage == 0)
+            room.BarePatch(6, 128, 96, 76).BarePatch(1060, 150, 88, 70);
+        else
+            room.Clock(56, 160, 30);
+        room.Floor(0, 520, 1152, 40, floor);
+
+        // The grand shop has a runner from the door to the counter.
+        if (stage >= 3)
+            room.Rect(140, 520, 372, 8, "#a00a0a").Rect(140, 520, 372, 2, "#c94a3a").Rect(140, 526, 372, 2, "#e6bd5a");
         room.Door(DoorX - 38, 336, 76, 184, "#3b6e9e");
         room.Inset(DoorX - 26, 350, 52, 66, "#a9c6cf").Rect(DoorX - 18, 358, 4, 40, "#d2e4e8").Rect(DoorX - 10, 358, 2, 24, "#d2e4e8");
 
@@ -234,7 +281,14 @@ public partial class ShopView : Node2D
         }
 
         room.Plant(168, 520);
-        room.Plant(400, 520);
+
+        // A doormat, and an umbrella from you know who.
+        room.Rect(DoorX - 44, 518, 88, 6, "#5a3f28").Rect(DoorX - 44, 518, 88, 2, "#875535");
+        room.Rect(30, 448, 4, 60, "#373636").Box(24, 452, 14, 48, "#373636").Rect(28, 444, 10, 4, "#9c9fa0").Box(18, 488, 26, 32, "#875535");
+        if (stage >= 2)
+            room.Wood(398, 474, 104, 46, "#a66e43").Box(402, 408, 96, 68, "#a9c6cf").Rect(410, 416, 4, 40, "#d2e4e8").Rect(406, 468, 88, 4, "#875535");
+        else
+            room.Plant(400, 520);
 
         // The repair shelf, with devices on it.
         room.Carton(758, 268, 36, 30).Carton(796, 276, 28, 22);
@@ -262,10 +316,11 @@ public partial class ShopView : Node2D
         room.Wood(1026, 326, 96, 194, "#a66e43").Rect(1036, 336, 76, 184, "#261a0e");       // storage doorway
         room.Carton(1052, 444, 44, 38).Carton(1042, 480, 66, 40).Rect(1036, 336, 76, 184, new Color(0.1f, 0.06f, 0.03f, 0.35f));
         AddRoomLabel("Storage", new Vector2(1032, 292));
+    }
 
-        _window = new RoomWindow(new Vector2(200, 180), new Vector2(180, 128));
-        AddChild(_window);
-
+    // The lamps and the counter, in front of the window.
+    private void DrawFront()
+    {
         var front = new PixelCanvas();
         AddChild(front);
         front.Lamp(300, 96, 520).Lamp(610, 96, 520).Lamp(965, 96, 520);
@@ -277,12 +332,33 @@ public partial class ShopView : Node2D
             front.Rect(x, 424, 4, 4, "#5d5d5d").Rect(x, 430, 4, 4, "#5d5d5d");
         front.Ellipse(552, 432, 10, 8, new Color("#a67c09")).Rect(546, 428, 6, 2, "#f0d890").Rect(540, 434, 24, 4, "#373636"); // bell
         front.Rect(592, 432, 32, 4, "#e8dcc8").Rect(594, 430, 30, 2, "#ffffff");                                       // papers
+    }
 
-        _customerLayer = new Node2D();
-        AddChild(_customerLayer);
+    // The phones for sale stand on the window sill.
+    private void RefreshWindowPhones()
+    {
+        var phones = Session.Workshop.OwnPhones.Where(p => p.IsInWindow).ToList();
+        var shown = string.Join(",", phones.Select(p => p.Device.Model.Id));
+        if (shown == _shownPhones)
+            return;
 
-        _player = new PlayerCharacter();
-        AddChild(_player);
+        _shownPhones = shown;
+        foreach (var child in _windowPhones.GetChildren())
+            child.QueueFree();
+
+        var canvas = new PixelCanvas();
+        _windowPhones.AddChild(canvas);
+        for (var i = 0; i < Mathf.Min(3, phones.Count); i++)
+        {
+            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(224 + i * 52, 274, 24, 42));
+            canvas.Box(250 + i * 52, 302, 18, 14, "#e8dcc8")
+                .Rect(254 + i * 52, 308, 10, 2, "#a00a0a");
+        }
+
+        // The next two stand in the display case, the rest are at the market stall.
+        var hasDisplayCase = Session.Workshop.Upgrades.ShopStage >= 2;
+        for (var i = 3; hasDisplayCase && i < Mathf.Min(5, phones.Count); i++)
+            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(420 + (i - 3) * 38, 430, 20, 38));
     }
 
     private void AddRoomLabel(string text, Vector2 position)
@@ -304,7 +380,7 @@ public partial class ShopView : Node2D
         _counterPanel.OpenShopPressed += OnOpenShopPressed;
         _hud.AddChild(_counterPanel);
 
-        _shelfPanel = new ShelfPanel { Position = new Vector2(340, 70) };
+        _shelfPanel = new ShelfPanel { Position = new Vector2(300, 70) };
         _hud.AddChild(_shelfPanel);
 
         BuildSummaryPanel();
@@ -345,32 +421,30 @@ public partial class ShopView : Node2D
         summaryBox.AddChild(columns);
 
         _summaryLabel = UiFactory.CreateLabel(fontSize: 16);
-        _summaryLabel.CustomMinimumSize = new Vector2(300, 0);
+        _summaryLabel.CustomMinimumSize = new Vector2(340, 0);
         _summaryLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         columns.AddChild(_summaryLabel);
 
-        var upgradesColumn = new VBoxContainer();
-        upgradesColumn.AddThemeConstantOverride("separation", 8);
-        columns.AddChild(upgradesColumn);
-
-        upgradesColumn.AddChild(UiFactory.CreateLabel("Shop upgrades", 18));
-
-        _upgradeList = new VBoxContainer();
-        _upgradeList.AddThemeConstantOverride("separation", 6);
-        upgradesColumn.AddChild(_upgradeList);
-
         _servicesLabel = UiFactory.CreateLabel(fontSize: 16);
-        _servicesLabel.CustomMinimumSize = new Vector2(680, 0);
+        _servicesLabel.CustomMinimumSize = new Vector2(620, 0);
         _servicesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        upgradesColumn.AddChild(_servicesLabel);
+        columns.AddChild(_servicesLabel);
 
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 12);
         summaryBox.AddChild(actions);
 
-        var orderButton = new Button { Text = "Order parts" };
+        var orderButton = new Button { Text = "Computer" };
         orderButton.Pressed += () => _orderPanel.Open(Session.Workshop, Session.Day);
         actions.AddChild(orderButton);
+
+        var upgradeButton = new Button { Text = "Shop upgrades" };
+        upgradeButton.Pressed += () => _upgradePanel.Open();
+        actions.AddChild(upgradeButton);
+
+        _payRentButton = new Button();
+        _payRentButton.Pressed += OnPayRent;
+        actions.AddChild(_payRentButton);
 
         var homeButton = new Button { Text = "Go home" };
         homeButton.Pressed += () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromShop);
@@ -379,6 +453,10 @@ public partial class ShopView : Node2D
         var townButton = new Button { Text = "Go out into town" };
         townButton.Pressed += GoOut;
         actions.AddChild(townButton);
+
+        _upgradePanel = new UpgradePanel { Position = new Vector2(40, 70) };
+        _upgradePanel.Bought += ShowSummary;
+        _hud.AddChild(_upgradePanel);
     }
 
     // --- Customers ---
@@ -396,7 +474,7 @@ public partial class ShopView : Node2D
 
         if (placeInstantly && day.QuickFixJob is { } job && _counterNpc is null)
         {
-            _counterNpc = SpawnCustomer(job.CustomerName, "", CounterCustomerX);
+            _counterNpc = SpawnCustomer(job.CustomerName, CustomerWishes.SymptomOf(job.Device), CounterCustomerX);
             _counterNpc.GoToCounter(CounterCustomerX);
         }
 
@@ -407,8 +485,11 @@ public partial class ShopView : Node2D
 
             if (!_waiting.TryGetValue(customer, out var npc))
             {
-                npc = SpawnCustomer(customer.Job.CustomerName, customer.IsPickup ? "(pickup)" : "", placeInstantly ? queueX : SpawnX);
+                npc = SpawnCustomer(customer.Job.CustomerName, CustomerWishes.Of(customer), placeInstantly ? queueX : SpawnX);
                 _waiting[customer] = npc;
+
+                if (!placeInstantly)
+                    Session.Sounds.Play("bell");
             }
 
             npc.MoveTo(queueX);
@@ -416,12 +497,12 @@ public partial class ShopView : Node2D
         }
     }
 
-    private CustomerNpc SpawnCustomer(string name, string note, float x)
+    private CustomerNpc SpawnCustomer(string name, CustomerWish wish, float x)
     {
         var npc = new CustomerNpc
         {
             CustomerName = name,
-            Note = note,
+            Wish = wish,
             Position = new Vector2(x, FloorY)
         };
         _customerLayer.AddChild(npc);
@@ -465,6 +546,7 @@ public partial class ShopView : Node2D
     {
         var day = Session.Day;
         var boxes = Session.Workshop.Storage.Count;
+        var readyPhone = Session.Workshop.OwnPhones.FirstOrDefault(Session.Workshop.CanPutInWindow);
         var unfinished = Session.Workshop.RepairShelf.Count(d => !d.Job.Device.IsWorking);
 
         return day.QuickFixJob is { } quickFix
@@ -472,8 +554,13 @@ public partial class ShopView : Node2D
                 ? "Quick fix done! Hand it back at the counter."
                 : $"{quickFix.CustomerName} is waiting. Fix it at the bench."
             : day.NextCustomer is { IsPickup: true } ? "Someone is here to pick up. Go to the counter."
+            : day.NextCustomer?.Errand is { } errand ? $"{errand.Person} is here for the {errand.Model.Name} you found."
+            : day.NextCustomer is { IsBuying: true } ? "Someone wants to buy a phone. Go to the counter."
+            : day.IsHaggling ? $"{day.NextCustomer!.Job.CustomerName} has been to FixItFast, and wants to talk about the price."
+            : day.NextCustomer is { HasBooked: true } booked ? $"{booked.Job.CustomerName} is here for the booked time. Go to the counter."
             : day.NextCustomer is not null ? "A customer is waiting. Go to the counter and press E."
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
+            : readyPhone is not null ? $"Your {readyPhone.Device.Model.Name} works! Put it up for sale at the shelf."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
             : day.IsClosed ? "The shop is closed. Go out through the front door, or home through the storage room."
             : !day.HasOpened ? "Press E at the counter to open the shop, or take a walk through the front door."
@@ -488,6 +575,7 @@ public partial class ShopView : Node2D
     {
         var report = Session.Day.Report;
         var workshop = Session.Workshop;
+        var otherCosts = report.PhonesCost + report.AccessoriesCost;
 
         CloseStationPanels();
         _summaryPanel.Visible = true;
@@ -496,65 +584,54 @@ public partial class ShopView : Node2D
             $"Day {report.DayNumber} is over\n\n" +
             $"Repairs completed: {report.CompletedJobs}\n" +
             $"Devices dropped off: {report.DroppedOff}\n" +
+            DescribeSales(report) +
             $"Earned: {report.Earned} kr\n" +
             $"Spent on parts: {report.PartsCost} kr\n" +
+            (otherCosts != 0 ? $"Spent on things to sell: {otherCosts} kr\n" : "") +
             $"Profit: {report.Profit} kr\n\n" +
             $"Customers who gave up: {report.LostCustomers}\n" +
-            $"Turned away: {report.TurnedAway}\n" +
+            $"Turned away: {report.TurnedAway}" + (report.LostToRival > 0 ? $"  |  FixItFast: {report.LostToRival}\n" : "\n") +
             $"Missed pickups: {report.MissedPickups}\n" +
             $"Reputation: {FormatChange(report.ReputationChange)} (now {workshop.Reputation.Value}/100)\n\n" +
             $"Cash: {workshop.Wallet.Balance} kr";
-        _servicesLabel.Text = "\n" + DescribeServices(report.DayNumber + 1);
-
-        RefreshUpgrades();
+        _servicesLabel.Text = $"{DescribeRent(report.DayNumber)}\n\n{DescribeServices(report.DayNumber + 1)}";
+        _payRentButton.Visible = workshop.RentDebt > 0;
+        _payRentButton.Disabled = !workshop.CanPayRentDebt;
+        _payRentButton.Text = $"Pay the landlord ({workshop.RentDebt} kr)";
     }
 
-    private void RefreshUpgrades()
+    private void OnPayRent()
     {
-        foreach (var child in _upgradeList.GetChildren())
-            child.QueueFree();
-
-        foreach (var upgrade in UpgradeCatalog.All)
-            _upgradeList.AddChild(CreateUpgradeRow(upgrade));
-    }
-
-    private HBoxContainer CreateUpgradeRow(Upgrade upgrade)
-    {
-        var workshop = Session.Workshop;
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-
-        row.AddChild(new Label
-        {
-            Text = $"{upgrade.Name}: {upgrade.Description}",
-            CustomMinimumSize = new Vector2(430, 0),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        });
-
-        var buyButton = new Button
-        {
-            Text = GetUpgradeButtonText(upgrade),
-            Disabled = !workshop.CanBuy(upgrade.Type)
-        };
-        buyButton.Pressed += () => OnBuyUpgrade(upgrade.Type);
-        row.AddChild(buyButton);
-
-        return row;
-    }
-
-    private static string GetUpgradeButtonText(Upgrade upgrade)
-    {
-        var workshop = Session.Workshop;
-
-        return workshop.Upgrades.Has(upgrade.Type) ? "Owned"
-            : workshop.Reputation.Value < upgrade.RequiredReputation ? $"Needs {upgrade.RequiredReputation} reputation"
-            : $"Buy ({upgrade.Cost} kr)";
-    }
-
-    private void OnBuyUpgrade(UpgradeType type)
-    {
-        Session.Workshop.BuyUpgrade(type);
+        Session.Workshop.PayRentDebt();
+        Session.Message = "The landlord counts the money twice, and almost smiles.";
         ShowSummary();
+    }
+
+    // One line at most, so the summary always fits on the screen.
+    private static string DescribeSales(DayReport report)
+    {
+        var sold = new List<string>();
+        if (report.PhonesSold > 0)
+            sold.Add($"{report.PhonesSold} phone(s)");
+        if (report.AccessoriesSold > 0)
+            sold.Add($"{report.AccessoriesSold} extra(s)");
+
+        return sold.Count > 0 ? $"Sold: {string.Join(", ", sold)}\n" : "";
+    }
+
+    private static string DescribeRent(int today)
+    {
+        var workshop = Session.Workshop;
+        var amount = Rent.WeeklyAmount(workshop.Upgrades);
+        var when = Rent.DaysUntilRent(today) switch
+        {
+            0 => "tonight",
+            1 => "tomorrow night",
+            var days => $"on Sunday, in {days} days"
+        };
+
+        return $"Rent: {amount} kr {when}."
+            + (workshop.RentDebt > 0 ? $"\nYou also owe the landlord {workshop.RentDebt} kr." : "");
     }
 
     private static string DescribeServices(int nextDay)

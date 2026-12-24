@@ -41,6 +41,7 @@ public partial class StorageView : Node2D
         var startX = Session.ArrivalPoint == GameSession.FromApartment ? StairsX : DoorX;
         _player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
         AddChild(_player);
+        AddChild(new RoomMood());
     }
 
     public override void _Process(double delta)
@@ -86,6 +87,15 @@ public partial class StorageView : Node2D
 
     private void BuildRoom()
     {
+        if (!ArtStyle.TryAddPicture(this, "rooms/storage", new Vector2(0, 80)))
+            DrawRoom();
+
+        _boxLayer = new Node2D();
+        AddChild(_boxLayer);
+    }
+
+    private void DrawRoom()
+    {
         var room = new PixelCanvas();
         AddChild(room);
 
@@ -116,9 +126,6 @@ public partial class StorageView : Node2D
         }
 
         room.Lamp(480, 96, 520).Lamp(760, 96, 520);
-
-        _boxLayer = new Node2D();
-        AddChild(_boxLayer);
     }
 
     private void RefreshBoxes()

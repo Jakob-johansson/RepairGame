@@ -12,6 +12,7 @@ public partial class SuneView : Node2D
     private PlayerCharacter _player = null!;
     private GameHud _hud = null!;
     private DialogueBox _dialogueBox = null!;
+    private UsedPhonePanel _sunePanel = null!;
     private Interaction[] _interactions = null!;
 
     private static GameSession Session => GameSession.Instance;
@@ -22,9 +23,19 @@ public partial class SuneView : Node2D
 
         _player = new PlayerCharacter { Position = new Vector2(DoorX, FloorY) };
         AddChild(_player);
+        AddChild(new RoomMood(new Rect2(260, 80, 640, 480)));
 
         _hud = new GameHud();
         AddChild(_hud);
+
+        _sunePanel = new UsedPhonePanel
+        {
+            Position = new Vector2(96, 88),
+            Title = "Under Sune's counter",
+            EmptyText = "\"That's all for tonight. Umbrella?\"",
+            GetOffers = () => Session.Day.SuneOffers
+        };
+        _hud.AddChild(_sunePanel);
 
         _dialogueBox = new DialogueBox { AtTop = true };
         _hud.AddChild(_dialogueBox);
@@ -38,7 +49,7 @@ public partial class SuneView : Node2D
 
     public override void _Process(double delta)
     {
-        if (_dialogueBox.Visible || Session.IsTransitioning)
+        if (_dialogueBox.Visible || _sunePanel.Visible || Session.IsTransitioning)
         {
             _player.StandStill();
             _player.SetPrompt("");
@@ -51,12 +62,27 @@ public partial class SuneView : Node2D
             _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
         }
 
-        _hud.Refresh("It smells of rubber and old electronics.");
+        _hud.Refresh(Weather.IsRainy(Session.DayNumber)
+            ? "It's raining, and Sune has sold three umbrellas. He looks shaken."
+            : "It smells of rubber and old electronics.");
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (Session.IsTransitioning || !@event.IsActionPressed("interact"))
+        if (Session.IsTransitioning)
+            return;
+
+        if (_sunePanel.Visible)
+        {
+            if (!@event.IsActionPressed("interact") && !@event.IsActionPressed("cancel"))
+                return;
+
+            _sunePanel.Visible = false;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (!@event.IsActionPressed("interact"))
             return;
 
         Interaction.Nearest(_interactions, _player.Position.X)?.Run();
@@ -66,12 +92,48 @@ public partial class SuneView : Node2D
     private void Talk()
     {
         if (Session.FindTownDialogue(SuneShop.OwnerName) is { } dialogue)
-            _dialogueBox.Open(dialogue);
+            _dialogueBox.Open(dialogue, ShowPhones);
+        else if (KnowsAboutPhones)
+            ShowPhones();
         else
             Session.Message = "Sune is counting umbrellas, very loudly. The conversation seems to be over.";
     }
 
+    private static bool KnowsAboutPhones => Session.SeenDialogues.Contains(SuneShop.MeetingDialogue);
+
+    // To everybody else he only sells umbrellas.
+    private void ShowPhones()
+    {
+        if (KnowsAboutPhones)
+            _sunePanel.Open();
+    }
+
     private void BuildRoom()
+    {
+        var hasPicture = ArtStyle.TryAddPicture(this, "rooms/sune", new Vector2(0, 80));
+        if (!hasPicture)
+            DrawRoom();
+
+        AddChild(new CharacterSprite(CharacterLook.For(SuneShop.OwnerName), inTown: false)
+        {
+            // He stands on a box, or he wouldn't be seen behind the counter.
+            Position = new Vector2(SuneX, FloorY - ArtStyle.Pick(36, 46)),
+
+            // Turned towards the customer.
+            Scale = new Vector2(-1, 1)
+        });
+
+        if (hasPicture && ArtStyle.TryAddPicture(this, "rooms/sune_counter", new Vector2(702, 400)))
+            return;
+
+        var counter = new PixelCanvas();
+        AddChild(counter);
+        counter.Wood(716, 444, 116, 76, "#875535").Wood(708, 436, 132, 16, "#a66e43");
+        counter.Inset(728, 466, 92, 44, "#875535");
+        counter.Box(730, 408, 30, 30, "#797979").Inset(736, 414, 18, 8, "#1f4a3c");
+    }
+
+    private void DrawRoom()
     {
         var room = new PixelCanvas();
         AddChild(room);
@@ -89,20 +151,5 @@ public partial class SuneView : Node2D
         // Boxes that have nothing to do with umbrellas.
         room.Carton(830, 460, 62, 60).Carton(838, 414, 50, 48).Phone(852, 392, 14, 24, "#373636", "#305e8a");
         room.BarePatch(774, 180, 100, 90).Lamp(720, 96, 520);
-
-        AddChild(new CharacterSprite(CharacterLook.For(SuneShop.OwnerName), inTown: false)
-        {
-            // He stands on a box, or he wouldn't be seen behind the counter.
-            Position = new Vector2(SuneX, FloorY - 36),
-
-            // Turned towards the customer.
-            Scale = new Vector2(-1, 1)
-        });
-
-        var counter = new PixelCanvas();
-        AddChild(counter);
-        counter.Wood(716, 444, 116, 76, "#875535").Wood(708, 436, 132, 16, "#a66e43");
-        counter.Inset(728, 466, 92, 44, "#875535");
-        counter.Box(730, 408, 30, 30, "#797979").Inset(736, 414, 18, 8, "#1f4a3c");
     }
 }

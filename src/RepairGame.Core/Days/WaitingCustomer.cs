@@ -1,4 +1,6 @@
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Refurbishing;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Days;
 
@@ -10,12 +12,43 @@ public class WaitingCustomer
     public DroppedOffJob? Pickup { get; }
     public bool IsPickup => Pickup is not null;
 
+    /// <summary>The phone in the window that this customer wants to buy, or null.</summary>
+    public OwnPhone? Purchase { get; }
+    public bool IsBuying => Purchase is not null;
+
+    /// <summary>The note on the notice board that brought them here, or null.</summary>
+    public Errand? Errand { get; }
+
+    /// <summary>True for somebody who booked a time on the computer.</summary>
+    public bool HasBooked { get; init; }
+
+    /// <summary>What FixItFast wants for the same repair, or null if the customer hasn't asked there.</summary>
+    public int? RivalPrice { get; internal set; }
+
+    /// <summary>True for somebody with a device that needs repairing.</summary>
+    public bool HasNewJob => !IsPickup && !IsBuying;
+
     public WaitingCustomer(RepairJob job, int arrivedAt, int patience, DroppedOffJob? pickup = null)
     {
         Job = job;
         ArrivedAt = arrivedAt;
         Patience = patience;
         Pickup = pickup;
+    }
+
+    /// <summary>A customer who wants to buy a phone from the window.</summary>
+    public WaitingCustomer(string name, OwnPhone purchase, int arrivedAt, int patience)
+        : this(new RepairJob(name, "I'd like the phone in the window.", purchase.Device, purchase.SalePrice), arrivedAt, patience)
+    {
+        Purchase = purchase;
+    }
+
+    /// <summary>Someone from the notice board, here for the phone they asked for.</summary>
+    public WaitingCustomer(Errand errand, OwnPhone purchase, int arrivedAt, int patience)
+        : this(new RepairJob(errand.Person, errand.Text, purchase.Device, errand.Reward), arrivedAt, patience)
+    {
+        Purchase = purchase;
+        Errand = errand;
     }
 
     public int PatienceLeft(int currentTime) =>

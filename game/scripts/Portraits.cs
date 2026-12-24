@@ -8,7 +8,11 @@ public static class Portraits
     /// <summary>The portrait, or null if it hasn't been drawn yet.</summary>
     public static Texture2D? Find(string name)
     {
-        var path = $"{Folder}{name.ToLowerInvariant().Replace(' ', '_').Replace("'", "")}.png";
+        var file = name.ToLowerInvariant().Replace(' ', '_').Replace("'", "");
+        if (ArtStyle.Find($"portraits/{file}") is { } modern)
+            return modern;
+
+        var path = $"{Folder}{file}.png";
         return ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
     }
 }

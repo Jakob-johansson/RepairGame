@@ -14,6 +14,7 @@ public partial class ApartmentView : Node2D
 	private const float NotebookX = 420f;
 	private const float ComputerX = 640f;
 	private const float BedX = 920f;
+	private const float CatX = 760f;
 
 	// Dad's notes. One new page unlocks each day.
 	private static readonly string[] NotebookPages =
@@ -90,11 +91,14 @@ public partial class ApartmentView : Node2D
 			new Interaction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day)),
 			new Interaction("Bed", BedX, GoToBed)
 		};
+		if (Session.Workshop.Biscuit.HasMovedIn)
+			_interactions = [.. _interactions, new Interaction("Biscuit", CatX - 40, PetCat)];
 
 		// Coming up the stairs puts you at the door; a new game or a new morning starts at the bed.
 		var startX = Session.ArrivalPoint is GameSession.FromStorage or GameSession.FromShop ? DoorX : BedX;
 		_player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
 		AddChild(_player);
+		AddChild(new RoomMood());
 
 		if (Session.DayNumber == 1 && Session.Dialogues.FindById("tutorial_intro", Session.SeenDialogues) is { } intro)
 			_dialogueBox.Open(intro);
@@ -142,6 +146,21 @@ public partial class ApartmentView : Node2D
 	}
 
 	// --- Actions ---
+
+	private static void PetCat()
+	{
+		var cat = Session.Workshop.Biscuit;
+
+		if (!cat.CanPet(Session.DayNumber))
+		{
+			Session.Message = "Biscuit opens one eye. That was enough for today.";
+			return;
+		}
+
+		cat.Pet(Session.DayNumber);
+		Session.Sounds.Play("purr");
+		Session.Message = "Biscuit purrs like a broken fan. For once it doesn't need cleaning.";
+	}
 
 	private void GoToBed()
 	{
@@ -201,6 +220,26 @@ public partial class ApartmentView : Node2D
 
 	private void BuildRoom()
 	{
+		var hasPicture = ArtStyle.TryAddPicture(this, "rooms/apartment", new Vector2(0, 80));
+		if (!hasPicture)
+			DrawRoom();
+
+		_window = new RoomWindow(new Vector2(500, 180), new Vector2(200, 128));
+		AddChild(_window);
+
+		if (!hasPicture)
+		{
+			var lamps = new PixelCanvas();
+			AddChild(lamps);
+			lamps.Lamp(430, 96, 520).Lamp(890, 96, 520);
+		}
+
+		if (Session.Workshop.Biscuit.HasMovedIn)
+			AddChild(ParkView.CreateCat("biscuit_sleeping", new Vector2(CatX, FloorY + 8)));
+	}
+
+	private void DrawRoom()
+	{
 		var room = new PixelCanvas();
 		AddChild(room);
 
@@ -228,13 +267,6 @@ public partial class ApartmentView : Node2D
 		room.Wood(836, 476, 180, 32, "#a66e43").Box(836, 452, 180, 28, "#e8dcc8");
 		room.Box(836, 448, 124, 40, "#305e8a").Rect(852, 460, 8, 8, "#6296c4").Rect(884, 468, 8, 8, "#6296c4").Rect(916, 460, 8, 8, "#6296c4");
 		room.Box(964, 436, 48, 24, "#f5ecdc");
-
-		_window = new RoomWindow(new Vector2(500, 180), new Vector2(200, 128));
-		AddChild(_window);
-
-		var lamps = new PixelCanvas();
-		AddChild(lamps);
-		lamps.Lamp(430, 96, 520).Lamp(890, 96, 520);
 	}
 
 	private void BuildNotebookPanel()

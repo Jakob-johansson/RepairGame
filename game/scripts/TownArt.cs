@@ -13,9 +13,10 @@ public static class TownArt
     public static Node2D Create(string name, Vector2 position, Action<PixelCanvas> draw)
     {
         var path = $"{Folder}{name}.png";
-        if (ResourceLoader.Exists(path))
+        var texture = ArtStyle.Find($"town/{name}")
+            ?? (ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null);
+        if (texture is not null)
         {
-            var texture = GD.Load<Texture2D>(path);
             return new Sprite2D
             {
                 Texture = texture,
@@ -32,15 +33,96 @@ public static class TownArt
         return canvas;
     }
 
-    public static void RepairShop(PixelCanvas c)
+    /// <summary>The player's shop. It gets nicer with every step of the renovation.</summary>
+    public static void RepairShop(PixelCanvas c, int stage)
     {
-        House(c, 380, 290, 160, "#a0523a", "#5f4a4a", bricks: true);
+        var (wall, roof) = ShopColors(stage);
+        House(c, 380, 290, 160, wall, roof, bricks: true);
         ShopFront(c, "#3b6e9e", "#e8dcc8", 380);
         FrontDoor(c, -135, "#3b6e9e");
         DisplayWindow(c, -70, 150, "#ffd98a");
-        Phone(c, -48);
-        Phone(c, -8);
-        Phone(c, 32);
+    }
+
+    /// <summary>The place next door, once the wall is gone.</summary>
+    public static void ShopAnnex(PixelCanvas c, int stage)
+    {
+        var (wall, roof) = ShopColors(stage);
+        House(c, 116, 230, 160, wall, roof, bricks: true);
+        ShopFront(c, "#3b6e9e", "#e8dcc8", 124);
+        DisplayWindow(c, -44, 88, "#ffd98a");
+        c.Phone(-26, -74, 20, 36, "#373636", "#6296c4").Phone(8, -74, 20, 36, "#a00a0a", "#6296c4");
+    }
+
+    private static (string Wall, string Roof) ShopColors(int stage) => stage switch
+    {
+        0 => ("#a0523a", "#5f4a4a"),
+        3 => ("#c9b28c", "#28507a"),
+        _ => ("#b8674a", "#305e8a")
+    };
+
+    public static void PartsShop(PixelCanvas c)
+    {
+        House(c, 340, 280, 160, "#8fa3a0", "#a62907");
+        ShopFront(c, "#a67c09", "#e8dcc8", 340);
+        FrontDoor(c, -110, "#196f0d");
+        DisplayWindow(c, -50, 190, "#54606b");
+
+        // Boxes of parts in the window.
+        for (var i = 0; i < 5; i++)
+            c.Box(-36 + i * 33, -62, 26, 28, new[] { "#3b6e9e", "#a00a0a", "#a67c09", "#196f0d", "#b8b2b2" }[i]);
+    }
+
+    public static void YellowHouse(PixelCanvas c) => Home(c, 300, 330, "#d2a95f", "#875535", "#a62907");
+
+    public static void GreenHouse(PixelCanvas c) => Home(c, 340, 350, "#86a07c", "#5f4a4a", "#875535");
+
+    private static void Home(PixelCanvas c, float width, float height, string wall, string roof, string door)
+    {
+        House(c, width, height, 210, wall, roof);
+        FrontDoor(c, 0, door);
+        foreach (var x in new[] { -width / 2 + 24, width / 2 - 84 })
+            foreach (var y in new[] { -190f, -96f })
+                c.Wood(x, y, 60, 64, "#68402b").Inset(x + 8, y + 8, 44, 48, "#ffd98a").Rect(x + 28, y + 10, 4, 44, "#68402b");
+    }
+
+    public static void Stall(PixelCanvas c, string stripe)
+    {
+        c.Rect(-80, -4, 160, 8, new Color(0, 0, 0, 0.25f)).Rect(-74, -130, 8, 130, "#5a3f28").Rect(66, -130, 8, 130, "#5a3f28");
+        c.Wood(-78, -46, 156, 46, "#a66e43");
+        for (var x = -84; x < 84; x += 24)
+        {
+            var color = new Color((x + 84) / 24 % 2 == 0 ? stripe : "#e8dcc8");
+            c.Rect(x, -146, 24, 2, color.Lightened(0.3f)).Rect(x, -144, 24, 24, color).Rect(x, -120, 24, 4, color.Darkened(0.25f));
+        }
+    }
+
+    public static void FlowerPot(PixelCanvas c)
+    {
+        c.Rect(-14, -2, 28, 6, new Color(0, 0, 0, 0.25f)).Box(-12, -20, 24, 20, "#b8674a").Box(-14, -24, 28, 8, "#b8674a");
+        c.Blob(-6, -32, 9, 8, "#4a7d43").Blob(7, -32, 9, 8, "#56904b");
+        foreach (var (x, y, color) in new[] { (-10, -38, "#d2412f"), (-2, -34, "#e8d27a"), (4, -40, "#d99aa0"), (10, -32, "#d2412f") })
+            c.Rect(x, y, 4, 4, color).Rect(x, y, 2, 2, new Color(color).Lightened(0.35f));
+    }
+
+    public static void Bin(PixelCanvas c) =>
+        c.Rect(-16, -4, 32, 8, new Color(0, 0, 0, 0.25f)).Box(-14, -38, 28, 38, "#3f5248").Box(-16, -44, 32, 10, "#3f5248")
+            .Rect(-6, -30, 2, 24, "#2c3a33").Rect(4, -30, 2, 24, "#2c3a33").Rect(-8, -40, 16, 2, "#1c1f22");
+
+    public static void Mailbox(PixelCanvas c) =>
+        c.Rect(-14, -4, 28, 8, new Color(0, 0, 0, 0.25f)).Rect(-3, -30, 6, 30, "#3d4248")
+            .Box(-16, -66, 32, 38, "#e6bd5a").Rect(-10, -58, 20, 4, "#5a3f28").Rect(-6, -48, 12, 8, "#3b6e9e");
+
+    public static void Crates(PixelCanvas c) =>
+        c.Rect(-30, -4, 60, 8, new Color(0, 0, 0, 0.25f)).Carton(-30, -34, 36, 34).Carton(2, -28, 28, 28).Carton(-22, -60, 28, 26);
+
+    public static void FleaTable(PixelCanvas c)
+    {
+        c.Rect(-64, -4, 128, 8, new Color(0, 0, 0, 0.25f)).Rect(-56, -30, 8, 30, "#5a3f28").Rect(48, -30, 8, 30, "#5a3f28");
+        c.Wood(-64, -40, 128, 16, "#bb8350");
+
+        // A phone, a toaster, a box and a lamp nobody wants.
+        c.Phone(-54, -62, 14, 24, "#373636", "#305e8a").Box(-32, -60, 30, 22, "#9c9fa0").Rect(-26, -62, 18, 4, "#373636");
+        c.Box(6, -56, 22, 18, "#a00a0a").Rect(42, -58, 4, 20, "#797979").Box(34, -70, 20, 14, "#a67c09");
     }
 
     public static void Cafe(PixelCanvas c)
@@ -53,6 +135,26 @@ public static class TownArt
 
         // Paper on the windows, because it hasn't opened yet.
         c.Rect(-150, -88, 44, 32, "#e8dcc0").Rect(86, -84, 44, 32, "#e8dcc0");
+    }
+
+    /// <summary>The chain. Everything is square and red, unlike the rest of the street.</summary>
+    public static void FixItFast(PixelCanvas c, bool isOpen)
+    {
+        c.Box(-112, -276, 224, 276, "#d6d2cc").Rect(-110, -274, 220, 6, "#efece6").Box(-120, -288, 240, 16, "#a00a0a").Box(-112, -14, 224, 14, "#797979");
+        DisplayWindow(c, -100, 116, isOpen ? "#ffe9a8" : "#e8dcc0");
+        FrontDoor(c, 62, isOpen ? "#a00a0a" : "#797979");
+        if (isOpen)
+        {
+            ShopFront(c, "#a00a0a", "#e8dcc8", 224);
+            c.Rect(22, -90, 2, 60, "#797979").Ellipse(22, -96, 9, 11, new Color("#c94a3a"));
+            return;
+        }
+
+        // Paper on the window and scaffolding, because it hasn't opened yet.
+        c.Box(-76, -78, 68, 36, "#a00a0a").Rect(-66, -66, 48, 4, "#e8dcc8").Rect(-58, -56, 32, 4, "#e8dcc8");
+        foreach (var x in new[] { -116, -4, 110 })
+            c.Box(x, -250, 6, 250, "#a67c09");
+        c.Wood(-120, -190, 240, 10, "#a66e43").Wood(-120, -110, 240, 10, "#a66e43");
     }
 
     public static void Market(PixelCanvas c)
@@ -158,6 +260,4 @@ public static class TownArt
     private static void DisplayWindow(PixelCanvas c, float x, float width, string glass) =>
         c.Wood(x, -94, width, 72, "#68402b").Inset(x + 8, -86, width - 16, 56, glass)
             .Rect(x + 14, -78, 2, 28, new Color(1, 1, 1, 0.4f)).Rect(x + 20, -78, 2, 16, new Color(1, 1, 1, 0.4f));
-
-    private static void Phone(PixelCanvas c, float x) => c.Phone(x, -70, 22, 40, "#373636", "#6296c4");
 }

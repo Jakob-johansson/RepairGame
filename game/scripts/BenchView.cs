@@ -96,6 +96,7 @@ public partial class BenchView : Node2D
 
 	private static Rect2 PhoneRect => FromPixels(0, 0, 100, 200);
 
+	private const string PhoneFolder = "res://assets/sprites/phones/";
 	private const string PhoneFramePath = "res://assets/sprites/phone_frame.png";
 	private const string PhoneOutsidePath = "res://assets/sprites/phone_outside.png";
 	private const string PortOutsidePath = "res://assets/sprites/charging_port_outside.png";
@@ -122,11 +123,13 @@ public partial class BenchView : Node2D
 	// Where a removed part is put down on the mat (top-left corner, in mat pixels).
 	private static readonly Dictionary<ComponentType, Vector2> ParkingSpots = new()
 	{
-		[ComponentType.Battery] = new Vector2(65, 109),
+		[ComponentType.Battery] = new Vector2(61, 109),
 		[ComponentType.Camera] = new Vector2(56, 227),
 		[ComponentType.ChargingPort] = new Vector2(100, 234),
 		[ComponentType.Motherboard] = new Vector2(393, 100)
 	};
+
+	private const float BoardParkingEdge = 436f;
 
 	private static readonly Dictionary<ComponentType, Color> SlotColors = new()
 	{
@@ -159,10 +162,36 @@ public partial class BenchView : Node2D
 	private static readonly Dictionary<string, Bitmap> HitMasks = new();
 	private static readonly Dictionary<string, Rect2> UsedRects = new();
 
-	private static bool HasPhoneFrame => ResourceLoader.Exists(PhoneFramePath);
+	private bool HasPhoneFrame => ResourceLoader.Exists(PhonePath(PhoneFramePath, "phone_frame"));
 
-	private static bool TryGetSprite(ComponentType type, [NotNullWhen(true)] out string? path) =>
-		SlotSprites.TryGetValue(type, out path) && ResourceLoader.Exists(path);
+	private bool TryGetSprite(ComponentType type, [NotNullWhen(true)] out string? path)
+	{
+		if (!SlotSprites.TryGetValue(type, out path))
+			return false;
+
+		path = PhonePath(path, SpriteName(type));
+		return ResourceLoader.Exists(path);
+	}
+
+	private static string SpriteName(ComponentType type) =>
+		type == ComponentType.ChargingPort ? "charging_port" : type.ToString().ToLowerInvariant();
+
+	/// <summary>The model's own picture, phones/&lt;model id&gt;/&lt;name&gt;.png, or the shared one if it has none.</summary>
+	private string PhonePath(string sharedPath, string name)
+	{
+		var own = ArtStyle.PathFor($"{PhoneFolder}{Device.Model.Id}/{name}.png");
+		return ResourceLoader.Exists(own) ? own : sharedPath;
+	}
+
+	/// <summary>A model's own pictures all cover the whole phone, so each part can be in a different place on every model.</summary>
+	private static bool IsOwnPicture(string path) => path.Contains("/phones/");
+
+	/// <summary>Where the picture has something drawn, in screen coordinates.</summary>
+	private static Rect2 DrawnRect(string path)
+	{
+		var used = GetUsedRect(path, GD.Load<Texture2D>(path));
+		return new Rect2(PhoneOrigin + used.Position * PixelScale, used.Size * PixelScale);
+	}
 
 	private readonly List<PixelHitArea> _toolAreas = new();
 	private readonly List<Control> _toolShadows = new();
@@ -267,7 +296,7 @@ public partial class BenchView : Node2D
 	private void BuildDesk()
 	{
 		if (ResourceLoader.Exists(DeskPath))
-			AddChild(CreatePixelSprite(DeskPath, Vector2.Zero));
+			AddChild(CreatePixelSprite(ArtStyle.PathFor(DeskPath), Vector2.Zero));
 		else
 			AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, 648), new Color("#7a5a3c")));
 
@@ -281,7 +310,7 @@ public partial class BenchView : Node2D
 		AddChild(UiFactory.CreateRect(MatOrigin + Desk(5, 6), MatSize, new Color(0, 0, 0, 0.3f)));
 
 		if (ResourceLoader.Exists(MatPath))
-			AddChild(CreatePixelSprite(MatPath, MatOrigin));
+			AddChild(CreatePixelSprite(ArtStyle.PathFor(MatPath), MatOrigin));
 		else
 			AddChild(UiFactory.CreateRect(MatOrigin, MatSize, new Color("#2f5d8a")));
 	}
@@ -431,18 +460,19 @@ public partial class BenchView : Node2D
 		{
 			var spot = Tools[i];
 			var tool = spot.Tool;
-			var hasSprite = ResourceLoader.Exists(spot.SpritePath);
+			var spritePath = ArtStyle.PathFor(spot.SpritePath);
+			var hasSprite = ResourceLoader.Exists(spritePath);
 
 			var position = Desk(spot.Area.Position.X, spot.Area.Position.Y);
 			var size = hasSprite
-				? GD.Load<Texture2D>(spot.SpritePath).GetSize() * ToolScale
+				? GD.Load<Texture2D>(spritePath).GetSize() * ToolScale
 				: spot.Area.Size * ToolScale;
 
 			// The shadow has the tool's own shape. Small while it lies on the desk, bigger when lifted.
 			Control shadow = hasSprite
 				? new TextureRect
 				{
-					Texture = GD.Load<Texture2D>(spot.SpritePath),
+					Texture = GD.Load<Texture2D>(spritePath),
 					Position = position + Desk(1, 1),
 					Size = size,
 					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -473,14 +503,14 @@ public partial class BenchView : Node2D
 			{
 				area.AddChild(new TextureRect
 				{
-					Texture = GD.Load<Texture2D>(spot.SpritePath),
+					Texture = GD.Load<Texture2D>(spritePath),
 					Size = size,
 					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 					StretchMode = TextureRect.StretchModeEnum.Scale,
 					TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
 					MouseFilter = Control.MouseFilterEnum.Ignore
 				});
-				ApplyHitMask(area, spot.SpritePath, Vector2.Zero, ToolScale);
+				ApplyHitMask(area, spritePath, Vector2.Zero, ToolScale);
 			}
 			else
 			{
@@ -565,7 +595,9 @@ public partial class BenchView : Node2D
 		_bench = Session.Day.OpenBench(job);
 
 		ShowResult(new RepairResult(RepairOutcome.Done,
-			$"{job.CustomerName}'s {job.Device.Model.Name}. Pick a tool (1-8) and click."));
+			IsOwnPhone(job)
+				? $"Your own {job.Device.Model.Name}. Find out what's wrong with the meter (6)."
+				: $"{job.CustomerName}'s {job.Device.Model.Name}. Pick a tool (1-8) and click."));
 
 		if (_meterDisplay is not null)
 			_meterDisplay.Text = "--";
@@ -585,6 +617,7 @@ public partial class BenchView : Node2D
 	private void SelectTool(Tool tool)
 	{
 		_selectedTool = tool;
+		Session.Sounds.Play("pick_up");
 
 		// The picked-up tool is lifted off the desk with a shadow under it.
 		for (var i = 0; i < Tools.Length; i++)
@@ -603,12 +636,30 @@ public partial class BenchView : Node2D
 			return;
 		}
 
-		ShowResult(_bench.Use(tool, target));
+		var result = _bench.Use(tool, target);
+		ShowResult(result);
+		Session.Sounds.Play(SoundFor(result.Outcome, tool));
 
 		if (tool == Tool.Multimeter)
 			_meterDisplay.Text = ReadMeter(target);
 		RefreshAll();
 	}
+
+	private static string SoundFor(RepairOutcome outcome, Tool tool) => outcome switch
+	{
+		RepairOutcome.Damaged => "crack",
+		RepairOutcome.Done => tool switch
+		{
+			Tool.HeatGun => "heat",
+			Tool.PryTool => "pry",
+			Tool.Screwdriver => "screw",
+			Tool.Multimeter => "beep",
+			Tool.Adhesive => "glue",
+			Tool.Brush => "brush",
+			_ => "click"
+		},
+		_ => "nope"
+	};
 
 	private void ShowResult(RepairResult result)
 	{
@@ -639,11 +690,19 @@ public partial class BenchView : Node2D
 		foreach (var child in _deviceLayer.GetChildren())
 			child.QueueFree();
 
+		if (Device.Model.Category != DeviceCategory.Phone)
+		{
+			DrawBigDevice();
+			return;
+		}
+
 		var assembly = Device.Assembly;
 
 		var caseArea = AddClickable(CaseRect, new Color("#2b2f3a"), "", target: null);
 
-		var caseSprite = assembly.IsOpen ? PhoneFramePath : PhoneOutsidePath;
+		var caseSprite = assembly.IsOpen
+			? PhonePath(PhoneFramePath, "phone_frame")
+			: PhonePath(PhoneOutsidePath, "phone_outside");
 		if (ResourceLoader.Exists(caseSprite))
 			AddSprite(caseArea, caseSprite);
 
@@ -663,12 +722,13 @@ public partial class BenchView : Node2D
 
 		if (assembly.IsShieldOn)
 		{
-			var hasShieldSprite = ResourceLoader.Exists(ShieldPath);
-			var shield = AddClickable(ShieldRect, new Color("#9aa4ad"),
+			var shieldPath = PhonePath(ShieldPath, "shield");
+			var hasShieldSprite = ResourceLoader.Exists(shieldPath);
+			var shield = AddClickable(IsOwnPicture(shieldPath) ? DrawnRect(shieldPath) : ShieldRect, new Color("#9aa4ad"),
 				hasShieldSprite ? "" : "Shield\n(screwed on)", target: null);
 
 			if (hasShieldSprite)
-				AddSprite(shield, ShieldPath, fullCanvas: true);
+				AddSprite(shield, shieldPath, fullCanvas: true);
 		}
 	}
 
@@ -684,6 +744,10 @@ public partial class BenchView : Node2D
 
 			var texture = GD.Load<Texture2D>(path);
 			var used = GetUsedRect(path, texture);
+
+			// Boards are wider on some models. Their right edge is what has to fit on the mat.
+			if (type == ComponentType.Motherboard)
+				spot.X = Mathf.Min(spot.X, BoardParkingEdge - used.Size.X);
 
 			_deviceLayer.AddChild(new TextureRect
 			{
@@ -734,12 +798,17 @@ public partial class BenchView : Node2D
 
 		// The inside sprite (charging_port.png) must never show through the case.
 		// Until an outside sprite exists, show a placeholder.
-		var hasOutsideSprite = ResourceLoader.Exists(PortOutsidePath);
+		var portPath = PhonePath(PortOutsidePath, "charging_port_outside");
+		var hasOutsideSprite = ResourceLoader.Exists(portPath);
 		var port = AddClickable(ClosedPortRect, SlotColors[ComponentType.ChargingPort],
 			hasOutsideSprite ? "" : "Port", ComponentType.ChargingPort);
 
 		if (hasOutsideSprite)
-			AddSprite(port, PortOutsidePath, fullCanvas: true);
+			AddSprite(port, portPath, fullCanvas: true);
+
+		// The drawn opening is tiny, so the whole area around it can be clicked.
+		if (IsOwnPicture(portPath))
+			port.HitMask = null;
 	}
 
 	private void AddComponentSlot(ComponentType type, Rect2 rect)
@@ -762,17 +831,23 @@ public partial class BenchView : Node2D
 		var color = installed ? SlotColors[type]
 			: HasPhoneFrame ? Colors.Transparent
 			: new Color("#1f2937");
+
+		var hasSprite = TryGetSprite(type, out var spritePath);
+		var isOwnPicture = hasSprite && type != ComponentType.Screen && IsOwnPicture(spritePath!);
+		if (isOwnPicture)
+			rect = DrawnRect(spritePath!);
+
 		var slot = AddClickable(rect, color, label, type);
 		slot.TooltipText = $"{type} {status}".Trim();
 
-		if (TryGetSprite(type, out var spritePath))
+		if (hasSprite)
 		{
-			var fullCanvas = FullCanvasSprites.Contains(type);
+			var fullCanvas = isOwnPicture || FullCanvasSprites.Contains(type);
 
 			if (installed)
-				AddSprite(slot, spritePath, fullCanvas);
+				AddSprite(slot, spritePath!, fullCanvas);
 			else if (fullCanvas)
-				ApplyHitMask(slot, spritePath); // empty slot still only reacts to its own shape
+				ApplyHitMask(slot, spritePath!); // empty slot still only reacts to its own shape
 		}
 
 		if (installed && !connected)
@@ -875,23 +950,18 @@ public partial class BenchView : Node2D
 		var statusLines = Device.Components.Select(c =>
 		{
 			var (text, color) = GetStatus(c);
-			return $"{ShortName(c.Type)}: [color={color}]{text}[/color]  [color=#6e6559]({_bench.GetStock(c.Type)})[/color]";
+			return $"{UiFactory.ShortName(c.Type)}: [color={color}]{text}[/color]  [color=#6e6559]({_bench.GetStock(c.Type)})[/color]";
 		});
 
+		// Laptops have more parts than the paper has room for, so their lines are closer together.
+		_ticketBody.AddThemeConstantOverride("line_separation", Device.Components.Count > 5 ? -4 : 0);
+
 		_ticketBody.Text =
-			$"\"{job.Complaint}\"\n" +
-			$"Pays {job.Price} kr" + (Device.IsWorking ? "  [color=#4a7c44]DONE[/color]" : "") + "\n" +
+			$"\"{job.ShortComplaint}\"{(job.HasSecondComplaint ? " +1 more" : "")}\n" +
+			$"{(IsOwnPhone(job) ? "Sells for" : "Pays")} {job.Price} kr" + (Device.IsWorking ? "  [color=#4a7c44]DONE[/color]" : "") + "\n" +
 			"[color=#6e6559]Part: status (stock)[/color]\n" +
 			string.Join("\n", statusLines);
 	}
-
-	// Short names so each status fits on one line of the paper.
-	private static string ShortName(ComponentType type) => type switch
-	{
-		ComponentType.ChargingPort => "Port",
-		ComponentType.Motherboard => "Board",
-		_ => type.ToString()
-	};
 
 	private void RefreshPortrait(string customerName)
 	{
@@ -927,6 +997,9 @@ public partial class BenchView : Node2D
 		if (job == Session.Day.QuickFixJob)
 			return "Waiting now";
 
+		if (IsOwnPhone(job))
+			return "No hurry";
+
 		var droppedOff = Session.Workshop.RepairShelf.First(d => d.Job == job);
 		var time = GameTime.Format(droppedOff.PickupMinute);
 		var today = Session.Day.DayNumber;
@@ -940,6 +1013,8 @@ public partial class BenchView : Node2D
 		component.IsReplaced && !component.IsBroken ? ("New", "#2f6f9f") :
 		!component.IsTested ? ("?", "#6e6559") :
 		component.IsBroken ? ("Broken", "#b8453a") : ("OK", "#4a7c44");
+
+	private static bool IsOwnPhone(RepairJob job) => Session.Workshop.OwnPhones.Any(p => p.Job == job);
 
 	private static bool IsTutorialJob(RepairJob job) =>
 		job.CustomerName == IngaStory.CustomerName
@@ -962,7 +1037,13 @@ public partial class BenchView : Node2D
 		return Device.IsWorking
 				? _bench.Job.IsQuickFix
 					? "Done! The customer is waiting at the counter."
+					: IsOwnPhone(_bench.Job) ? "Done! Put it up for sale at the shelf in the shop."
 					: "Done! It's ready for pickup."
+			: Device.Model.IsScrewed
+				? _bench.Job.IsQuickFix && assembly.IsClosed ? "Dust in the fan? Brush the vents (8). No need to open it."
+				: assembly.IsClosed ? "No glue here. Unscrew the cover (3). Esc: back to the shop."
+				: nothingBroken && assembly.IsFullyAssembled ? "Screw the cover back on (3)."
+				: "Test with the meter. Unplug the battery before swapping parts."
 			: _bench.Job.IsQuickFix && assembly.IsClosed ? "Lint in the port? Brush it out (8). No need to open it."
 			: assembly.IsClosed ? "Heat the edges, then pry it open. Esc: back to the shop."
 			: nothingBroken && assembly.IsFullyAssembled && assembly.IsShieldOn ? "Seal it with glue to close it."

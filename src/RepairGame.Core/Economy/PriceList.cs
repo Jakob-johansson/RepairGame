@@ -26,7 +26,9 @@ public class PriceList
             [ComponentType.Screen] = (400, 899),
             [ComponentType.ChargingPort] = (100, 349),
             [ComponentType.Motherboard] = (900, 1799),
-            [ComponentType.Camera] = (250, 599)
+            [ComponentType.Camera] = (250, 599),
+            [ComponentType.Keyboard] = (200, 549),
+            [ComponentType.Fan] = (120, 429)
         },
         new()
         {
@@ -36,11 +38,19 @@ public class PriceList
         });
 
     public int GetPartCost(DeviceModel model, ComponentType type) =>
-        Scale(_basePrices[type].PartCost, model.Tier);
+        Scale(_basePrices[type].PartCost, model);
 
     public int GetRepairPrice(DeviceModel model, ComponentType type) =>
-        Scale(_basePrices[type].RepairPrice, model.Tier);
+        Scale(_basePrices[type].RepairPrice, model);
 
-    private int Scale(int price, PriceTier tier) =>
-        (int)Math.Round(price * _tierMultipliers[tier]);
+    /// <summary>Bigger devices cost more, both to repair and to buy.</summary>
+    public static double SizeMultiplier(DeviceCategory category) => category switch
+    {
+        DeviceCategory.Tablet => 1.2,
+        DeviceCategory.Laptop => 1.5,
+        _ => 1.0
+    };
+
+    private int Scale(int price, DeviceModel model) =>
+        (int)Math.Round(price * _tierMultipliers[model.Tier] * SizeMultiplier(model.Category));
 }

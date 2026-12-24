@@ -182,7 +182,7 @@
     "Customer": "Sune",
     "When": "Town",
     "Requires": "inga_seller",
-    "Note": "Sune will put phones aside for you. Dad's name seems to bother him.",
+    "Note": "Sune sells broken phones. Repair them at your bench and sell them in the shop.",
     "Lines": [
       { "Speaker": "Sune", "Text": "Umbrellas. Black ones or black ones. If you're here for anything else, you're in the wrong alley." },
       {
@@ -204,7 +204,7 @@
           { "Text": "I'm just here to do business.", "Reply": "Good. That's the kind of customer I like.", "Friendship": 1 }
         ]
       },
-      { "Speaker": "Sune", "Text": "I'll put a few aside for you. And buy an umbrella on the way out some day. It looks better." }
+      { "Speaker": "Sune", "Text": "Have a look under the counter. And buy an umbrella on the way out some day. It looks better." }
     ]
   },
   {
@@ -218,14 +218,502 @@
     ]
   },
   {
-    "Id": "sune_waiting",
+    "Id": "sune_business_quiet",
     "Customer": "Sune",
     "When": "Town",
     "Repeat": true,
     "Requires": "sune_first_meeting",
     "Lines": [
       { "Speaker": "Sune", "Text": "You again. Keep your voice down." },
-      { "Speaker": "Sune", "Text": "Nothing under the counter yet, my delivery is late. If anybody asks, you were looking at umbrellas." }
+      {
+        "Speaker": "Sune",
+        "Text": "If anybody asks, what are you doing here?",
+        "Choices": [
+          { "Text": "Looking at umbrellas.", "Reply": "Good. You learn fast.", "Friendship": 1 },
+          { "Text": "Visiting a friend.", "Reply": "...Don't say that so loudly either.", "Friendship": 1 },
+          { "Text": "Buying broken phones.", "Reply": "And I thought your father was a bad liar.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "sune_business_tin",
+    "Customer": "Sune",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "sune_first_meeting",
+    "Lines": [
+      { "Speaker": "Sune", "Text": "I bought Inga a new cake tin. It's been standing here for a week." },
+      {
+        "Speaker": "Sune",
+        "Text": "How do you hand over a cake tin after eleven years?",
+        "Choices": [
+          { "Text": "With a cake in it.", "Reply": "I can't bake. ...Is it hard?", "Friendship": 2 },
+          { "Text": "Just put it on her bench.", "Reply": "And run. Yes. I like that plan.", "Friendship": 1 },
+          { "Text": "Not my problem.", "Reply": "No. It's been mine for eleven years.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "sune_business_sale",
+    "Customer": "Sune",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "sune_first_meeting",
+    "Lines": [
+      { "Speaker": "Sune", "Text": "Somebody bought an umbrella today. A real customer. I didn't know what to do." },
+      {
+        "Speaker": "Sune",
+        "Text": "I gave them a discount and hid in the back. Was that wrong?",
+        "Choices": [
+          { "Text": "Sounds like good service.", "Reply": "Hm. Maybe I have a talent for this.", "Friendship": 1 },
+          { "Text": "You could try saying hello.", "Reply": "Hello. Hello? No, it feels strange.", "Friendship": 1 },
+          { "Text": "Very.", "Reply": "That's what I was afraid of.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "nilla_first_meeting",
+    "Customer": "Nilla",
+    "When": "Town",
+    "Note": "Nilla sells parts you can use at once. She is closed on Sundays.",
+    "Lines": [
+      { "Speaker": "Nilla", "Text": "Batteries on the left, screens on the right, no touching the middle." },
+      { "Speaker": "Nilla", "Text": "Wait. You have your dad's way of looking at a shelf. You're the kid from the repair shop!" },
+      {
+        "Speaker": "Nilla",
+        "Text": "I sold him parts for years. He always counted the screws. Every time.",
+        "Choices": [
+          { "Text": "Were there any missing?", "Reply": "Once. In 2009. I still hear about it.", "Friendship": 1 },
+          { "Text": "I count them too.", "Reply": "Of course you do. It runs in the family.", "Friendship": 2 },
+          { "Text": "What's in the middle?", "Reply": "Nothing. I just like having a rule.", "Friendship": 1 }
+        ]
+      },
+      { "Speaker": "Nilla", "Text": "The computer is cheaper, but it takes a night. I'm a bit more, and you get it right now." }
+    ]
+  },
+  {
+    "Id": "nilla_next_door",
+    "Customer": "Nilla",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "nilla_first_meeting",
+    "Lines": [
+      { "Speaker": "Nilla", "Text": "Is the place next to your shop still empty?" },
+      {
+        "Speaker": "Nilla",
+        "Text": "Your dad measured it once. With his feet, back and forth, a whole afternoon.",
+        "Choices": [
+          { "Text": "What did he want with it?", "Reply": "He never said. But he smiled the whole time.", "Friendship": 1 },
+          { "Text": "Maybe I should measure it too.", "Reply": "Bring a tape measure. His feet were not reliable.", "Friendship": 2 },
+          { "Text": "Sounds like a waste of an afternoon.", "Reply": "Those are the best ones.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "nilla_supplier",
+    "Customer": "Nilla",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "nilla_first_meeting",
+    "Lines": [
+      {
+        "Speaker": "Nilla",
+        "Text": "I got forty chargers today. I ordered four.",
+        "Choices": [
+          { "Text": "Sell them on Saturday.", "Reply": "At the flea market? Next to Kevin's broken toasters? ...Fine.", "Friendship": 1 },
+          { "Text": "Zeros are tricky.", "Reply": "They look so harmless.", "Friendship": 1 },
+          { "Text": "Just send them back.", "Reply": "That costs more than keeping them. I've checked. Twice.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "nilla_radio",
+    "Customer": "Nilla",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "nilla_first_meeting",
+    "Lines": [
+      {
+        "Speaker": "Nilla",
+        "Text": "Did you hear the radio in the market hall? It's been on for three weeks.",
+        "Choices": [
+          { "Text": "Who left it on?", "Reply": "Nobody knows. But the taste in music is excellent.", "Friendship": 1 },
+          { "Text": "Want me to fix it?", "Reply": "It isn't broken. That's the strange part.", "Friendship": 1 },
+          { "Text": "I hadn't noticed.", "Reply": "You will now. Sorry.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "errand_lisa",
+    "Customer": "Lisa",
+    "When": "Errand",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "You found one! He's waiting outside. He's pretending he doesn't care." },
+      {
+        "Speaker": "Lisa",
+        "Text": "It isn't blue, though. What do I tell him?",
+        "Choices": [
+          { "Text": "Tell him it's a very dark blue.", "Reply": "He'll check it in the sun. He's thorough. But I like it.", "Friendship": 2 },
+          { "Text": "I can put a blue sticker on it.", "Reply": "A sticker! You just saved my whole evening.", "Friendship": 2 },
+          { "Text": "The colour doesn't matter.", "Reply": "Try saying that to a nine-year-old.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "errand_mehmet",
+    "Customer": "Mehmet",
+    "When": "Errand",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "Can I hear it? Just the ringtone. Before I pay." },
+      {
+        "Speaker": "Mehmet",
+        "Text": "...Yes. That's the one. My wife had it so loud the whole street knew who was calling.",
+        "Choices": [
+          { "Text": "Let it ring a little longer.", "Reply": "Thank you. One more time, then.", "Friendship": 2 },
+          { "Text": "She sounds like fun.", "Reply": "She was the loudest person I ever met. I miss it.", "Friendship": 2 },
+          { "Text": "It's a bit much for the shop.", "Reply": "That's what everybody said. She turned it up.", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "errand_kevin",
+    "Customer": "Kevin",
+    "When": "Errand",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "Okay so. The roof." },
+      {
+        "Speaker": "Kevin",
+        "Text": "There was a pigeon, a sandwich and a really good photo. I got the photo. The pigeon got the rest.",
+        "Choices": [
+          { "Text": "Can I see the photo?", "Reply": "It was on the phone.", "Friendship": 1 },
+          { "Text": "Please buy a case.", "Reply": "A case for the phone, or for me?", "Friendship": 1 },
+          { "Text": "Stay off roofs.", "Reply": "That's what the fireman said.", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "errand_agneta",
+    "Customer": "Agneta",
+    "When": "Errand",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "Oh, it's huge! I'll finally see all of Birgit at once." },
+      {
+        "Speaker": "Agneta",
+        "Text": "We talk every night at seven. Forty years, and we have never run out. Isn't that odd?",
+        "Choices": [
+          { "Text": "That sounds lovely.", "Reply": "It is. Mostly we talk about the soup.", "Friendship": 2 },
+          { "Text": "What do you talk about?", "Reply": "Soup. And who has died. And then soup again.", "Friendship": 1 },
+          { "Text": "That's a long phone bill.", "Reply": "You sound like my husband.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "emelie_first",
+    "Customer": "Emelie",
+    "When": "Town",
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "Hi! You're my first customer who isn't my landlord." },
+      {
+        "Speaker": "Emelie",
+        "Text": "You run the repair shop across the alley, right? I'm Emelie. Same street, same rent, same panic.",
+        "Choices": [
+          { "Text": "Welcome to the street!", "Reply": "Thank you! You have no idea how much I needed that today.", "Friendship": 2 },
+          { "Text": "Does the panic go away?", "Reply": "I was hoping you would tell me.", "Friendship": 1 },
+          { "Text": "The rent is on Sundays.", "Reply": "I know. I dream about Sundays.", "Friendship": 1 }
+        ]
+      },
+      { "Speaker": "Emelie", "Text": "I sell coffee by the thermos too. Put one on your counter, and people stop looking at the clock." },
+      { "Speaker": "Emelie", "Text": "I hope you have a good day!" }
+    ]
+  },
+  {
+    "Id": "emelie_oven",
+    "Customer": "Emelie",
+    "When": "Town",
+    "Requires": "emelie_first",
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "The oven finally works. I only had to read the manual in three languages." },
+      {
+        "Speaker": "Emelie",
+        "Text": "My mother thinks I should have kept the office job. Did anybody think you were crazy?",
+        "Choices": [
+          { "Text": "Everybody. Still do.", "Reply": "Good. Then there are two of us.", "Friendship": 2 },
+          { "Text": "I took over from Dad.", "Reply": "So you got the shop and the expectations. That's a lot for one key.", "Friendship": 2 },
+          { "Text": "I haven't had time to think.", "Reply": "That's the trick, isn't it. Never sit down.", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "emelie_bun",
+    "Customer": "Emelie",
+    "When": "Town",
+    "Requires": "emelie_oven",
+    "MinFriendship": 3,
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "Try this. It's a new recipe. Be honest, but be kind." },
+      {
+        "Speaker": "Emelie",
+        "Text": "Well?",
+        "Choices": [
+          { "Text": "Best bun on the street.", "Reply": "It's the only bun on the street. But I'm taking it.", "Friendship": 2 },
+          { "Text": "A little more cardamom?", "Reply": "That's what I thought! Finally somebody with a tongue.", "Friendship": 2 },
+          { "Text": "It's very... round.", "Reply": "I'll put that on the sign. 'Very round.'", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "emelie_small_1",
+    "Customer": "Emelie",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "The coffee is fresh, the buns are from today, and I'm from yesterday. Good to see you!" }
+    ]
+  },
+  {
+    "Id": "emelie_small_2",
+    "Customer": "Emelie",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "Somebody paid with a button this morning. A nice button, though. I hope you have a good day!" }
+    ]
+  },
+  {
+    "Id": "emelie_small_3",
+    "Customer": "Emelie",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "I named the coffee machine Gunnar. He's loud, but he means well." }
+    ]
+  },
+  {
+    "Id": "ralf_first",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "Evening. Sit anywhere. Not there, that one's wobbly." },
+      {
+        "Speaker": "Ralf",
+        "Text": "You've got your dad's walk. He came in on Fridays. Never knew an answer, always knew who did.",
+        "Choices": [
+          { "Text": "He never told me about the quiz.", "Reply": "He never won it. That's probably why.", "Friendship": 2 },
+          { "Text": "I'll do better than him.", "Reply": "Ha! That's what he said about his dad.", "Friendship": 2 },
+          { "Text": "I'm just here for a drink.", "Reply": "Best reason there is.", "Friendship": 1 }
+        ]
+      },
+      { "Speaker": "Ralf", "Text": "Quiz on Fridays. Three questions, and all three right gives you 300. I write them myself, so don't complain." }
+    ]
+  },
+  {
+    "Id": "ralf_radio",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Requires": "ralf_first",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "Hear that radio? It has been on since 1994. I'm afraid to turn it off." },
+      {
+        "Speaker": "Ralf",
+        "Text": "What would you do, with your clever hands?",
+        "Choices": [
+          { "Text": "Leave it. It's happy.", "Reply": "My thought exactly. Cheers to that.", "Friendship": 2 },
+          { "Text": "I could take a look inside.", "Reply": "Touch it and you're banned. Nothing personal.", "Friendship": 1 },
+          { "Text": "Buy a new one.", "Reply": "I'll pretend you said something else.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "ralf_small_1",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "Quiet tonight. I like quiet. It's bad for business, but I like it." }
+    ]
+  },
+  {
+    "Id": "ralf_small_2",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "Somebody left a phone here in spring. It rings every Tuesday. We don't talk about it." }
+    ]
+  },
+  {
+    "Id": "agneta_cafe",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "Oh, hello dear! Sit, sit. Birgit says the soup here is too thin. She has never been here." }
+    ]
+  },
+  {
+    "Id": "lisa_cafe",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "Ten minutes without children. I'm going to drink this coffee while it's hot. Imagine that." }
+    ]
+  },
+  {
+    "Id": "mehmet_bar",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "I come for the music. The radio plays her favourite sometimes. You never know when." }
+    ]
+  },
+  {
+    "Id": "kevin_bar",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "I'm not allowed near the dartboard anymore. It was one time. And it was mostly the lamp." }
+    ]
+  },
+  {
+    "Id": "viggo_first",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Note": "FixItFast takes some of your customers. A good reputation keeps them coming to you.",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "Welcome to FixItFast! Nine minutes or you get a balloon. Oh. You're the repair shop up the street, aren't you?" },
+      { "Speaker": "Viggo", "Text": "I'm Viggo. I run this place. Well, head office runs it. I hold the balloons. No hard feelings, I hope?",
+        "Choices": [
+          { "Text": "There's room for both of us.", "Reply": "That's the nicest thing anyone has said since we opened.", "Friendship": 2 },
+          { "Text": "We'll see who lasts.", "Reply": "Fair enough. I like your sign, by the way. It has a soul.", "Friendship": 1 },
+          { "Text": "Can I have a balloon?", "Reply": "Of course! Red or red? Head office only sends red.", "Friendship": 2 }
+        ]
+      },
+      { "Speaker": "Viggo", "Text": "Our prices are lower than yours, that's just how it is. But people say you're good. That's harder to put on a poster." }
+    ]
+  },
+  {
+    "Id": "viggo_clock",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Requires": "viggo_first",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "See the clock on our wall? It starts when a customer walks in. At nine minutes it plays a trumpet." },
+      { "Speaker": "Viggo", "Text": "Last week I heard the trumpet in my sleep. How long do you take for a battery?",
+        "Choices": [
+          { "Text": "As long as it needs.", "Reply": "As long as it needs. I'm going to write that down and hide it.", "Friendship": 2 },
+          { "Text": "About the same, but it works afterwards.", "Reply": "Ouch. Deserved, but ouch.", "Friendship": 1 },
+          { "Text": "You should unplug that trumpet.", "Reply": "It has a backup battery. I checked.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "viggo_phone",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Requires": "viggo_clock",
+    "MinFriendship": 3,
+    "Note": "Viggo will come by the shop in the morning.",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "Can I ask you something? Not as FixItFast. As Viggo." },
+      { "Speaker": "Viggo", "Text": "My own phone is a Qelvo 3. The battery is dying, and we don't do models older than a year. Head office says: sell a new one." },
+      { "Speaker": "Viggo", "Text": "But my first message from my daughter is on it. It says 'dda'. Would you take a look?",
+        "Choices": [
+          { "Text": "Of course. Come by in the morning.", "Reply": "Thank you. I'll come early, so nobody sees me.", "Friendship": 2 },
+          { "Text": "Will you pay full price?", "Reply": "Every krona. It would be embarrassing to haggle.", "Friendship": 1 },
+          { "Text": "What would head office say?", "Reply": "Nothing, if they never find out. Please?", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "viggo_visit",
+    "Customer": "Viggo",
+    "When": "NewJob",
+    "Requires": "viggo_phone",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "Good morning. I'm a completely normal customer. Please ignore the red jacket." },
+      { "Speaker": "Viggo", "Text": "Take all the time you need. I mean it. I've never been able to say that before." }
+    ]
+  },
+  {
+    "Id": "viggo_pickup",
+    "Customer": "Viggo",
+    "When": "PickupReady",
+    "Requires": "viggo_visit",
+    "Note": "Viggo sends customers your way now. FixItFast no longer makes your days quieter.",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "It's still there. 'Dda'. She's seven now, and never stops talking." },
+      { "Speaker": "Viggo", "Text": "You know what? When somebody comes in with something we can't do right, I'll send them to you. Quietly.",
+        "Choices": [
+          { "Text": "Thank you, Viggo. That means a lot.", "Reply": "It's what neighbours do. I read that on somebody else's poster.", "Friendship": 2 },
+          { "Text": "And I'll send you the ones in a hurry.", "Reply": "Deal! They can have a balloon.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "viggo_small_1",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "Thursdays are the worst. Fast Thursday. Even the balloons look tired.",
+        "Choices": [
+          { "Text": "Hang in there.", "Reply": "Thanks. You too. Weird thing for a rival to say, isn't it?", "Friendship": 1 },
+          { "Text": "Good for my evenings off.", "Reply": "Ha! Enjoy them for me.", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "viggo_small_2",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "We had a screw left over yesterday. Nobody knows from what. If somebody comes in missing one...",
+        "Choices": [
+          { "Text": "I'll find out where it goes.", "Reply": "I was hoping you'd say that.", "Friendship": 1 },
+          { "Text": "Send them to me next time.", "Reply": "I'm not allowed to. But I might point.", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "viggo_friend_1",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "viggo_pickup",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "I sent you a lady with a tablet today. I told her you were slow. She said 'Finally!'" }
+    ]
+  },
+  {
+    "Id": "viggo_friend_2",
+    "Customer": "Viggo",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "viggo_pickup",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "Head office asked why our score is up. I said we stopped fixing things we can't fix. They're thinking about it." }
     ]
   }
 ]

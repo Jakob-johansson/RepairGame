@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using RepairGame.Core.Town;
 
@@ -8,7 +9,7 @@ public partial class NoticePanel : PanelContainer
 
     public override void _Ready()
     {
-        CustomMinimumSize = new Vector2(600, 0);
+        CustomMinimumSize = new Vector2(700, 0);
         Visible = false;
 
         var content = UiFactory.CreatePanelContent(this, "Notice board");
@@ -19,16 +20,54 @@ public partial class NoticePanel : PanelContainer
 
     public void Open(int dayNumber)
     {
-        foreach (var child in _notes.GetChildren())
+        UiFactory.Clear(_notes);
+
+        var notices = NoticeBoard.ForDay(dayNumber).ToList();
+
+        if (Errands.Current(GameSession.Instance.Workshop, dayNumber) is { } errand)
         {
-            _notes.RemoveChild(child);
-            child.QueueFree();
+            _notes.AddChild(CreateErrand(errand, dayNumber));
+
+            // There is only room for so many notes.
+            notices.RemoveAt(notices.Count - 1);
         }
 
-        foreach (var notice in NoticeBoard.ForDay(dayNumber))
+        foreach (var notice in notices)
             _notes.AddChild(CreateNote(notice));
 
         Visible = true;
+    }
+
+    private PanelContainer CreateErrand(Errand errand, int dayNumber)
+    {
+        var note = CreateNote(new Notice($"{errand.Title} ({errand.Reward} kr)", $"{errand.Text} - {errand.Person}"));
+        var column = note.GetChild<VBoxContainer>(0);
+        var workshop = GameSession.Instance.Workshop;
+
+        if (workshop.ActiveErrand is not null)
+        {
+            var status = UiFactory.CreateLabel(
+                $"You said yes. When you have a working {errand.Model.Name}, {errand.Person} comes by the shop in the morning.");
+            status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            status.AddThemeColorOverride("font_color", new Color("#2f6f9f"));
+            column.AddChild(status);
+            return note;
+        }
+
+        var button = new Button
+        {
+            Text = "I'll find one",
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin
+        };
+        button.Pressed += () =>
+        {
+            workshop.TakeErrand(errand);
+            GameSession.Instance.Message = $"You promised {errand.Person} a {errand.Model.Name}. Try Sune, or the flea market.";
+            Open(dayNumber);
+        };
+        column.AddChild(button);
+        return note;
     }
 
     private static PanelContainer CreateNote(Notice notice)

@@ -13,7 +13,7 @@ public partial class GameHud: CanvasLayer
     private Label _dayLabel = null!;
     private Label _clockLabel = null!;
     private Label _balanceLabel = null!;
-    private ProgressBar _reputationBar = null!;
+    private StarRating _stars = null!;
     private Label _hintLabel = null!;
     private Label _messageLabel = null!;
 
@@ -38,17 +38,8 @@ public partial class GameHud: CanvasLayer
         header.AddChild(_balanceLabel);
         header.AddChild(UiFactory.CreateLabel("Reputation", 18));
 
-        _reputationBar = new ProgressBar
-        {
-            MinValue = Reputation.Min,
-            MaxValue = Reputation.Max,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(140, 20),
-            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
-        };
-        _reputationBar.AddThemeStyleboxOverride("background", CreateBarStyle("#17100d", "#d9a066"));
-        _reputationBar.AddThemeStyleboxOverride("fill", CreateBarStyle("#e0a458", "#d9a066"));
-        header.AddChild(_reputationBar);
+        _stars = new StarRating();
+        header.AddChild(_stars);
 
         _hintLabel = UiFactory.CreateLabel();
         _hintLabel.Position = new Vector2(40, 564);
@@ -59,13 +50,6 @@ public partial class GameHud: CanvasLayer
         _messageLabel.CustomMinimumSize = new Vector2(1072, 0);
         _messageLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         AddChild(_messageLabel);
-    }
-
-    private static StyleBoxFlat CreateBarStyle(string fill, string border)
-    {
-        var style = new StyleBoxFlat { BgColor = new Color(fill), BorderColor = new Color(border) };
-        style.SetBorderWidthAll(2);
-        return style;
     }
 
     public void Refresh(string hint)
@@ -79,8 +63,8 @@ public partial class GameHud: CanvasLayer
             ? $"{GameTime.Format(day.CurrentTime)} (closed)"
             : GameTime.Format(day.CurrentTime);
         _balanceLabel.Text = $"Cash: {workshop.Wallet.Balance} kr";
-        _reputationBar.Value = workshop.Reputation.Value;
-        _reputationBar.TooltipText = $"{workshop.Reputation.Stars:0.0} / 5 stars";
+        _stars.Value = workshop.Reputation.Value;
+        _stars.TooltipText = $"{workshop.Reputation.Stars:0.0} / 5 stars";
 
         // The tutorial's goal replaces the usual hint. The bench sends an empty hint because it has its own line.
         var goal = hint == "" ? null : session.Goal;

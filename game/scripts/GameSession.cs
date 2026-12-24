@@ -8,6 +8,7 @@ using RepairGame.Core.Jobs;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
+using RepairGame.Core.Town;
 
 public partial class GameSession : Node
 {
@@ -18,6 +19,11 @@ public partial class GameSession : Node
 
     public const string TownScene = "res://scenes/town_view.tscn";
     public const string SuneScene = "res://scenes/sune_view.tscn";
+    public const string MarketScene = "res://scenes/market_view.tscn";
+
+    public const string CafeScene = "res://scenes/cafe_view.tscn";
+    public const string BarScene = "res://scenes/bar_view.tscn";
+    public const string ParkScene = "res://scenes/park_view.tscn";
 
     private const string DialoguePath = "res://assets/dialogue/dialogue.json";
     private const string JournalPath = "res://assets/journal/journal.json";
@@ -28,6 +34,11 @@ public partial class GameSession : Node
     public const string FromApartment = "from_apartment";
     public const string FromTown = "from_town";
     public const string FromAlley = "from_alley";
+    public const string FromMarket = "from_market";
+
+    public const string FromCafe = "from_cafe";
+    public const string FromBar = "from_bar";
+    public const string FromPark = "from_park";
 
     private const int StartingBalance = 1000;
     private const float FadeSeconds = 0.25f;
@@ -42,6 +53,9 @@ public partial class GameSession : Node
     private RepairJobGenerator _generator = null!;
     private float _minuteAccumulator;
     private ColorRect _fade = null!;
+    private int _lastBalance;
+
+    public SoundPlayer Sounds { get; } = new();
 
     public Workshop Workshop { get; private set; } = null!;
     public WorkDay Day { get; private set; } = null!;
@@ -76,6 +90,9 @@ public partial class GameSession : Node
     public override void _EnterTree()
     {
         Instance = this;
+
+        // Before the first scene is built, so it gets the right colours.
+        ArtStyle.Load();
     }
 
     public override void _Ready()
@@ -85,19 +102,62 @@ public partial class GameSession : Node
         Journal = LoadData<IReadOnlyList<JournalPage>>(JournalPath, JournalPage.ListFromJson, []);
 
         BuildFade();
+        AddChild(Sounds);
 
         var loadProblem = "";
         if (!SaveFile.Exists || !TryLoad(out loadProblem))
             Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
 
+        _lastBalance = Workshop.Wallet.Balance;
         StartNextDay();
 
         if (loadProblem != "")
             Message = loadProblem;
     }
 
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+            return;
+
+        if (key.Keycode == Key.F2)
+            SwitchLook();
+        else if (key.Keycode == Key.M)
+            SwitchSound();
+    }
+
+    // The scene is built again in the other style. Nothing is lost, because the game itself lives here and not in the scene.
+    private void SwitchLook()
+    {
+        if (IsTransitioning || IsClockPaused)
+            return;
+
+        ArtStyle.Toggle();
+        Message = ArtStyle.IsModern ? "Evening style. Press F2 for the classic look." : "Classic look. Press F2 for the evening style.";
+        GetTree().ReloadCurrentScene();
+    }
+
+    private void SwitchSound()
+    {
+        Sounds.ToggleMute();
+        Message = Sounds.IsMuted ? "Sound off. Press M to turn it on again." : "Sound on.";
+    }
+
+    // One place that hears all money, so a new way to earn or spend never needs its own sound.
+    private void PlayMoneySound()
+    {
+        var balance = Workshop.Wallet.Balance;
+        if (balance != _lastBalance)
+            Sounds.Play(balance > _lastBalance ? "coin" : "pay");
+
+        _lastBalance = balance;
+    }
+
     public override void _Process(double delta)
     {
+        PlayMoneySound();
+        Sounds.SetRain(Weather.IsRainy(DayNumber), GetTree().CurrentScene is StreetView or ParkView);
+
         if (Day.IsOver || IsTransitioning || IsClockPaused)
             return;
 
@@ -125,7 +185,16 @@ public partial class GameSession : Node
 
         Message = DayNumber == 1
             ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc to close."
+            : DayNumber == MarketDistrict.OpensOnDay ? $"Good morning! The road to the market square is open. {DescribeDeliveries()}"
+            : DayNumber == FixItFast.BuildsFromDay ? $"Good morning! Somebody is hammering at the end of the street. {DescribeDeliveries()}"
+            : DayNumber == FixItFast.OpensOnDay ? $"Good morning! A trumpet woke you up. FixItFast opens today, at the end of the street. {DescribeDeliveries()}"
+            : FixItFast.HasSale(DayNumber) && !FixItFast.HasTruce(Workshop) ? $"Good morning! It's Fast Thursday at FixItFast, so more people will compare prices. {DescribeDeliveries()}"
+            : Weather.IsRainy(DayNumber) ? $"Good morning! It's raining, so it will be a slow day. {DescribeDeliveries()}"
             : $"Good morning! {DescribeDeliveries()}";
+
+        var requests = Workshop.Bookings.Requests.Count();
+        if (requests > 0)
+            Message += requests == 1 ? " Somebody wants to book a time. See the computer." : $" {requests} people want to book a time. See the computer.";
     }
 
     /// <summary>What someone in town wants to say, or null if they have already talked to the player today.</summary>
@@ -142,7 +211,12 @@ public partial class GameSession : Node
             ? IngaStory.CreateJob(_priceList, Workshop.PriceMultiplier, SeenDialogues)
             : null;
 
-        Day.OpenShop(ingasJob);
+        // One story at a time. Viggo can wait a day.
+        var viggosJob = ingasJob is null && ViggoStory.ShouldVisit(Workshop, SeenDialogues)
+            ? ViggoStory.CreateJob(_priceList, Workshop.PriceMultiplier)
+            : null;
+
+        Day.OpenShop(ingasJob ?? viggosJob);
         _minuteAccumulator = 0;
         Message = "You turn the sign on the door. The shop is open!";
     }
@@ -170,6 +244,7 @@ public partial class GameSession : Node
 
         IsTransitioning = true;
         ArrivalPoint = arrivalPoint;
+        Sounds.Play(scenePath == BenchScene ? "pick_up" : "door");
 
         var tween = CreateTween();
         tween.TweenProperty(_fade, "modulate:a", 1f, FadeSeconds);
@@ -182,8 +257,17 @@ public partial class GameSession : Node
     // with deliveries and customers, so the running day never has to be stored.
     private void SaveAndStartNextDay()
     {
+        // The rent is taken before saving, so loading can't take it twice.
+        var rent = Rent.IsRentDay(DayNumber) ? Workshop.CollectRent() : null;
+
         var saved = TrySave();
         StartNextDay();
+        Sounds.Play("morning");
+
+        if (rent is not null)
+            Message += rent.IsPaid
+                ? $" The landlord collected {rent.Amount} kr in rent."
+                : $" You couldn't pay the rent. You owe {Workshop.RentDebt} kr now, and can't buy upgrades until it's paid.";
 
         if (!saved)
             Message = "The game could not be saved! Your progress is only kept until you quit.";

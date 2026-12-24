@@ -9,9 +9,14 @@ public class DeviceAssembly
 
     public bool IsHeated { get; private set; }
     public bool IsOpen { get; private set; }
-    public bool IsShieldOn { get; private set; } = true;
+    public bool IsShieldOn { get; private set; }
     public bool IsClosed => !IsOpen;
     public bool IsFullyAssembled => _disconnected.Count == 0 && _removed.Count == 0;
+
+    internal DeviceAssembly(bool hasShield = true)
+    {
+        IsShieldOn = hasShield;
+    }
 
     internal IReadOnlyCollection<ComponentType> Disconnected => _disconnected;
     internal IReadOnlyCollection<ComponentType> Removed => _removed;
