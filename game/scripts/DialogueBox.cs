@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using RepairGame.Core.Dialogues;
+using RepairGame.Core.Story;
 
 /// <summary>
 /// The box where people talk. E shows the whole line and then the next one,
@@ -214,8 +215,17 @@ public partial class DialogueBox : PanelContainer
             Session.SeenDialogues.Add(dialogue.Id);
         if (dialogue.Note is { } note)
             Session.Message = note;
+        else if (dialogue.When == DialogueMoment.Special && dialogue.Id == LongTable.InviteDialogue(dialogue.Customer!))
+            Session.Message = DescribeGuests(dialogue.Customer!);
 
         _onFinished?.Invoke();
+    }
+
+    private static string DescribeGuests(string person)
+    {
+        var count = LongTable.Guests(Session.SeenDialogues).Count;
+        return count < LongTable.EnoughGuests ? $"{person} is coming to the long table! {count} of {LongTable.EnoughGuests} so far."
+            : $"{person} is coming to the long table! That makes {count}. You can put up the note on the board.";
     }
 
     private void ShowLine()

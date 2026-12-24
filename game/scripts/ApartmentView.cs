@@ -1,4 +1,5 @@
 using Godot;
+using RepairGame.Core.Story;
 
 /// <summary>
 /// The flat above the shop. Each day starts and ends here:
@@ -15,6 +16,7 @@ public partial class ApartmentView : Node2D
 	private const float ComputerX = 640f;
 	private const float BedX = 920f;
 	private const float CatX = 760f;
+	private const float EnvelopeX = 505f;
 
 	// Dad's notes. One new page unlocks each day.
 	private static readonly string[] NotebookPages =
@@ -91,6 +93,8 @@ public partial class ApartmentView : Node2D
 			new Interaction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day)),
 			new Interaction("Bed", BedX, GoToBed)
 		};
+		if (Session.SeenDialogues.Contains(LongTable.TinDialogue))
+			_interactions = [.. _interactions, new Interaction("The envelope", EnvelopeX, LookAtEnvelope)];
 		if (Session.Workshop.Biscuit.HasMovedIn)
 			_interactions = [.. _interactions, new Interaction("Biscuit", CatX - 40, PetCat)];
 
@@ -161,6 +165,10 @@ public partial class ApartmentView : Node2D
 		Session.Sounds.Play("purr");
 		Session.Message = "Biscuit purrs like a broken fan. For once it doesn't need cleaning.";
 	}
+
+	private static void LookAtEnvelope() => Session.Message = LongTable.IsDone(Session.SeenDialogues)
+		? "\"Thursday.\" He asked you to wait for him. So you wait."
+		: "The envelope from the cake tin. \"Thursday.\" The glue is old. It would be easy. You put it back.";
 
 	private void GoToBed()
 	{

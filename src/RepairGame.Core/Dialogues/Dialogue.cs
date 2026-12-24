@@ -2,13 +2,16 @@ using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Dialogues;
 
-/// <summary>Where and when someone starts talking: at the counter, when the player meets them in town, or when they come for an errand.</summary>
+/// <summary>Where and when someone starts talking: at the counter, when the player meets them in town, or when they come for an errand.
+/// Special goes before everything else they have to say in town. LongTable is only said on that evening.</summary>
 public enum DialogueMoment
 {
     NewJob,
     PickupReady,
     Town,
-    Errand
+    Errand,
+    Special,
+    LongTable
 }
 
 /// <param name="Id">Stable id, stored in saves. Never rename it once the game is out.</param>

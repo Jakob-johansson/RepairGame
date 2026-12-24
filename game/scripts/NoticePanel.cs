@@ -1,5 +1,6 @@
 using System.Linq;
 using Godot;
+using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
 /// <summary>The notes on the notice board in town.</summary>
@@ -32,10 +33,44 @@ public partial class NoticePanel : PanelContainer
             notices.RemoveAt(notices.Count - 1);
         }
 
+        if (LongTable.IsAskingAround(GameSession.Instance.Workshop, GameSession.Instance.SeenDialogues))
+        {
+            _notes.AddChild(CreateLongTableNote(dayNumber));
+            notices.RemoveAt(notices.Count - 1);
+        }
+
         foreach (var notice in notices)
             _notes.AddChild(CreateNote(notice));
 
         Visible = true;
+    }
+
+    private PanelContainer CreateLongTableNote(int dayNumber)
+    {
+        var session = GameSession.Instance;
+        var guests = LongTable.Guests(session.SeenDialogues);
+        var note = CreateNote(new Notice("The long table", guests.Count == 0
+            ? $"An empty spot on the board. It needs {LongTable.EnoughGuests} people who say yes first."
+            : $"Coming: {string.Join(", ", guests)}, and Inga with the chairs."));
+
+        if (!LongTable.CanPlan(session.Workshop, session.SeenDialogues))
+            return note;
+
+        var button = new Button
+        {
+            Text = session.Day.HasOpened ? "Put up the note: tomorrow evening!" : "Put up the note: tonight!",
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin
+        };
+        button.Pressed += () =>
+        {
+            LongTable.Plan(session.Workshop, session.Day, session.SeenDialogues);
+            session.Sounds.Play("right");
+            session.Message = "\"The long table. After closing. Bring something broken.\" There. Now it's real.";
+            Open(dayNumber);
+        };
+        note.GetChild<VBoxContainer>(0).AddChild(button);
+        return note;
     }
 
     private PanelContainer CreateErrand(Errand errand, int dayNumber)

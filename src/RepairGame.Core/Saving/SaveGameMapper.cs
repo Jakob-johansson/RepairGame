@@ -50,7 +50,8 @@ public static class SaveGameMapper
             .Select(b => new SavedBooking(
                 b.Job.CustomerName, b.Job.Complaint, b.Job.Price, b.Day, b.Minute, b.IsAccepted, ToSaved(b.Job.Device)))
             .ToList(),
-        workshop.Biscuit.LastPettedDay);
+        workshop.Biscuit.LastPettedDay,
+        LongTableDay: workshop.LongTableDay);
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -99,6 +100,7 @@ public static class SaveGameMapper
 
         workshop.RentDebt = save.RentDebt;
         workshop.HasCoffee = save.HasCoffee;
+        workshop.LongTableDay = save.LongTableDay;
         workshop.Biscuit.Visits = save.CatVisits;
         workshop.Biscuit.LastPettedDay = save.CatPettedOnDay;
 

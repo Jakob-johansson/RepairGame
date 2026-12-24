@@ -240,7 +240,7 @@ The first place outside the shop. The street is done, and the café, market hall
 - **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell (done)
 - **Online bookings:** (done, as the **Booking page** upgrade) customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
 - **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`)
-- **Dad's story** chapter by chapter
+- **Dad's story** chapter by chapter (chapter 2 has its first big event, see `docs/story-spoilers.md`)
 - **FixItFast** and the competition chapter (first part done: the shop, the prices and Viggo)
 - **Staff**
 

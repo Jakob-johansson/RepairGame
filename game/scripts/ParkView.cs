@@ -52,7 +52,7 @@ public partial class ParkView : PlaceView
             "\"Please don't feed the ducks. They have started to bring friends.\"");
 
         if (Walker is { } walker)
-            AddInteraction(walker, WalkerX - 30, () => Talk(walker, () => Session.Message = $"{walker} is looking at the water. You look too."));
+            AddInteraction(walker, WalkerX - 30, () => TalkOr(walker, $"{walker} is looking at the water. You look too."));
 
         if (_cat is not null)
             AddInteraction("The cat", CatX - 40, PetCat);

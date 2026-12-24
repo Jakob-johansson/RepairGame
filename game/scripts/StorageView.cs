@@ -1,4 +1,5 @@
 using Godot;
+using RepairGame.Core.Story;
 
 public partial class StorageView : Node2D
 {
@@ -8,11 +9,13 @@ public partial class StorageView : Node2D
     private const float DoorX = 145f;
     private const float DeliveriesX = 760f;
     private const float StairsX = 990f;
+    private const float ShelfX = 480f;
     private const int MaxVisibleBoxes = 12;
 
     private PlayerCharacter _player = null!;
     private GameHud _hud = null!;
     private StoragePanel _storagePanel = null!;
+    private DialogueBox _dialogueBox = null!;
     private Node2D _boxLayer = null!;
     private Interaction[] _interactions = null!;
     private int _shownBoxes = -1;
@@ -37,6 +40,15 @@ public partial class StorageView : Node2D
             new Interaction("Stairs up (home)", StairsX, () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromStorage))
         };
 
+        _dialogueBox = new DialogueBox { AtTop = true };
+        _hud.AddChild(_dialogueBox);
+
+        if (LongTable.CanFindTin(Session.SeenDialogues))
+        {
+            _interactions = [.. _interactions, new Interaction("Something behind the shelf", ShelfX, LookBehindShelf)];
+            Session.Sounds.Play("click");
+        }
+
         // Coming down from the apartment puts you at the stairs.
         var startX = Session.ArrivalPoint == GameSession.FromApartment ? StairsX : DoorX;
         _player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
@@ -46,7 +58,7 @@ public partial class StorageView : Node2D
 
     public override void _Process(double delta)
     {
-        if (_storagePanel.Visible)
+        if (_storagePanel.Visible || _dialogueBox.Visible)
         {
             _player.StandStill();
             _player.SetPrompt("");
@@ -83,6 +95,14 @@ public partial class StorageView : Node2D
             _storagePanel.Visible = false;
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    private void LookBehindShelf()
+    {
+        if (Session.Dialogues.FindById(LongTable.TinDialogue, Session.SeenDialogues) is { } dialogue)
+            _dialogueBox.Open(dialogue);
+        else
+            Session.Message = "Only dust and a towel left.";
     }
 
     private void BuildRoom()
@@ -157,6 +177,7 @@ public partial class StorageView : Node2D
         var boxes = Session.Workshop.Storage.Count;
 
         return day.IsOver ? "The day is over. Take the stairs up to go home."
+            : LongTable.CanFindTin(Session.SeenDialogues) ? "Something fell down behind the shelves when you closed the door."
             : boxes > 0 ? "Press E at the deliveries to unpack."
             : day.NextCustomer is not null ? "Customers are waiting in the shop!"
             : "Nothing to unpack. Head to the shop.";
