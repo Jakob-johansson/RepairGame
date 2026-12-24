@@ -356,12 +356,13 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 | Decision | Options | Current leaning |
 |---|---|---|
-| **Dad's story** | Mystery (he disappeared) · Retired (alive, handed over the shop) · Family circumstances made him leave | Retired, but there is something he doesn't talk about. A red thread without making the game dark, and dad can visit the shop |
 | **Romance** | Yes · No · Maybe, but not central | Not now. Focus on friendship, family and community. Can be added later |
 | **The business end goal** | Expansion · Community · Specialization · Player chooses | The player chooses their own path, decided in chapter 5 |
 
 ## Decisions
 
+- **Dad is retired, with a secret.** He is alive and has handed over the shop, but there is something he doesn't talk about. A red thread without making the game dark, and dad can visit the shop. First clue: he used to buy phones from Sune every Thursday, and then stopped.
+- **Friendship grows through dialogue choices.** Rude answers only delay the story, they never lock it.
 - **No fixed repair durations.** An earlier plan gave each repair a fixed time (e.g. screen = 40 min) while the player clicked a single button. It was dropped in favour of hands-on procedures.
 - **Drop-off by default.** Real-time pressure while working at the bench felt bad in playtesting. Most repairs are now dropped off with a promised pickup time, so the pressure comes from planning instead of from a growing queue.
 - **Services unlock over time.** On day one, customers asked for motherboard repairs the shop could neither afford nor do. Now customers only bring what the shop offers, and new services become goals to work towards.

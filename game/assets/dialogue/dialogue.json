@@ -34,5 +34,94 @@
       { "Speaker": "Grandma Inga", "Text": "Your father used to hum while he worked. I could hear you humming too, all the way from the door." },
       { "Speaker": "Grandma Inga", "Text": "Thank you, dear. The shop feels like itself again. I'll be back, this phone always finds a way." }
     ]
+  },
+  {
+    "Id": "inga_second_visit",
+    "Customer": "Grandma Inga",
+    "When": "NewJob",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Good morning, dear! Me again. Now the phone falls asleep in the middle of a call. Rude, if you ask me." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "Elsa was telling me about her bicycle. How are you settling in, up there in the flat?",
+        "Choices": [
+          { "Text": "It already feels like home.", "Reply": "I'm so glad. There ought to be lights in those windows. It was dark up there for too long.", "Friendship": 2 },
+          { "Text": "A bit lonely, to be honest.", "Reply": "Then you have me, dear. Every time this phone gives up. Which is often.", "Friendship": 2 },
+          { "Text": "Can we stick to the phone?", "Reply": "Of course. You're busy, and I do talk too much.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "inga_second_pickup",
+    "Customer": "Grandma Inga",
+    "When": "PickupReady",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Awake again! You have your father's hands. He should be enjoying his retirement, not worrying about this place." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "He used to close early every Thursday, and he never told anyone why.",
+        "Choices": [
+          { "Text": "What do you think he was doing?", "Reply": "I saw him once by the old market, with a box of phones under his arm. He looked almost ashamed.", "Friendship": 2 },
+          { "Text": "Maybe he'd tell you, if you asked.", "Reply": "Maybe. But some things a person has to carry to the counter himself.", "Friendship": 1 },
+          { "Text": "That's none of our business.", "Reply": "No. No, you're right. Forget I said anything.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "inga_third_visit",
+    "Customer": "Grandma Inga",
+    "When": "NewJob",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Don't laugh. I was baking, and the phone fell right into the dough. Now half the screen is black." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "I made far too many buns, by the way. Would you like one?",
+        "Choices": [
+          { "Text": "I'd love one. Sit down for a minute!", "Reply": "Well, just a minute then! Nobody has offered me a chair in here since your father.", "Friendship": 2 },
+          { "Text": "Thank you! I'll save it for my break.", "Reply": "Do that. And eat it while it's warm, not at five o'clock like he did.", "Friendship": 1 },
+          { "Text": "No thanks. Crumbs and phones don't mix.", "Reply": "Hmpf. Sensible. Boring, but sensible.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "inga_seller",
+    "Customer": "Grandma Inga",
+    "When": "PickupReady",
+    "MinFriendship": 3,
+    "Note": "New contact: Sune, who sells used phones.",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Good as new! You've been kind to an old lady, so let me tell you something useful." },
+      { "Speaker": "Grandma Inga", "Text": "There's a man called Sune who sells used phones. Broken ones too, for next to nothing. That's where your father went on Thursdays." },
+      { "Speaker": "Grandma Inga", "Text": "Then one day he stopped going, and neither of them will say why. Tell Sune that Inga sent you. He owes me a cake tin." }
+    ]
+  },
+  {
+    "Id": "inga_small_talk",
+    "Customer": "Grandma Inga",
+    "When": "NewJob",
+    "Repeat": true,
+    "Lines": [
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "Me again, dear. This phone and I are both getting old. Do you have a minute for some gossip?",
+        "Choices": [
+          { "Text": "Always. What have I missed?", "Reply": "The baker has bought a hat. Nobody dares to say anything.", "Friendship": 2 },
+          { "Text": "A short one.", "Reply": "Then I'll save the best parts for next time.", "Friendship": 1 },
+          { "Text": "Sorry, I'm swamped today.", "Reply": "Another time, then. Don't work too hard.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "inga_small_talk_pickup",
+    "Customer": "Grandma Inga",
+    "When": "PickupReady",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "There we are, good as new! Thank you, dear. See you when it breaks again." }
+    ]
   }
 ]

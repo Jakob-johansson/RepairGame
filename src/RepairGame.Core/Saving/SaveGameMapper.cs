@@ -27,7 +27,11 @@ public static class SaveGameMapper
         workshop.PendingOrders.Select(ToSaved).ToList(),
         workshop.Storage.Select(ToSaved).ToList(),
         workshop.RepairShelf.Select(ToSaved).ToList(),
-        seenDialogues?.ToList());
+        seenDialogues?.ToList(),
+        workshop.Relationships.People
+            .Select(p => new SavedRelationship(
+                p, workshop.Relationships.GetFriendship(p), workshop.Relationships.GetLastPickupDay(p)))
+            .ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -53,6 +57,12 @@ public static class SaveGameMapper
 
             for (var i = 0; i < saved.MissedPickups; i++)
                 droppedOff.RecordMissedPickup();
+        }
+
+        foreach (var saved in save.Relationships ?? [])
+        {
+            workshop.Relationships.ChangeFriendship(saved.Person, saved.Friendship);
+            workshop.Relationships.RecordPickup(saved.Person, saved.LastPickupDay);
         }
 
         return workshop;

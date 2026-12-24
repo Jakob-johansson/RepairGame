@@ -218,7 +218,7 @@ public partial class BenchView : Node2D
 
 		SelectJob(selected);
 
-		if (selected.CustomerName == IngaStory.CustomerName
+		if (IsTutorialJob(selected)
 			&& Session.Dialogues.FindById("tutorial_bench", Session.SeenDialogues) is { } introduction)
 		{
 			var dialogueBox = new DialogueBox();
@@ -941,13 +941,17 @@ public partial class BenchView : Node2D
 		!component.IsTested ? ("?", "#6e6559") :
 		component.IsBroken ? ("Broken", "#b8453a") : ("OK", "#4a7c44");
 
+	private static bool IsTutorialJob(RepairJob job) =>
+		job.CustomerName == IngaStory.CustomerName
+		&& !Session.SeenDialogues.Contains(IngaStory.PickupDialogue);
+
 	private string BuildHint()
 	{
 		var assembly = Device.Assembly;
 		var nothingBroken = Device.Components.All(c => !c.IsBroken);
 
-		// Inga's phone is the tutorial, so every step is spelled out. Later repairs only get a nudge.
-		if (_bench.Job.CustomerName == IngaStory.CustomerName)
+		// Inga's first repair is the tutorial, so every step is spelled out. Later repairs only get a nudge.
+		if (IsTutorialJob(_bench.Job))
 		{
 			var step = RepairGuide.NextStep(Device, type => _bench.GetStock(type) > 0);
 			return step.Tool is { } tool

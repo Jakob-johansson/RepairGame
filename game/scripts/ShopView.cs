@@ -131,9 +131,14 @@ public partial class ShopView : Node2D
             : day.NextCustomer is { IsPickup: false } ? DialogueMoment.NewJob
             : null;
 
-        var dialogue = moment is { } now
-            ? Session.Dialogues.FindForCustomer(day.NextCustomer!.Job.CustomerName, now, Session.SeenDialogues)
-            : null;
+        Dialogue? dialogue = null;
+        if (moment is { } now && day.NextCustomer is { } customer && customer != Session.LastTalkedTo)
+        {
+            var name = customer.Job.CustomerName;
+            dialogue = Session.Dialogues.FindForCustomer(
+                name, now, Session.SeenDialogues, Session.Workshop.Relationships.GetFriendship(name));
+            Session.LastTalkedTo = customer;
+        }
 
         if (dialogue is null)
             _counterPanel.Open(Session.Day);

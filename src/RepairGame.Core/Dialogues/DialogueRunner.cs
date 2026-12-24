@@ -1,22 +1,23 @@
 namespace RepairGame.Core.Dialogues;
 
-/// <summary>Steps through a dialogue one line at a time.</summary>
+/// <summary>Steps through a dialogue one line at a time, and waits when the player has to answer.</summary>
 public class DialogueRunner
 {
-    private readonly Dialogue _dialogue;
     private int _index;
+    private DialogueLine? _reply;
 
-    public string DialogueId => _dialogue.Id;
-    public bool IsFinished => _index >= _dialogue.Lines.Count;
-    public bool IsLastLine => _index == _dialogue.Lines.Count - 1;
+    public Dialogue Dialogue { get; }
+    public bool IsFinished => _index >= Dialogue.Lines.Count;
+    public bool IsWaitingForChoice => !IsFinished && CurrentLine.Choices is { Count: > 0 };
+    public bool IsLastLine => _index == Dialogue.Lines.Count - 1 && !IsWaitingForChoice;
 
     public DialogueLine CurrentLine => IsFinished
         ? throw new InvalidOperationException("The dialogue is finished.")
-        : _dialogue.Lines[_index];
+        : _reply ?? Dialogue.Lines[_index];
 
     public DialogueRunner(Dialogue dialogue)
     {
-        _dialogue = dialogue;
+        Dialogue = dialogue;
     }
 
     public void Advance()
@@ -24,6 +25,28 @@ public class DialogueRunner
         if (IsFinished)
             throw new InvalidOperationException("The dialogue is finished.");
 
+        if (IsWaitingForChoice)
+            throw new InvalidOperationException("The player has to answer first.");
+
+        _reply = null;
         _index++;
+    }
+
+    /// <summary>Answers the current line. The speaker's reply becomes the new current line.</summary>
+    public DialogueChoice Choose(int index)
+    {
+        if (!IsWaitingForChoice)
+            throw new InvalidOperationException("There is nothing to answer.");
+
+        var choice = CurrentLine.Choices![index];
+        _reply = new DialogueLine(CurrentLine.Speaker, choice.Reply);
+        return choice;
+    }
+
+    /// <summary>Skips ahead to the next question, or to the end.</summary>
+    public void Skip()
+    {
+        while (!IsFinished && !IsWaitingForChoice)
+            Advance();
     }
 }

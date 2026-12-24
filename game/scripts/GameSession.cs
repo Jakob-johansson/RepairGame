@@ -60,6 +60,9 @@ public partial class GameSession : Node
     /// <summary>Ids of the dialogues the player has already had.</summary>
     public HashSet<string> SeenDialogues { get; } = new();
 
+    /// <summary>The last customer who said something, so nobody repeats themselves on the same visit.</summary>
+    public WaitingCustomer? LastTalkedTo { get; set; }
+
     /// <summary>True while someone is talking, so nobody loses patience in the middle of a conversation.</summary>
     public bool IsClockPaused { get; set; }
 
@@ -120,8 +123,8 @@ public partial class GameSession : Node
     /// <summary>Turns the sign on the door. From now on time passes and customers come in.</summary>
     public void OpenShop()
     {
-        var ingasJob = IngaStory.ShouldVisit(Workshop, SeenDialogues)
-            ? IngaStory.CreateJob(_priceList, Workshop.PriceMultiplier)
+        var ingasJob = IngaStory.ShouldVisit(Workshop, DayNumber, SeenDialogues)
+            ? IngaStory.CreateJob(_priceList, Workshop.PriceMultiplier, SeenDialogues)
             : null;
 
         Day.OpenShop(ingasJob);
