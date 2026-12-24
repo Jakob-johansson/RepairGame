@@ -1,7 +1,9 @@
+using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Story;
 
@@ -10,6 +12,8 @@ public static class IngaStory
 {
     public const string CustomerName = "Grandma Inga";
     public const int DaysBetweenVisits = 2;
+
+    public const string FirstVisitDialogue = "inga_first_visit";
 
     public const string PickupDialogue = "inga_pickup";
     public const string SecondPickupDialogue = "inga_second_pickup";
@@ -30,6 +34,15 @@ public static class IngaStory
         return !seenDialogues.Contains(PickupDialogue)
             || dayNumber >= workshop.Relationships.GetLastPickupDay(CustomerName) + DaysBetweenVisits;
     }
+
+    /// <summary>
+    /// She sits on the bench by the park, once the player knows her.
+    /// Not on mornings when she is on her way to the shop.
+    /// </summary>
+    public static bool IsInTown(WorkDay day, Workshop workshop, IReadOnlySet<string> seenDialogues) =>
+        seenDialogues.Contains(FirstVisitDialogue)
+        && (TownHours.IsEvening(day)
+            || TownHours.IsMorning(day) && !ShouldVisit(workshop, day.DayNumber, seenDialogues));
 
     /// <summary>Always the same old phone, but a new problem each time.</summary>
     public static RepairJob CreateJob(PriceList priceList, double priceMultiplier, IReadOnlySet<string> seenDialogues)

@@ -21,7 +21,7 @@ public class Relationships
     /// <summary>The last day this person picked up a repaired device, or 0.</summary>
     public int GetLastPickupDay(string person) => _lastPickupDay.GetValueOrDefault(person);
 
-    internal void RecordPickup(string person, int day) => _lastPickupDay[person] = day;
+    public void RecordPickup(string person, int day) => _lastPickupDay[person] = day;
 
     public string Describe(string person) => GetFriendship(person) switch
     {

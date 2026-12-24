@@ -56,7 +56,7 @@ A cross-section of the shop, like a dollhouse. The player walks left and right b
 - **Storage room** at the back – its own scene where deliveries are unpacked onto the shelf
 - HUD at the top: clock, day, cash and reputation
 
-Side view was chosen over top-down because movement is simpler (left/right), fewer sprite directions are needed, and the shop can grow sideways with new rooms.
+Side view was chosen over top-down because movement is simpler (left/right), fewer sprite directions are needed, and the shop can grow sideways with new rooms. Only the town is seen from above.
 
 ### 2. Repair bench (close-up scene)
 
@@ -125,6 +125,8 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 - [x] Drop-off with promised pickup times, repair shelf, pickups and quick fixes (lint in the charging port)
 - [x] Repair services unlock by day, reputation and upgrades
 - [x] Cozy UI theme (dark wood panels, warm buttons, pixel font)
+- [x] Main Street seen from above, with a notice board, Inga on her bench and Sune's umbrella shop in the alley
+- [x] Weekdays (day 1 is a Monday)
 
 ## Roadmap (next steps)
 
@@ -162,7 +164,12 @@ If this thread feels good, the whole vision holds.
 
 ### 5. Main Street and the café
 
-The first place outside the shop. A street scene with the shop entrance and a café where some townspeople can be met.
+The first place outside the shop. The street is done, and the café, market hall and park are there with closed doors. Reasons to go out:
+
+- **Sune** sells broken phones that change from day to day (next step), to repair and sell in the shop
+- **The notice board** gets small jobs, like finding a cheap phone for someone's son
+- **Inga** and later others can be talked to once a day
+- The café, market hall and park open one at a time
 
 ### Later
 
@@ -361,6 +368,7 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 ## Decisions
 
+- **The town is open before and after work.** The clock stands still there, so no customers are missed. Sune is only in on Tuesday, Thursday and Saturday evenings, and his umbrellas are a front.
 - **Dad is retired, with a secret.** He is alive and has handed over the shop, but there is something he doesn't talk about. A red thread without making the game dark, and dad can visit the shop. First clue: he used to buy phones from Sune every Thursday, and then stopped.
 - **Friendship grows through dialogue choices.** Rude answers only delay the story, they never lock it.
 - **No fixed repair durations.** An earlier plan gave each repair a fixed time (e.g. screen = 40 min) while the player clicked a single button. It was dropped in favour of hands-on procedures.

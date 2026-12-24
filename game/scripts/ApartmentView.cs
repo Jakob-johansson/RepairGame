@@ -15,9 +15,6 @@ public partial class ApartmentView : Node2D
 	private const float ComputerX = 640f;
 	private const float BedX = 920f;
 
-	private static readonly Color DayWindow = new("#8ec5e8");
-	private static readonly Color NightWindow = new("#1d2a4a");
-
 	// Dad's notes. One new page unlocks each day.
 	private static readonly string[] NotebookPages =
 	{
@@ -52,7 +49,7 @@ public partial class ApartmentView : Node2D
 	private Label _notebookText = null!;
 	private Button _prevPageButton = null!;
 	private Button _nextPageButton = null!;
-	private ColorRect _window = null!;
+	private RoomWindow _window = null!;
 	private Interaction[] _interactions = null!;
 	private int _page;
 
@@ -83,7 +80,7 @@ public partial class ApartmentView : Node2D
 		_journalPanel = new JournalPanel();
 		_hud.AddChild(_journalPanel);
 
-		_dialogueBox = new DialogueBox();
+		_dialogueBox = new DialogueBox { AtTop = true };
 		_hud.AddChild(_dialogueBox);
 
 		_interactions = new[]
@@ -107,6 +104,7 @@ public partial class ApartmentView : Node2D
 	{
 		if (IsPanelOpen || Session.IsTransitioning)
 		{
+			_player.StandStill();
 			_player.SetPrompt("");
 		}
 		else
@@ -118,7 +116,7 @@ public partial class ApartmentView : Node2D
 			_player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
 		}
 
-		_window.Color = Session.Day.IsOver ? NightWindow : DayWindow;
+		_window.IsNight = Session.Day.IsOver;
 		_hud.Refresh(BuildHint());
 	}
 
@@ -203,32 +201,40 @@ public partial class ApartmentView : Node2D
 
 	private void BuildRoom()
 	{
-		AddRect(new Vector2(0, 80), new Vector2(1152, 440), new Color("#6b5a4a"));    // walls
-		AddRect(new Vector2(0, 520), new Vector2(1152, 40), new Color("#4a3628"));    // floor
-		AddRect(new Vector2(0, 500), new Vector2(1152, 20), new Color("#5a4636"));    // skirting board
+		var room = new PixelCanvas();
+		AddChild(room);
 
-		AddRect(new Vector2(100, 340), new Vector2(90, 180), new Color("#8a6a4a"));   // door to the stairs
+		room.Wall(0, 80, 1152, 440, "#b79f80", "#875535");
+		room.Floor(0, 520, 1152, 40, "#a66e43");
+		room.Door(105, 340, 80, 180, "#a66e43");
 
-		_window = UiFactory.CreateRect(new Vector2(500, 180), new Vector2(200, 130), DayWindow);
+		room.BarePatch(30, 150, 90, 70).BarePatch(1040, 220, 96, 72);
+		room.Picture(270, 210, 80, 60);
+		room.Picture(790, 220, 64, 48);
+		room.Plant(300, 520);
+
+		// The little shelf with Dad's notebook on top.
+		room.Wood(368, 440, 116, 80, "#a66e43").Inset(378, 452, 96, 28, "#4a3025").Inset(378, 486, 96, 28, "#4a3025");
+		foreach (var (x, color) in new[] { (384, "#a00a0a"), (394, "#196f0d"), (404, "#a67c09"), (420, "#3b6e9e"), (430, "#6d4a72") })
+			room.Box(x, 456, 10, 24, color);
+		room.Box(400, 424, 48, 16, "#c9a66b").Rect(408, 428, 32, 4, "#f0e2c2");
+
+		// The computer desk.
+		room.Wood(596, 468, 100, 52, "#875535").Wood(588, 460, 116, 12, "#a66e43");
+		room.Computer(618, 406).Box(680, 444, 14, 16, "#e8dcc8");
+
+		// The bed.
+		room.Wood(1012, 396, 20, 124, "#875535").Wood(824, 440, 16, 80, "#875535");
+		room.Wood(836, 476, 180, 32, "#a66e43").Box(836, 452, 180, 28, "#e8dcc8");
+		room.Box(836, 448, 124, 40, "#305e8a").Rect(852, 460, 8, 8, "#6296c4").Rect(884, 468, 8, 8, "#6296c4").Rect(916, 460, 8, 8, "#6296c4");
+		room.Box(964, 436, 48, 24, "#f5ecdc");
+
+		_window = new RoomWindow(new Vector2(500, 180), new Vector2(200, 128));
 		AddChild(_window);
-		AddRect(new Vector2(596, 180), new Vector2(8, 130), new Color("#4a3628"));    // window cross
-		AddRect(new Vector2(500, 241), new Vector2(200, 8), new Color("#4a3628"));
-		AddRect(new Vector2(490, 310), new Vector2(220, 10), new Color("#5a4636"));   // window sill
 
-		AddRect(new Vector2(370, 440), new Vector2(110, 80), new Color("#7a5c3e"));   // small shelf
-		AddRect(new Vector2(395, 425), new Vector2(40, 15), new Color("#c9a66b"));    // Dad's notebook
-
-		AddRect(new Vector2(590, 460), new Vector2(110, 60), new Color("#5a4a3a"));   // computer desk
-		AddRect(new Vector2(615, 420), new Vector2(50, 36), new Color("#2b2f3a"));    // monitor
-
-		AddRect(new Vector2(840, 450), new Vector2(180, 70), new Color("#7d4e57"));   // bed
-		AddRect(new Vector2(840, 430), new Vector2(50, 25), new Color("#e8dcc8"));    // pillow
-		AddRect(new Vector2(1010, 400), new Vector2(14, 120), new Color("#5a4636"));  // headboard
-
-		AddLabel("Stairs down", new Vector2(95, 315));
-		AddLabel("Dad's notebook", new Vector2(360, 400));
-		AddLabel("Computer", new Vector2(605, 395));
-		AddLabel("Bed", new Vector2(910, 405));
+		var lamps = new PixelCanvas();
+		AddChild(lamps);
+		lamps.Lamp(430, 96, 520).Lamp(890, 96, 520);
 	}
 
 	private void BuildNotebookPanel()
@@ -281,15 +287,5 @@ public partial class ApartmentView : Node2D
 		var closeButton = new Button { Text = "Close (E)", FocusMode = Control.FocusModeEnum.None };
 		closeButton.Pressed += ClosePanels;
 		buttons.AddChild(closeButton);
-	}
-
-	private void AddRect(Vector2 position, Vector2 size, Color color) =>
-		AddChild(UiFactory.CreateRect(position, size, color));
-
-	private void AddLabel(string text, Vector2 position)
-	{
-		var label = UiFactory.CreateLabel(text, 14);
-		label.Position = position;
-		AddChild(label);
 	}
 }

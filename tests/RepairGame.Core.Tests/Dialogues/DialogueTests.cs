@@ -126,6 +126,9 @@ public class DialogueTests
         var choices = lines.SelectMany(l => l.Choices ?? []).ToList();
         Assert.All(lines.Select(l => l.Text).Concat(choices.Select(c => c.Reply)), text => Assert.InRange(text.Length, 1, 150));
         Assert.All(choices, c => Assert.InRange(c.Text.Length, 1, 50));
+
+        // The pixel font lacks some letters, like long dashes and a proper é.
+        Assert.All(lines.Select(l => l.Text).Concat(choices.Select(c => c.Text + c.Reply)), text => Assert.All(text, c => Assert.True(char.IsAscii(c), text)));
         Assert.All(lines, l => Assert.InRange(l.Choices?.Count ?? 0, 0, 3));
     }
 }

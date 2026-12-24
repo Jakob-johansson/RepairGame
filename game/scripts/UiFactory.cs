@@ -29,6 +29,13 @@ public static class UiFactory
 
     public static int ToPixelFontSize(int requested) => requested >= 24 ? 64 : 32;
 
+    /// <summary>A dark edge around the letters, for text that floats over the world.</summary>
+    public static void AddOutline(Label label)
+    {
+        label.AddThemeColorOverride("font_outline_color", new Color("#261a0e"));
+        label.AddThemeConstantOverride("outline_size", 8);
+    }
+
     public static Label CreateLabel(string text = "", int fontSize = 16)
     {
         var label = new Label { Text = text };

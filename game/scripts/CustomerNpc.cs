@@ -6,11 +6,7 @@ public partial class CustomerNpc : Node2D
     private const float BarWidth = 40f;
     private const float ExitX = -80f;
 
-    private static readonly Color[] ShirtColors =
-    {
-       new("#4f7cac"), new("#c0504d"), new("#9bbb59"), new("#8064a2"), new("#f79646")
-    };
-
+    private CharacterSprite _sprite = null!;
     private ColorRect _patienceBar = null!;
     private ColorRect _patienceFill = null!;
     private Label _moodLabel = null!;
@@ -19,15 +15,17 @@ public partial class CustomerNpc : Node2D
 
     public string CustomerName { get; set; } = "";
 
+    /// <summary>Shown after the name, for example "(pickup)".</summary>
+    public string Note { get; set; } = "";
+
     public override void _Ready()
     {
         _targetX = Position.X;
 
-        var shirt = ShirtColors[GD.RandRange(0, ShirtColors.Length - 1)];
-        AddChild(CreateRect(new Vector2(-15, -60), new Vector2(30, 60), shirt));
-        AddChild(CreateRect(new Vector2(-12, -86), new Vector2(24, 24), new Color("#e0b48a")));
+        _sprite = new CharacterSprite(CharacterLook.For(CustomerName), inTown: false);
+        AddChild(_sprite);
 
-        _patienceBar = CreateRect(new Vector2(-BarWidth / 2, -100), new Vector2(BarWidth, 6), new Color(0, 0, 0, 0.6f));
+        _patienceBar = CreateRect(new Vector2(-BarWidth / 2, -112), new Vector2(BarWidth, 6), new Color(0, 0, 0, 0.6f));
         AddChild(_patienceBar);
 
         _patienceFill = CreateRect(Vector2.Zero, new Vector2(BarWidth, 6), Colors.Green);
@@ -35,15 +33,16 @@ public partial class CustomerNpc : Node2D
 
         var nameLabel = new Label
         {
-            Text = CustomerName,
-            Position = new Vector2(-100, -126),
+            Text = $"{CustomerName} {Note}".Trim(),
+            Position = new Vector2(-100, -144),
             Size = new Vector2(200, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
         nameLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(12));
+        UiFactory.AddOutline(nameLabel);
         AddChild(nameLabel);
 
-        _moodLabel = new Label { Position = new Vector2(14, -112), Visible = false };
+        _moodLabel = new Label { Position = new Vector2(28, -112), Visible = false };
         _moodLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(20));
         AddChild(_moodLabel);
     }
@@ -51,6 +50,7 @@ public partial class CustomerNpc : Node2D
     public override void _Process(double delta)
     {
         var x = Mathf.MoveToward(Position.X, _targetX, WalkSpeed * (float)delta);
+        _sprite.Animate(new Vector2(x - Position.X, 0), delta);
         Position = new Vector2(x, Position.Y);
 
         if (_isLeaving && Mathf.IsEqualApprox(x, _targetX))
