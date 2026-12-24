@@ -1,4 +1,4 @@
-"""Tools and devices for the bench in the evening style.
+"""Tools and devices for the bench.
 
 Every phone model has its own folder, phones/<model id>/, where all parts share a 100x200 canvas. The game reads the
 place of each part from its picture, so a part can be moved or reshaped here without changing any code.
@@ -323,120 +323,258 @@ def big_devices():
 RED, DARK = "#c0505c", "#3a3556"
 
 
-def rod(c, x, y, h, widths, fill):
-    """Something round and upright. widths is the thickness from top to bottom, the light comes from the left."""
+def tone(fill, level):
+    """Lighter tones go towards the warm lamp and darker ones towards the purple of the shadows."""
+    return mix(fill, "#ffeed2", min(level, 0.9)) if level > 0 else mix(fill, "#191230", min(-level, 0.9))
+
+
+def round_tone(fill, t, gloss):
+    """The colour across something round, where t goes from the lit side (0) to the dark side (1)."""
+    steps = ((0.10, -0.12), (0.20, 0.16), (0.36, 0.34 * gloss + 0.12), (0.52, 0.10), (0.68, -0.06), (0.82, -0.26), (0.93, -0.44), (2, -0.28))
+    return tone(fill, next(level for end, level in steps if t < end))
+
+
+def turned(c, x, profile, fill, gloss=1.0):
+    """Something round and upright, like from a lathe. profile is (y, half the width) from top to bottom."""
     fill = color(fill)
-    for i in range(h):
-        w = widths[min(len(widths) - 1, i * len(widths) // h)]
-        a = x - w // 2
-        c.r(a - 1, y + i, w + 2, 1, LINE)
-        for k in range(w):
-            t = k / max(1, w - 1)
-            c.dot(a + k, y + i, shade(fill, 0.34 if 0.12 < t < 0.38 else 0.05 if t <= 0.62 else -0.22 if t < 0.85 else -0.38))
+    for (y0, r0), (y1, r1) in zip(profile, profile[1:]):
+        for y in range(y0, y1):
+            r = r0 + (r1 - r0) * (y - y0) / (y1 - y0)
+            a, b = round(x - r), round(x + r)
+            for xx in range(a, b):
+                c.dot(xx, y, round_tone(fill, (xx - a + 0.5) / max(1, b - a), gloss))
     return c
 
 
-def cap(c):
-    """Closes the outline at the top and bottom."""
+def rings(c, x, half, ys, fill):
+    """Grooves in a grip: a dark line with a light edge below it."""
+    for y in ys:
+        for xx in range(round(x - half), round(x + half)):
+            old = c.px[y][xx][:3]
+            c.dot(xx, y, tone(color(fill), -0.6))
+            c.dot(xx, y + 1, tone(old, 0.16))
+    return c
+
+
+def lay_down(tall):
+    """Drawn upright and laid down with the top to the left. The light still comes from above."""
+    flat = Canvas(tall.h, tall.w)
+    for y in range(tall.h):
+        for x in range(tall.w):
+            flat.px[x][y] = tall.px[y][x]
+    return flat
+
+
+def finish(c, name):
     c.outline(LINE)
-    return c
+    save(c, f"tools/{name}")
+
+
+def pry_pick():
+    """An opening pick: a rounded triangle of hard plastic with a thin, worn edge at the tip."""
+    c = Canvas(32, 40)
+    corners, radius = ((8.5, 9.5), (23.5, 9.5), (16, 32)), 5.2
+
+    def depth(x, y):
+        """How far inside the edge a point is. The corners are round because the edge is moved out from a small triangle."""
+        inside, nearest = True, 99.0
+        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+            dx, dy = bx - ax, by - ay
+            if dx * (y - ay) - dy * (x - ax) < 0:
+                inside = False
+            t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+            nearest = min(nearest, math.hypot(x - ax - t * dx, y - ay - t * dy))
+        return radius + nearest if inside else radius - nearest
+
+    body = color("#2fa99b")
+    for y in range(40):
+        for x in range(32):
+            d = depth(x + 0.5, y + 0.5)
+            if d <= 0:
+                continue
+            slope = (depth(x + 1.5, y + 1.5) - depth(x - 0.5, y - 0.5)) / 2.9    # above 0 at the edges that face the lamp
+            if d < 2.2:
+                level = 0.5 * slope if slope > 0 else 0.42 * slope
+            else:
+                level = 0.16 - y * 0.009 + (0.10 if slope > 0.3 else 0)
+            c.dot(x, y, tone(body, level))
+
+    # The grip that is pressed into it, and a reflection across the plastic.
+    for row, y in enumerate((12, 15, 18, 21)):
+        half = 6 - row * 1.5
+        for x in range(round(16 - half), round(16 + half) + 1, 3):
+            c.dot(x, y, tone(body, -0.45)).dot(x, y + 1, tone(body, 0.42))
+    c.line([(7, 8), (11, 6)], "#d4fff0").line([(6, 11), (9, 19)], tone(body, 0.62)).line([(14, 32), (15, 34)], tone(body, 0.7))
+    finish(c, "pry_pick")
+
+
+def screwdriver():
+    c = Canvas(24, 110)
+    turned(c, 12, [(3, 1), (6, 1.5), (9, 1.5), (42, 1.5)], "#b9b7cf")
+    turned(c, 12, [(40, 2.5), (43, 4), (47, 4)], GOLD)
+    turned(c, 12, [(47, 5), (50, 7), (54, 7), (57, 5.5), (60, 5.5)], RED)
+    turned(c, 12, [(60, 5.5), (64, 6.5), (80, 7), (92, 6.5), (94, 6)], "#3d3860", 0.6)
+    turned(c, 12, [(94, 6), (97, 8), (103, 8), (106, 6.5), (107, 5)], RED)
+    rings(c, 12, 6, range(65, 91, 4), "#3d3860")
+    c.r(5, 98, 1, 4, "#ffd0c4").r(6, 49, 1, 3, "#ffd0c4")
+    finish(c, "screwdriver")
+
+
+def spudger():
+    """A nylon stick with a flat end to lift with and a point for the small cables."""
+    c = Canvas(16, 110)
+    nylon = "#575089"
+    turned(c, 8, [(3, 5), (5, 6), (10, 6), (20, 4), (30, 3), (84, 3), (98, 2), (106, 1), (107, 1)], nylon, 0.7)
+    c.r(3, 4, 9, 2, tone(color(nylon), 0.5)).r(3, 6, 9, 1, tone(color(nylon), -0.3))     # worn thin at the end
+    rings(c, 8, 3, range(46, 72, 4), nylon)
+    c.r(5, 36, 6, 5, "#e0a848").r(5, 36, 6, 1, "#f8d88c").r(5, 40, 6, 1, "#9a6a34").r(10, 37, 1, 3, "#b07c38")
+    finish(c, "spudger")
+
+
+def tweezers():
+    c = Canvas(24, 110)
+
+    def bow(y):
+        """How far each arm is from the middle: together at the top, wide at the grip and a fine point at the end."""
+        return 1.5 + 5.8 * math.sin(math.pi * min(1, max(0, (y - 12) / 94))) ** 0.8
+
+    steel = color("#aaa7c6")
+    for y in range(12, 107):
+        middle, half = bow(y), 2.0 if y < 78 else max(0.6, 2.0 - (y - 78) * 0.05)
+        for side in (-1, 1):
+            a, b = round(12 + side * middle - half), round(12 + side * middle + half)
+            for x in range(a, max(a + 1, b)):
+                t = (x - a + 0.5) / max(1, b - a)
+                c.dot(x, y, tone(steel, (0.5 if t < 0.35 else 0.12 if t < 0.7 else -0.25) - (0.24 if side > 0 else 0)))
+            if 46 <= y < 68:                                    # soft grips
+                for x in range(a, b):
+                    c.dot(x, y, tone(color("#7a5fc0"), (0.3 if x == a else -0.1) - (0.35 if y % 4 == 0 else 0)))
+    turned(c, 12, [(3, 3), (5, 4), (16, 4), (19, 3)], "#7a5fc0")
+    c.r(9, 9, 7, 1, tone(color("#7a5fc0"), -0.45)).r(9, 12, 7, 1, tone(color("#7a5fc0"), -0.45))
+    finish(c, "tweezers")
+
+
+def glue():
+    c = Canvas(36, 70)
+    turned(c, 18, [(2, 1), (4, 1.5), (9, 2.5), (12, 3)], "#e4e0f0")
+    turned(c, 18, [(12, 6), (13, 7), (18, 7)], "#c9c5dc")
+    for x in range(12, 25, 2):
+        c.r(x, 13, 1, 4, "#8d88a8")
+    tube = color("#e2a63e")
+    for y in range(18, 60):                                     # round at the shoulders and flat at the fold
+        part = (y - 18) / 41
+        half = 8 + 6.5 * min(1, part * 1.5) - max(0, 2 - (y - 18)) * 1.5
+        a, b = round(18 - half), round(18 + half)
+        for x in range(a, b):
+            t = (x - a + 0.5) / (b - a)
+            c.dot(x, y, tone(round_tone(tube, t, 0.8), 0 if t < 0.5 else -0.1 * part))
+    for y in range(50, 56):
+        for x in range(4, 32):
+            c.dot(x, y, round_tone(color(RED), (x - 4) / 28, 0.8))
+    c.b(9, 24, 18, 23, "#2a2542")
+    for i, word in enumerate(("GL", "UE")):
+        c.text(14, 27 + i * 9, word, "#f8ecd4")
+    c.r(3, 60, 30, 7, "#a9a6c4").r(3, 60, 30, 1, "#dcd9ee").r(3, 63, 30, 1, "#77738f").r(3, 64, 30, 1, "#c4c1da")
+    for x in range(5, 32, 4):
+        c.r(x, 65, 2, 2, "#77738f")
+    c.r(6, 34, 1, 12, "#fff0c0").r(7, 28, 1, 4, "#fff0c0")
+    finish(c, "glue")
+
+
+def brush():
+    c = Canvas(22, 76)
+    for x in range(5, 17):                                      # every hair has its own length
+        top = (4, 2, 3, 1, 2, 1, 2, 1, 3, 2, 3, 5)[x - 5]
+        spread = 1 if x in (5, 16) else 0
+        c.r(x, top + spread, 1, 17 - top, ("#fff2d4", "#ecdcba", "#cdb88e", "#ecdcba")[x % 4])
+        c.dot(x, 16, "#a88e66")
+    turned(c, 11, [(17, 6), (21, 6), (29, 4.5), (31, 4.5)], GOLD)
+    rings(c, 11, 5, (20, 26), "#7a5228")
+    turned(c, 11, [(31, 4), (35, 5), (44, 5.5), (62, 4), (70, 3.5), (73, 2.5), (74, 2)], "#b0643e")
+    for x, y, length in ((9, 38, 8), (12, 44, 10), (10, 52, 6), (13, 58, 6)):
+        c.r(x, y, 1, length, tone(color("#b0643e"), -0.2))
+    c.r(10, 67, 2, 2, LINE)
+    c = lay_down(c)
+    finish(c, "brush")
+
+
+def heat_gun():
+    """The handle of a hot air station: a steel nozzle that has turned blue and gold from the heat, and a soft grip."""
+    c = Canvas(40, 96)
+    body, steel = "#443e6c", color("#b4b0c8")
+    turned(c, 20, [(3, 5), (5, 5.5), (18, 5.5)], steel)
+    for y in range(3, 18):                                      # colours of heated steel
+        heat = ("#ffd27a", "#ff9c50", "#d06a5c", "#8a62a8", "#6c86c0")[min(4, (y - 3) // 3)]
+        for x in range(40):
+            if c.px[y][x][3]:
+                c.dot(x, y, mix(c.px[y][x], heat, 0.62 - (y - 3) * 0.022))
+    c.r(16, 3, 8, 1, "#fff0c0")
+    turned(c, 20, [(18, 7), (20, 8.5), (25, 8.5), (27, 8)], "#8e8aa8")
+    for x in range(13, 28, 3):
+        c.r(x, 21, 1, 4, LINE)
+    turned(c, 20, [(27, 8), (31, 10), (48, 10.5), (70, 9.5), (84, 8), (87, 6)], body, 0.7)
+    rings(c, 20, 9, range(66, 82, 4), body)
+    turned(c, 20, [(87, 4), (90, 3.5), (93, 3)], "#2c2848", 0.5)
+    turned(c, 20, [(33, 10), (36, 10.4)], "#e0a848")
+    c = lay_down(c)
+    c.b(43, 15, 14, 9, RED).r(45, 17, 8, 1, "#ffc4b4").r(45, 21, 10, 1, tone(color(RED), -0.4))
+    c.r(61, 17, 4, 4, LINE).r(62, 18, 2, 2, "#8df0a8")
+    finish(c, "heat_gun")
+
+
+def multimeter():
+    """The game writes on the display, so its place must stay the same, see MeterDisplayArea."""
+    c = Canvas(100, 160)
+    rubber = color("#e0953c")
+    slab(c, 1, 1, 98, 158, 10, LINE)
+    slab(c, 2, 2, 96, 156, 9, tone(rubber, -0.42))
+    slab(c, 2, 2, 95, 154, 9, tone(rubber, 0.42))
+    slab(c, 3, 3, 94, 153, 8, rubber)
+    c.r(94, 14, 2, 132, tone(rubber, -0.2))
+    for y in (26, 32, 38, 112, 118, 124):                       # ribs to hold it by
+        for x in (3, 93):
+            c.r(x, y, 4, 2, tone(rubber, -0.34)).r(x, y + 2, 4, 1, tone(rubber, 0.3))
+    slab(c, 7, 6, 86, 148, 6, LINE)
+    slab(c, 8, 7, 84, 146, 5, "#5b5485")
+    slab(c, 8, 8, 84, 145, 5, "#37325a")
+    for x, y in ((12, 148), (86, 148)):
+        c.r(x, y, 3, 3, LINE).r(x, y, 2, 2, "#8d88a8")
+
+    c.r(9, 10, 82, 38, LINE).grad(10, 12, 80, 34, ("#a2c094", "#b6d0a4"))
+    c.r(10, 11, 80, 2, "#6d8a6c").r(10, 12, 2, 34, "#86a47e").r(12, 45, 78, 2, "#d6e8c0")
+    c.r(14, 41, 1, 3, "#7f9c78")
+    for i in range(18):                                         # the small scale below the numbers
+        c.r(14 + i * 4, 42 if i % 3 else 41, 1, 2 if i % 3 else 3, "#7f9c78")
+    for x, fill in ((14, "#e8b048"), (40, "#77719a"), (66, "#77719a")):
+        c.b(x, 53, 20, 9, fill).r(x + 7, 57, 6, 1, tone(color(fill), -0.5))
+
+    c.oval(50, 93, 27, 27, "#241f42").oval(50, 92, 26, 26, LINE).oval(50, 92, 25, 25, "#4a4476")
+    for i in range(24):
+        a = i * math.tau / 24
+        x, y = round(50 + math.cos(a) * 21.5), round(92 + math.sin(a) * 21.5)
+        if i % 2:
+            c.dot(x, y, "#8d88b0")
+        else:
+            c.r(x - 1, y - 1, 2, 2, "#ff8a72" if i % 6 == 0 else "#ece8f8")
+    c.oval(51, 94, 16, 16, "#2a2548").oval(50, 92, 16, 16, LINE)
+    for r, level in ((15, -0.25), (14, 0.22), (13, 0.02)):
+        c.oval(50, 92, r, r, tone(color("#77719a"), level))
+    for i in range(20):                                         # the edge of the knob is ribbed
+        a = i * math.tau / 20
+        c.dot(round(50 + math.cos(a) * 14), round(92 + math.sin(a) * 14), tone(color("#77719a"), -0.4))
+    c.oval(49, 91, 9, 9, tone(color("#77719a"), 0.12))
+    c.line([(50, 92), (43, 80)], LINE, 4).line([(50, 92), (43, 80)], "#fff4e4", 2)
+
+    for x, fill in ((24, RED), (50, "#4a4476"), (76, "#4a4476")):
+        c.oval(x, 136, 9, 9, "#241f42").oval(x, 135, 8.5, 8.5, LINE).oval(x, 135, 7.5, 7.5, fill)
+        c.oval(x, 135, 5.5, 5.5, tone(color(fill), -0.3)).oval(x, 135, 3.5, 3.5, LINE)
+        c.r(x - 5, 130, 3, 1, tone(color(fill), 0.6)).r(x - 6, 131, 1, 2, tone(color(fill), 0.6))
+    save(c, "tools/multimeter")
 
 
 def tools():
-    c = Canvas(24, 110)
-    rod(c, 11, 3, 6, (1, 2, 3), "#b8b4d0"), rod(c, 11, 9, 32, (3,), "#b8b4d0"), rod(c, 11, 41, 5, (6, 8), "#d8a850")
-    rod(c, 11, 46, 10, (10, 11), RED), rod(c, 11, 56, 36, (11, 10, 10, 11), DARK), rod(c, 11, 92, 13, (12, 13, 13, 11), RED)
-    for y in range(60, 90, 4):
-        c.r(7, y, 9, 1, shade(color(DARK), -0.35))
-    c.r(5, 97, 2, 4, shade(color(RED), 0.6))
-    save(cap(c), "tools/screwdriver")
-
-    c = Canvas(16, 110)
-    rod(c, 8, 4, 5, (11, 11, 10), "#5a5480"), rod(c, 8, 9, 20, (8, 7, 6), "#5a5480"), rod(c, 8, 29, 60, (7,), "#4a4470"), rod(c, 8, 89, 16, (7, 6, 5, 3), "#5a5480")
-    for y in range(48, 70, 3):
-        c.r(5, y, 6, 1, "#2a2644")
-    c.r(5, 40, 6, 3, "#8f7ad0")
-    save(cap(c), "tools/spudger")
-
-    c = Canvas(24, 110)
-    for side in (-1, 1):
-        points = [(12 + side * 2, 10), (12 + side * 7, 44), (12 + side * 7, 60), (12 + side * 1.5, 103)]
-        c.line(points, LINE, 5)
-    for side in (-1, 1):
-        points = [(12 + side * 2, 10), (12 + side * 7, 44), (12 + side * 7, 60), (12 + side * 1.5, 103)]
-        c.line(points, "#a8a4c4" if side < 0 else "#837ea4", 3).line([(x - 1, y) for x, y in points], "#dcd8f0" if side < 0 else "#a8a4c4", 1)
-        for y in range(40, 64, 3):
-            c.r(12 + side * 7 - 1, y, 3, 1, "#56526e")
-    c.b(8, 2, 9, 12, "#8f7ad0")
-    save(cap(c), "tools/tweezers")
-
-    c = Canvas(32, 40)                                          # a pick, like the ones guitar players lose
-    for i in range(22):
-        half = 11 - max(0, 3 - i) * 1.5 - max(0, i - 6) * 0.62
-        c.r(round(16 - half), 9 + i, round(half * 2), 1, shade(color("#58a8a4"), 0.3 if i < 2 else -0.012 * i))
-    c.line([(9, 13), (12, 21)], "#c0f0e4", 2).oval(17, 17, 3.5, 3.5, "#3c7c84")
-    save(cap(c), "tools/pry_pick")
-
-    c = Canvas(36, 70)
-    rod(c, 18, 2, 8, (2, 3), "#d8d4ec"), rod(c, 18, 10, 6, (7, 11), "#d8d4ec")
-    for i in range(38):
-        w = 20 + i * 8 // 37
-        c.r(18 - w // 2 - 1, 16 + i, w + 2, 1, LINE)
-        for k in range(w):
-            t = k / w
-            c.dot(18 - w // 2 + k, 16 + i, shade(color("#d8a040"), 0.35 if 0.1 < t < 0.25 else 0 if t < 0.75 else -0.24))
-    c.b(10, 22, 16, 24, "#2c2840")
-    for i, word in enumerate(("GL", "UE")):
-        c.text(13, 26 + i * 9, word, "#f4e8d0")
-    c.r(4, 49, 28, 5, RED).r(4, 49, 28, 1, shade(color(RED), 0.3)).b(2, 55, 32, 9, "#a8a4c4")
-    for x in range(5, 32, 3):
-        c.r(x, 58, 1, 5, "#6d688c")
-    save(cap(c), "tools/glue")
-
-    def lying(w, h, parts):
-        """Drawn upright and laid down, with the light still from above."""
-        tall = Canvas(h, w)
-        for part in parts:
-            rod(tall, h // 2, *part)
-        flat = Canvas(w, h)
-        for y in range(w):
-            for x in range(h):
-                flat.px[x][y] = tall.px[y][x]
-        return flat
-
-    c = lying(76, 22, [(12, 11, (5, 7, 8), "#a8a4c4"), (23, 11, (9,), "#d8a850"), (34, 38, (8, 9, 9, 8, 7), "#a86848")])
-    for i, y in enumerate(range(7, 16)):
-        c.r(2 + (i * 5) % 3, y, 11, 1, "#e8dcc4" if i % 2 else "#b8a48c")
-    c.r(26, 7, 1, 9, "#8a6430").r(29, 7, 1, 9, "#8a6430").r(66, 10, 2, 2, LINE)
-    save(cap(c), "tools/brush")
-
-    c = lying(96, 40, [(10, 6, (9, 10), "#f0a050"), (16, 10, (12, 13), "#c86a48"), (26, 60, (15, 17, 17, 17, 16, 15, 14), DARK), (86, 5, (10, 8), "#5a5480")])
-    c.r(8, 17, 3, 6, "#ffe0a0")
-    for x in range(30, 40, 3):
-        c.r(x, 14, 1, 12, LINE)
-    c.b(46, 16, 14, 8, RED).r(49, 18, 6, 1, "#f4c0b0").r(66, 18, 3, 3, "#80e0a0").r(72, 18, 3, 3, "#56526e")
-    save(cap(c), "tools/heat_gun")
-
-    c = Canvas(100, 160)
-    slab(c, 1, 1, 98, 158, 8, LINE)
-    slab(c, 2, 2, 96, 156, 7, "#f0b85c")
-    slab(c, 3, 4, 95, 154, 7, "#a86a34")
-    slab(c, 3, 3, 93, 153, 7, "#d89040")
-    slab(c, 7, 7, 86, 146, 4, LINE)
-    slab(c, 8, 8, 84, 144, 3, "#3a3556")
-    c.r(9, 9, 82, 1, "#5c5678")
-    c.r(9, 11, 82, 36, LINE).r(10, 12, 80, 34, "#a8c49a").r(10, 12, 80, 2, "#7c9878").r(10, 12, 2, 34, "#7c9878").r(12, 44, 78, 2, "#c4dcb0")
-    for x, fill in ((14, "#e0a848"), (40, "#6d688c"), (66, "#6d688c")):
-        c.b(x, 53, 20, 9, fill)
-    c.oval(50, 92, 25, 25, LINE).oval(50, 92, 24, 24, "#4a4470")
-    for i in range(12):
-        a = i * math.tau / 12
-        c.r(round(50 + math.cos(a) * 20) - 1, round(92 + math.sin(a) * 20) - 1, 2, 2, "#f07a6c" if i % 3 == 0 else "#d8d4ec")
-    c.oval(50, 92, 15, 15, LINE).oval(50, 92, 14, 14, "#6d688c").oval(49, 90, 11, 10, "#7e789e")
-    c.line([(50, 92), (43, 80)], "#f4eef8", 2)
-    for x, fill in ((24, RED), (50, "#2a2644"), (76, "#2a2644")):
-        c.oval(x, 135, 8, 8, LINE).oval(x, 135, 7, 7, fill).oval(x, 135, 3.5, 3.5, LINE).r(x - 4, 130, 2, 2, shade(color(fill), 0.5))
-    save(c, "tools/multimeter")
+    for draw in (heat_gun, pry_pick, screwdriver, spudger, tweezers, multimeter, glue, brush):
+        draw()
 
 
 if __name__ == "__main__":

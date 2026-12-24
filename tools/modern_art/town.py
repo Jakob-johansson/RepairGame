@@ -1,5 +1,6 @@
 """Main Street, the market square and the park. One picture per time of day; the street things are pictures of their own."""
 import math
+import random
 import sys
 from multiprocessing import Pool
 
@@ -8,11 +9,44 @@ from canvas import LINE, OUT, Canvas, color, mix, shade
 WOOD, NAVY, NEON = "#96603f", "#2c2c48", "#8fd8ff"
 FRONT = 200                    # where the houses meet the pavement
 
+# Spring is how the pictures are painted. The other seasons swap exactly these colours: shadow, middle and light of the leaves, and the grass.
+SHADOWS, MIDDLES, LIGHTS = ("#2a3c4a", "#263842"), ("#40604c", "#3c5a4c", "#3d5a48"), ("#789450", "#5c7a50", "#6a8a50", "#66824c")
+SEASONS = {
+    "spring": None,
+    "summer": (("#2c4438", "#527040", "#a0ac50"), {"#46644e": "#5c7048", "#56784f": "#7a8c4c", "#3a5648": "#4c6440", "#6a8a54": "#98a454"}),
+    "autumn": (("#4a2c3c", "#a04c38", "#e09a48"), {"#46644e": "#6c6448", "#56784f": "#94784a", "#3a5648": "#5a5444", "#6a8a54": "#c08a48"}),
+    "winter": (("#48506c", "#8c9cba", "#eef2fa"), {"#46644e": "#c4d0e4", "#56784f": "#dce6f2", "#3a5648": "#a8b6d0", "#6a8a54": "#eef4fc", "#4a78a8": "#a8c4dc"})
+}
+AUTUMN_TREES = (("#4a2c3c", "#a04c38", "#e09a48"), ("#4a3038", "#b07838", "#ecc45c"), ("#442438", "#8a3438", "#cc6440"))
+SNOW, SNOW_SHADE = "#eef2fa", "#b4c2dc"
+
+
+def swaps(season):
+    if not SEASONS[season]:
+        return {}
+    (dark, mid, light), others = SEASONS[season]
+    table = {color(c): color(to) for names, to in ((SHADOWS, dark), (MIDDLES, mid), (LIGHTS, light)) for c in names}
+    return table | {color(c): color(to) for c, to in others.items()}
+
 
 class Street(Canvas):
-    def __init__(self, w, h, evening, seed):
+    def __init__(self, w, h, evening, seed, season="spring"):
         super().__init__(w, h, seed)
         self.evening = evening
+        self.season = season
+        self.swaps = swaps(season)
+
+    def r(self, x, y, w, h, c, glow=False):
+        return super().r(x, y, w, h, self.swaps.get(color(c), c) if self.swaps else c, glow)
+
+    def snow(self, x, y, w, depth=3):
+        """A layer of snow on top of something, a bit uneven at the bottom. Nothing in the other seasons."""
+        if self.season != "winter":
+            return self
+        for i in range(0, int(w), 3):
+            deep = depth + (int(x) + i * 7) % 5 // 2
+            self.r(x + i, y, min(3, w - i), deep, SNOW).r(x + i, y + deep - 1, min(3, w - i), 1, SNOW_SHADE)
+        return self
 
     def sky(self, height):
         if self.evening:
@@ -94,15 +128,20 @@ class Street(Canvas):
                 if f * 10 + i in skip:
                     continue
                 self.window(round(x + gap * (i + 0.5) - 9), top + 14 + f * 44, 18, 24, (f * 10 + i) not in dark)
+        if self.season == "winter":
+            for i in range(roof_h * 2 // 3):                           # the lowest tiles stick out
+                inset = (roof_h - i) // 2
+                self.r(x - 3 + inset, top - roof_h + i, w + 6 - inset * 2, 1, SNOW if i % 6 else SNOW_SHADE)
+            self.snow(x - 3 + roof_h // 6, top - roof_h + roof_h * 2 // 3, w + 6 - roof_h // 3, 3)
         cx = x + w - 34
-        self.b(cx, top - roof_h - 12, 13, 24, shade(wall, -0.2)).b(cx - 2, top - roof_h - 14, 17, 5, "#5a5068")
+        self.b(cx, top - roof_h - 12, 13, 24, shade(wall, -0.2)).b(cx - 2, top - roof_h - 14, 17, 5, "#5a5068").snow(cx - 1, top - roof_h - 15, 15, 2)
 
     def awning(self, x, y, w, tone, light="#e0d4d8"):
         for i in range(0, w, 8):
             c = color(tone if i // 8 % 2 == 0 else light)
             self.r(x + i, y, min(8, w - i), 11, c).r(x + i, y, min(8, w - i), 1, shade(c, 0.25)).r(x + i, y + 9, min(8, w - i), 2, shade(c, -0.2))
             self.r(x + i + 1, y + 11, min(6, w - i), 1, shade(c, -0.35))
-        self.r(x, y - 1, w, 1, LINE).r(x, y + 12, w, 5, (30, 22, 44))
+        self.r(x, y - 1, w, 1, LINE).r(x, y + 12, w, 5, (30, 22, 44)).snow(x, y - 2, w, 3)
 
     def door(self, x, w, h, tone, base=FRONT, glass=True, always=False):
         self.b(x - 3, base - h - 3, w + 6, h + 3, shade(color(tone), -0.35)).b(x, base - h, w, h, tone)
@@ -135,7 +174,13 @@ class Street(Canvas):
         self.oval(x, base, size * 0.8, 4, (32, 26, 48))
         self.b(x - 4, base - trunk - 8, 9, trunk + 9, "#5e4448").r(x - 2, base - trunk, 2, trunk, "#7a5a54")
         self.line([(x, base - trunk), (x - size // 2, base - trunk - size // 2)], "#5e4448", 3).line([(x, base - trunk), (x + size // 2, base - trunk - size // 2)], "#5e4448", 3)
+        if self.season == "autumn":                                    # every tree in its own colour, and what has fallen off below
+            old, self.swaps = self.swaps, self.swaps | dict(zip(map(color, ("#2a3c4a", "#40604c", "#789450")), map(color, AUTUMN_TREES[x // 10 % 3])))
         self.leaves(x, base - trunk - size * 0.7, size, size * 0.8, "#2a3c4a", "#40604c", "#789450")
+        if self.season == "autumn":
+            self.swaps = old
+            for i in range(14):
+                self.r(x - size + (i * 37 + x) % (size * 2), base - 2 + (i * 5) % 7, 2, 1, AUTUMN_TREES[(i + x) % 3][2])
 
     def pot(self, x, base, tone="#7a5a86", flowers=True):
         self.b(x - 8, base - 11, 17, 12, tone).b(x - 9, base - 13, 19, 4, tone).leaves(x, base - 18, 10, 6, amount=1.4)
@@ -149,7 +194,19 @@ class Street(Canvas):
         else:
             self.light(self.w * 0.2, 60, self.w, "#ffd0a0", 0.22)
             self.shine("#d8cede")
-        self.save(OUT / "town" / f"{name}_{'evening' if self.evening else 'day'}.png")
+        suffix = "" if self.season == "spring" else f"_{self.season}"
+        self.save(OUT / "town" / f"{name}_{'evening' if self.evening else 'day'}{suffix}.png")
+
+
+def fallen(c, x0, y0, x1, y1, amount):
+    """Leaves or snow on the ground. Uses its own dice, so the rest of the picture stays the same all year."""
+    dice = random.Random(5)
+    for _ in range(amount if c.season == "autumn" else amount // 2 if c.season == "winter" else 0):
+        x, y = dice.randrange(x0, x1), dice.randrange(y0, y1)
+        if c.season == "autumn":
+            c.r(x, y, 2, 1, dice.choice(AUTUMN_TREES)[dice.choice((1, 2))])
+        else:
+            c.oval(x, y, dice.randrange(4, 14), dice.randrange(1, 3), dice.choice(("#dce4f0", SNOW)))
 
 
 def sidewalk(c, road_top, road_bottom, fence):
@@ -165,6 +222,9 @@ def sidewalk(c, road_top, road_bottom, fence):
     for x in range(520, 560, 8):                                       # a crossing to the park
         c.r(x + 90, road_top + 6, 5, road_bottom - road_top - 11, "#d0c4c8")
     c.paving(0, road_bottom, c.w, fence - road_bottom, "#b8a0a0")
+    fallen(c, 0, FRONT + 6, c.w, road_top - 2, 90), fallen(c, 0, road_bottom + 3, c.w, fence - 3, 150)
+    for y in (road_top + 5, road_bottom - 8):                         # ploughed to the sides
+        c.snow(0, y, c.w, 3)
 
 
 def repair_shop(c, stage):
@@ -205,8 +265,8 @@ def repair_shop(c, stage):
     c.r(225, 192, 3, 8, LINE).r(248, 192, 3, 8, LINE)
 
 
-def main_street(evening, stage):
-    c = Street(900, 500, evening, 7)
+def main_street(evening, stage, season="spring"):
+    c = Street(900, 500, evening, 7, season)
     c.sky(150), c.skyline(150)
     for x in range(-10, 910, 32):
         c.leaves(x + c.rnd.randrange(12), 156, 24, 20 + c.rnd.randrange(8), "#2a3c4a", "#3c5a4c", "#5c7a50")
@@ -266,17 +326,20 @@ def main_street(evening, stage):
         x, y = c.rnd.randrange(900), 368 + c.rnd.randrange(130)
         c.r(x, y, 1, 3, c.rnd.choice(("#56784f", "#3a5648", "#6a8a54")))
         if c.rnd.random() < 0.07:
-            c.r(x + 2, y, 2, 2, c.rnd.choice(("#e08a9a", "#f0d090", "#e8e0f0")))
+            flower = c.rnd.choice(("#e08a9a", "#f0d090", "#e8e0f0"))
+            if season in ("spring", "summer"):
+                c.r(x + 2, y, 2, 2, flower)
     c.paving(600, 365, 50, 135, "#a8949c", 14, 8)
-    c.oval(300, 470, 190, 44, "#3a4a60").oval(300, 471, 186, 41, "#4a78a8" if not evening else "#8a5c94")
+    c.oval(300, 470, 190, 44, "#3a4a60").oval(300, 471, 186, 41, "#4a78a8" if not evening else "#b098b8" if season == "winter" else "#8a5c94")
     for _ in range(60):
-        c.r(130 + c.rnd.randrange(330), 438 + c.rnd.randrange(60), c.rnd.randrange(4, 16), 1, "#a8d0ec" if not evening else "#f0a088") if True else None
+        c.r(130 + c.rnd.randrange(330), 438 + c.rnd.randrange(60), c.rnd.randrange(4, 16), 1, "#a8d0ec" if not evening else "#f0a088")
     for x, y in ((40, 452), (150, 420), (470, 424), (560, 470), (700, 452), (790, 430), (866, 478)):
         c.tree(x, y, 28, 22)
     for x in range(0, 900, 12):
         if x < 598 or x > 645:
             c.b(x, 353, 5, 21, "#3a3a54")
     c.r(0, 358, 600, 2, "#4c4c6c").r(650, 358, 250, 2, "#4c4c6c").r(0, 368, 600, 2, "#4c4c6c").r(650, 368, 250, 2, "#4c4c6c")
+    c.snow(0, 356, 597, 1).snow(655, 356, 245, 1)
     for x in (597, 647):
         c.b(x, 340, 8, 36, "#5a5068").b(x - 1, 336, 10, 6, "#8a8498").r(x + 1, 331, 6, 5, "#ffd890", True).light(x + 4, 334, 46, "#ffb060", 0.8 if evening else 0.1)
     for x in range(20, 900, 64):
@@ -289,11 +352,11 @@ def main_street(evening, stage):
     c.finish(f"main_street_{stage}")
 
 
-def fixitfast(evening, is_open):
+def fixitfast(evening, is_open, season="spring"):
     """The chain at the end of the street. A picture of its own, because it isn't there from the beginning."""
-    c = Street(124, 208, evening, 23)
+    c = Street(124, 208, evening, 23, season)
     c.b(6, 62, 112, 138, "#c8c4d4").r(7, 63, 110, 3, "#e8e4f0").r(109, 66, 8, 132, "#a8a4b8")
-    c.b(2, 56, 120, 8, "#a8343a")
+    c.b(2, 56, 120, 8, "#a8343a").snow(3, 53, 118, 4)
     for y in (70, 72):
         c.r(7, y, 110, 1, "#a8a4b8")
     if is_open:
@@ -321,8 +384,8 @@ def fixitfast(evening, is_open):
     c.finish(f"fixitfast_{'open' if is_open else 'soon'}")
 
 
-def market(evening):
-    c = Street(700, 450, evening, 17)
+def market(evening, season="spring"):
+    c = Street(700, 450, evening, 17, season)
     c.sky(150), c.skyline(150)
     for x in range(-10, 710, 30):
         c.leaves(x, 156, 24, 20, "#2a3c4a", "#3c5a4c", "#5c7a50")
@@ -345,6 +408,7 @@ def market(evening):
     c.r(0, FRONT, 700, 5, "#7c6c78")
     c.paving(0, 250, 100, 60, "#8c7c8c", 16, 8)
     c.oval(340, 350, 150, 26, "#8c7c8c").oval(340, 350, 144, 23, "#c0a8a4").oval(340, 350, 110, 16, "#a08c94").oval(340, 350, 104, 13, "#b8a0a0")
+    fallen(c, 0, FRONT + 6, 700, 396, 220)
     c.r(0, 400, 700, 50, "#46644e").r(0, 398, 700, 3, "#7c6c78")
     for x in range(10, 700, 40):
         c.leaves(x, 410 + x % 3 * 4, 24, 10, "#2a3c4a", "#40604c", "#6a8a50")
@@ -362,26 +426,29 @@ def market(evening):
     c.finish("market")
 
 
-def park(evening):
-    """The lake, seen from the path. 576x240 like a room: people stand at y = 220."""
-    c = Street(576, 240, evening, 27)
+def park(evening, season="spring"):
+    """The lake, seen from the path. 576x284 like a room: people stand at y = 220."""
+    c = Street(576, 284, evening, 27, season)
     c.sky(120), c.skyline(118)
     if evening:
         c.oval(330, 100, 15, 15, "#ffe0a0", True)
     c.leaves(60, 116, 90, 10), c.leaves(300, 117, 170, 8), c.leaves(520, 116, 90, 10)
     top, low = ("#e08c84", "#5a4a86") if evening else ("#a8ccec", "#4a78b0")
+    if season == "winter":                                            # the ice
+        top, low = ("#d8a8b0", "#9088b4") if evening else ("#dce8f4", "#a0bcd8")
     c.grad(0, 118, 576, 70, [top, mix(top, low, 0.5), low], True)
     for _ in range(240):
         y = 119 + int(c.rnd.random() ** 1.5 * 66)
         k = 4 + (y - 118) // 5
-        c.r(c.rnd.randrange(576), y, c.rnd.randrange(k, k * 3), 1, c.rnd.choice(("#f8c090", "#b87098", "#7a5a98") if evening else ("#d8ecfa", "#7aa8d8", "#5a8ac0")), True)
+        c.r(c.rnd.randrange(576), y, c.rnd.randrange(k, k * 3), 1, c.rnd.choice(("#e8c8d0", "#b8a0c0", "#a898c0") if evening and season == "winter" else ("#f4f8fc", "#c4d6e8", "#b0c8e0") if season == "winter" else ("#f8c090", "#b87098", "#7a5a98") if evening else ("#d8ecfa", "#7aa8d8", "#5a8ac0")), True)
     if evening:
         for i in range(16):
             c.r(330 - 12 + (i * 5) % 9, 122 + i * 4, 20 - (i * 3) % 11, 1, "#ffe0a8", True)
     c.r(0, 186, 576, 24, "#46644e").r(0, 185, 576, 2, "#6a8a54")
-    c.paving(0, 206, 576, 34, "#a8949c", 26, 12)
+    c.paving(0, 206, 576, 78, "#a8949c", 26, 12)
     for x in range(0, 576, 22):
         c.leaves(x + c.rnd.randrange(8), 192, 14, 6, "#2a3c4a", "#40604c", "#6a8a50")
+    fallen(c, 0, 209, 576, 282, 200)
     c.tree(36, 208, 58, 92), c.tree(545, 208, 60, 96), c.tree(440, 200, 26, 34)
     for x in (120, 470):                                              # lamps
         c.b(x - 3, 210, 8, 8, LINE).r(x - 1, 126, 4, 84, "#3a3a54").r(x - 1, 126, 1, 84, "#6a6a8a").b(x - 6, 108, 14, 18, "#3a3a54").r(x - 3, 111, 8, 12, "#ffdf98", True).b(x - 8, 104, 18, 5, "#3a3a54")
@@ -392,6 +459,7 @@ def park(evening):
     c.b(166, 196, 13, 22, "#4a5a5a").b(164, 192, 17, 6, "#5a6c6c")
     c.b(384, 178, 34, 26, WOOD).r(387, 181, 28, 20, "#e0d4d0").r(400, 204, 3, 16, LINE)       # a sign about the ducks
     c.oval(396, 189, 5, 3, "#8a6a50").r(400, 186, 4, 3, "#3f6a58").r(390, 195, 22, 1, "#8a7f90").r(390, 198, 16, 1, "#8a7f90")
+    c.snow(247, 183, 82, 2).snow(385, 176, 32, 2)
     for x, y in ((206, 148), (226, 156), (400, 142)):
         c.oval(x, y, 5, 2.5, LINE).oval(x, y - 1, 4, 2, "#a88a78").r(x + 3, y - 5, 3, 3, "#3f6a58").dot(x + 6, y - 4, "#f0b050").r(x - 7, y + 3, 15, 1, "#e8d0d0", True)
     for i in range(12):
@@ -471,6 +539,31 @@ def things():
             c.line([(19 + i * 3, 17), (24 + i * 2, 26 + i), (20 + i * 3, 38)], ("#8aa870", "#6a9ad0", "#d08a6a")[i % 3])
         c.b(14, 48, 68, 5, WOOD).r(20, 53, 3, 8, LINE).r(74, 53, 3, 8, LINE)
 
+    def christmas_tree(c):
+        c.oval(40, 124, 26, 4, (32, 26, 48)).b(36, 108, 9, 17, "#5e4448")
+        for i in range(5):                                             # five layers, the widest at the bottom
+            half, y = 36 - i * 6, 84 - i * 18
+            for row in range(26):
+                k = max(1, half * (row + 3) // 28)
+                c.r(40 - k - 1, y + row, k * 2 + 2, 1, LINE)
+                c.r(40 - k, y + row, k * 2, 1, ("#2c4a48", "#38604e", "#4c7a56")[0 if row > 21 else 1 if row > 8 else 2])
+            c.r(40 - half + 2, y + 24, half * 2 - 4, 1, SNOW)
+        for i in range(26):
+            y = 14 + i * 4
+            k = max(2, (y - 6) // 4)
+            c.r(40 - k + (i * 29) % (k * 2), y, 3, 3, ("#ffd890", "#ff8a78", "#90c8ff")[i % 3], True)
+        c.r(38, 2, 5, 9, "#ffe8a0", True).r(36, 5, 9, 3, "#ffe8a0", True)
+
+    def christmas_stall(c):
+        stall("#a8343a")(c)
+        for x in range(0, 84, 3):                                      # snow on the roof, and lights below it
+            c.r(x, 0, 3, 3 + x % 5 // 2, SNOW)
+        for i, x in enumerate(range(4, 82, 7)):
+            c.r(x, 18 + (i % 2) * 2, 2, 2, ("#ffd890", "#ff8a78", "#90c8ff")[i % 3], True)
+        c.b(14, 40, 9, 11, "#b8864c").b(27, 37, 5, 14, "#e8dcc8").r(29, 34, 1, 3, "#ffd890").b(37, 42, 12, 9, "#5a7a50").r(42, 42, 2, 9, "#e8c060").b(55, 40, 13, 11, "#a8343a").r(61, 40, 2, 11, "#e8dcc8")
+
+    make("christmas_stall", 84, 77, christmas_stall)
+    make("christmas_tree", 80, 129, christmas_tree)
     make("bus_stop", 96, 65, bus_stop)
     make("lamp", 40, 90, lamp), make("bench", 62, 34, bench), make("bin", 18, 25, bin_), make("mailbox", 18, 37, mailbox)
     make("flower_pot", 22, 24, flower_pot), make("crates", 32, 31, crates), make("road_block", 22, 106, road_block)
@@ -478,6 +571,9 @@ def things():
 
 
 JOBS = [(main_street, e, s) for e in (False, True) for s in range(4)] + [(fixitfast, e, o) for e in (False, True) for o in (False, True)] + [(market, False), (market, True), (park, False), (park, True), (things,)]
+for name in ("summer", "autumn", "winter"):
+    JOBS += [(main_street, e, s, name) for e in (False, True) for s in range(4)] + [(place, e, name) for place in (market, park) for e in (False, True)]
+JOBS += [(fixitfast, e, True, "winter") for e in (False, True)]
 
 
 def run(job):

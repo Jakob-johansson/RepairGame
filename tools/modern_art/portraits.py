@@ -22,8 +22,6 @@ def portrait(name, look):
     c.save(OUT / "portraits" / f"{name}.png")
 
 
-# Things that speak. Both looks use them, so they are saved in the classic folder too.
-CLASSIC = OUT.parent / "portraits"
 
 
 def backdrop(base):
@@ -59,16 +57,15 @@ def telephone(base, body):
     return c
 
 
-def save_everywhere(c, name):
+def save(c, name):
     c.save(OUT / "portraits" / f"{name}.png")
-    c.save(CLASSIC / f"{name}.png")
 
 
 if __name__ == "__main__":
-    save_everywhere(cake_tin(), "cake_tin")
-    save_everywhere(telephone("#5a4a6c", "#a0432f"), "dad")
-    save_everywhere(telephone("#4a6a6c", "#3f7f7a"), "birgit")
-    save_everywhere(telephone("#4a6a6c", "#3f7f7a"), "unknown_number")
+    save(cake_tin(), "cake_tin")
+    save(telephone("#5a4a6c", "#a0432f"), "dad")
+    save(telephone("#4a6a6c", "#3f7f7a"), "birgit")
+    save(telephone("#4a6a6c", "#3f7f7a"), "unknown_number")
     for key, value in PEOPLE.items():
         if not key.startswith("seller") and key not in ("stranger", "emelie"):
             portrait("your_own" if key == "player" else key, value)
