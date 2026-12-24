@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
+using RepairGame.Core.Dialogues;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
@@ -31,6 +32,24 @@ public partial class TownView : StreetView
 
     private NoticePanel _noticePanel = null!;
 
+    // The last evening of the year there are no cars. The tree stands in the middle of the road, with everybody around it.
+    private static readonly Vector2 YearTree = new(900, 570);
+    private static readonly (string Name, Vector2 Position)[] LastEveningGuests =
+    [
+        ("Grandma Inga", new Vector2(800, 600)), ("Agneta", new Vector2(690, 570)), ("Lisa", new Vector2(610, 610)),
+        ("Mehmet", new Vector2(720, 500)), ("Kevin", new Vector2(520, 540)), ("Emelie", new Vector2(1000, 600)),
+        ("Ralf", new Vector2(1090, 540)), ("Nilla", new Vector2(1170, 600)), ("Sune", new Vector2(1000, 500)),
+        ("Viggo", new Vector2(1270, 560))
+    ];
+
+    private YearEndPanel _yearEndPanel = null!;
+
+    private static bool IsLastEvening => YearEnd.IsLastEvening(Session.Day);
+
+    /// <summary>Everybody the player has got to know. Viggo only comes if there is peace.</summary>
+    private static IEnumerable<(string Name, Vector2 Position)> GuestsTonight => LastEveningGuests.Where(g =>
+        g.Name == ViggoStory.Name ? FixItFast.HasTruce(Session.Workshop) : Session.Dialogues.HasMet(g.Name, Session.SeenDialogues));
+
     private static bool IsRoadOpen => MarketDistrict.IsRoadOpen(Session.DayNumber);
 
     private static bool HasFixItFast => FixItFast.IsBuilding(Session.DayNumber) || FixItFast.IsOpen(Session.DayNumber);
@@ -47,18 +66,17 @@ public partial class TownView : StreetView
         _ => ShopDoor
     };
 
-    protected override string Hint => IsEvening
+    protected override string Hint => IsLastEvening
+        ? YearEnd.IsTime(Session.Day, Session.SeenDialogues) ? "The last evening of the year. Everybody is out. Say hello, and go to the tree when you're ready."
+            : "Happy new year! The shop opens at nine tomorrow, like always."
+        : IsEvening
         ? "The shop is closed for the day. Look around, then go home through the shop and sleep."
         : Session.Day.IsDayOff ? "Your day off. Nobody is waiting for you, so look around."
         : "A quiet morning. The shop opens when you do, so take your time.";
 
     protected override void BuildStreet()
     {
-        if (!TryAddStreetPicture($"main_street_{Session.Workshop.Upgrades.ShopStage}"))
-        {
-            BuildGround();
-            BuildHouses();
-        }
+        AddStreetPicture($"main_street_{Session.Workshop.Upgrades.ShopStage}");
 
         if (HasFixItFast)
             AddFixItFast();
@@ -76,14 +94,21 @@ public partial class TownView : StreetView
 
     protected override void BuildPlaces()
     {
-        _noticePanel = AddPanel(new NoticePanel { Position = new Vector2(226, 84) });
+        _noticePanel = AddPanel(new NoticePanel { Position = new Vector2(16, 78) });
 
         AddSpot("Your shop", ShopDoor, () => GoTo(GameSession.ShopScene, GameSession.FromTown));
         AddSpot("Notice board", new Vector2(475, 428), () => _noticePanel.Open(Session.DayNumber));
         AddSpot("Sune's Umbrellas", AlleyDoor, EnterSuneShop);
 
-        AddTownsperson(TownPlace.NoticeBoard, new Vector2(545, 440));
-        AddTownsperson(TownPlace.BusStop, BusStop + new Vector2(-50, 10));
+        if (IsLastEvening)
+        {
+            AddLastEvening();
+        }
+        else
+        {
+            AddTownsperson(TownPlace.NoticeBoard, new Vector2(545, 440));
+            AddTownsperson(TownPlace.BusStop, BusStop + new Vector2(-50, 10));
+        }
 
         // The street opens up one place at a time.
         AddPlace("Cafe", CafeDoor, Cafe.IsOpen(Session.Day), GameSession.CafeScene,
@@ -103,7 +128,8 @@ public partial class TownView : StreetView
             AddClosedPlace("FixItFast", FixItFastDoor, FixItFast.HasSale(Session.DayNumber) && !FixItFast.HasTruce(Session.Workshop)
                 ? "FAST THURSDAY! There is a queue, a trumpet and a lot of balloons. It will be quiet at your place today."
                 : "Everything is white, and a clock counts every repair. Their prices are about a quarter lower than yours.");
-            AddSpot(ViggoStory.Name, ViggosSpot + new Vector2(0, 14), TalkToViggo);
+            if (!IsLastEvening)
+                AddSpot(ViggoStory.Name, ViggosSpot + new Vector2(0, 14), TalkToViggo);
         }
 
         if (IsRoadOpen)
@@ -111,7 +137,7 @@ public partial class TownView : StreetView
         else
             AddClosedPlace("Roadworks", EastRoad, "The road is closed. \"Open on Saturday,\" says a man in a yellow vest.");
 
-        if (IngaStory.IsInTown(Session.Day, Session.Workshop, Session.SeenDialogues))
+        if (!IsLastEvening && IngaStory.IsInTown(Session.Day, Session.Workshop, Session.SeenDialogues))
             AddSpot(IngaStory.CustomerName, IngasBench + new Vector2(0, 26), TalkToInga);
     }
 
@@ -123,6 +149,27 @@ public partial class TownView : StreetView
             AddClosedPlace(name, position, closedMessage);
     }
 
+    // --- The last evening of the year ---
+
+    private void AddLastEvening()
+    {
+        _yearEndPanel = AddPanel(new YearEndPanel());
+        AddSpot("The tree", YearTree + new Vector2(0, 26), () =>
+        {
+            if (YearEnd.IsTime(Session.Day, Session.SeenDialogues))
+                _yearEndPanel.Open(() => Session.Announce("Somebody takes a photograph. \"Everybody look here! Kevin, not at the ice!\""));
+            else
+                Session.Say("Another year. The lights blink a little unevenly. You could fix that. Not tonight.");
+        });
+
+        foreach (var (name, position) in GuestsTonight)
+            AddSpot(name, position + new Vector2(0, 14), () =>
+            {
+                if (Session.Dialogues.FindUnlocked(name, DialogueMoment.YearEnd, Session.SeenDialogues) is { } greeting)
+                    DialogueBox.Open(greeting);
+            });
+    }
+
     private void EnterSuneShop()
     {
         if (SuneShop.IsOpen(Session.Day))
@@ -131,7 +178,7 @@ public partial class TownView : StreetView
             return;
         }
 
-        Session.Message = $"Locked. A note on the door says: {SuneShop.DescribeOpenDays()}, evenings only.";
+        Session.Say($"Locked. A note on the door says: {SuneShop.DescribeOpenDays()}, evenings only.");
     }
 
     private void TalkToInga()
@@ -139,7 +186,7 @@ public partial class TownView : StreetView
         var dialogue = Session.FindTownDialogue(IngaStory.CustomerName);
 
         if (dialogue is null)
-            Session.Message = "Inga is busy with the sparrows. Come back tomorrow for more gossip.";
+            Session.Say("Inga is busy with the sparrows. Come back tomorrow for more gossip.");
         else
             DialogueBox.Open(dialogue);
     }
@@ -149,85 +196,20 @@ public partial class TownView : StreetView
         var dialogue = Session.FindTownDialogue(ViggoStory.Name);
 
         if (dialogue is null)
-            Session.Message = "Viggo is counting balloons. Come back tomorrow.";
+            Session.Say("Viggo is counting balloons. Come back tomorrow.");
         else
             DialogueBox.Open(dialogue);
     }
 
     // --- Building the scene ---
 
-    private void BuildGround()
-    {
-        var ground = new PixelCanvas();
-        AddChild(ground);
-
-        Grass(ground, WorldSize);
-        Paving(ground, 520, 120, 160, FrontY - 120, "#76706c");
-        Paving(ground, 0, FrontY, WorldWidth, RoadTop - FrontY, "#b3a899");
-        Paving(ground, 0, RoadBottom, WorldWidth, FenceY - RoadBottom, "#b3a899");
-
-        ground.Rect(0, RoadTop, WorldWidth, RoadBottom - RoadTop, "#5d5a5e");
-        ground.Rect(0, RoadTop, WorldWidth, 8, "#8f877c").Rect(0, RoadTop + 8, WorldWidth, 4, "#47454a");
-        ground.Rect(0, RoadBottom - 8, WorldWidth, 8, "#8f877c");
-        var random = new Random(7);
-        for (var i = 0; i < 160; i++)
-            ground.Rect(random.Next(0, 450) * 4, random.Next(122, 150) * 4, 6, 2, "#6f6b6e");
-        for (var x = 24; x < WorldWidth; x += 96)
-            ground.Rect(x, 540, 48, 4, "#d8cda8");
-    }
-
-    private void BuildHouses()
-    {
-        var stage = Session.Workshop.Upgrades.ShopStage;
-        var trees = new List<int> { 1730 };
-        if (stage < 2)
-            trees.Add(60);
-        if (!HasFixItFast)
-            trees.Add(1620);
-
-        foreach (var x in trees)
-            AddChild(TownArt.Create("tree", new Vector2(x, 380), TownArt.Tree));
-
-        if (stage >= 2)
-            AddChild(TownArt.Create("repair_shop_annex", new Vector2(82, FrontY), c => TownArt.ShopAnnex(c, stage)));
-
-        AddChild(TownArt.Create("sune_shop", new Vector2(600, 210), TownArt.SuneShop));
-        AddChild(TownArt.Create(stage == 0 ? "repair_shop" : $"repair_shop_{stage}", new Vector2(330, FrontY), c => TownArt.RepairShop(c, stage)));
-
-        AddChild(TownArt.Create("cafe", new Vector2(880, FrontY), TownArt.Cafe));
-        AddChild(TownArt.Create("market_hall", new Vector2(1320, FrontY), TownArt.Market));
-        AddChild(TownArt.Create("notice_board", new Vector2(475, FrontY + 4), TownArt.NoticeBoard));
-
-        AddSign(stage >= 3 ? "Repairs of all kinds" : "Phone Repairs", new Vector2(330, 262));
-        AddSign("Umbrellas", new Vector2(600, 112));
-        AddSign("Cafe", new Vector2(880, 252));
-        AddSign("Ralf's Bar", new Vector2(1320, 238));
-
-        // The park behind the fence.
-        AddChild(TownArt.Create("fountain", new Vector2(1250, 900), TownArt.Fountain));
-        foreach (var (x, y) in new[] { (110, 860), (330, 940), (560, 850), (790, 930), (1010, 860), (1480, 870), (1690, 940) })
-            AddChild(TownArt.Create("tree", new Vector2(x, y), TownArt.Tree));
-
-        var fence = new PixelCanvas();
-        AddChild(fence);
-        for (var x = 0; x < WorldWidth; x += 24)
-            if (x is < 1200 or > 1284)
-                fence.Box(x, FenceY - 24, 10, 42, "#e8dcc8");
-        fence.Rect(0, FenceY - 12, 1200, 6, "#d2c7b0").Rect(1300, FenceY - 12, WorldWidth - 1300, 6, "#d2c7b0");
-        fence.Box(1200, FenceY - 44, 100, 60, "#3d4248");
-        for (var x = 1212; x < 1292; x += 16)
-            fence.Rect(x, FenceY - 36, 8, 44, "#737b84");
-    }
-
     // Not a part of the street's picture, because it only appears after a week.
     private void AddFixItFast()
     {
         var isOpen = FixItFast.IsOpen(Session.DayNumber);
         var name = $"fixitfast_{(isOpen ? "open" : "soon")}_{(IsEvening ? "evening" : "day")}";
-        AddChild(TownArt.Create(name, new Vector2(1650, FrontY + ArtStyle.Pick(0, 16)), c => TownArt.FixItFast(c, isOpen)));
+        AddChild(TownArt.Create(SeasonLook.PictureName($"town/{name}")["town/".Length..], new Vector2(1650, FrontY + 16)));
 
-        if (!ArtStyle.IsModern && isOpen)
-            AddSign("FixItFast", new Vector2(1650, 262));
         if (isOpen)
             AddGlow(new Vector2(1650, 330), 1.8f);
     }
@@ -244,23 +226,26 @@ public partial class TownView : StreetView
 
     private void BuildStreetThings()
     {
-        foreach (var x in new[] { 110, 700, 1100, HasFixItFast ? 1490 : ArtStyle.Pick(1580, 1490) })
+        foreach (var x in new[] { 110, 700, 1100, 1490 })
             AddLamp(x, 462);
 
-        if (ArtStyle.IsModern)
-        {
-            Sorted.AddChild(TownArt.Create("bus_stop", BusStop, _ => { }));
-            Block(BusStop.X - 96, BusStop.Y - 26, BusStop.X + 96, BusStop.Y);
-        }
+        Sorted.AddChild(TownArt.Create("bus_stop", BusStop));
+        Block(BusStop.X - 96, BusStop.Y - 26, BusStop.X + 96, BusStop.Y);
 
         if (!IsRoadOpen)
-            Sorted.AddChild(TownArt.Create("road_block", new Vector2(1720, 615), TownArt.RoadBlock));
-        Sorted.AddChild(TownArt.Create("road_block", new Vector2(20, 615), TownArt.RoadBlock));
-        Sorted.AddChild(TownArt.Create("bench", IngasBench, TownArt.Bench));
-        Sorted.AddChild(TownArt.Create("bin", new Vector2(960, 668), TownArt.Bin));
-        Sorted.AddChild(TownArt.Create("mailbox", new Vector2(1060, 440), TownArt.Mailbox));
-        foreach (var x in ArtStyle.IsModern ? [] : new[] { 262, 800, 960 })
-            AddChild(TownArt.Create("flower_pot", new Vector2(x, 422), TownArt.FlowerPot));
+            Sorted.AddChild(TownArt.Create("road_block", new Vector2(1720, 615)));
+        Sorted.AddChild(TownArt.Create("road_block", new Vector2(20, 615)));
+        Sorted.AddChild(TownArt.Create("bench", IngasBench));
+        Sorted.AddChild(TownArt.Create("bin", new Vector2(960, 668)));
+        Sorted.AddChild(TownArt.Create("mailbox", new Vector2(1060, 440)));
+
+        if (IsLastEvening)
+        {
+            AddChristmasTree(YearTree);
+            foreach (var (name, position) in GuestsTonight)
+                AddPerson(name, position);
+            return;
+        }
 
         if (FixItFast.IsOpen(Session.DayNumber))
             AddPerson(ViggoStory.Name, ViggosSpot);

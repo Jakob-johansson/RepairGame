@@ -47,6 +47,7 @@ public partial class PauseMenu : CanvasLayer
         _title = UiFactory.CreateLabel();
         _title.HorizontalAlignment = HorizontalAlignment.Center;
         content.AddChild(_title);
+        content.AddChild(UiFactory.CreateDivider());
 
         _buttons = new VBoxContainer();
         _buttons.AddThemeConstantOverride("separation", 10);
@@ -54,7 +55,9 @@ public partial class PauseMenu : CanvasLayer
         _buttons.AddChild(UiFactory.CreateMenuButton("Continue", Close));
         _buttons.AddChild(UiFactory.CreateMenuButton("Settings", () => ShowSettings(true)));
         _buttons.AddChild(UiFactory.CreateMenuButton("Go to title", () => Warn("Yes, go to title", GoToTitle)));
-        _buttons.AddChild(UiFactory.CreateMenuButton("Quit", () => Warn("Yes, quit", Quit)));
+        var quit = UiFactory.CreateMenuButton("Quit", () => Warn("Yes, quit", Quit));
+        quit.ThemeTypeVariation = UiFactory.DangerButton;
+        _buttons.AddChild(quit);
 
         _warning = new VBoxContainer();
         _warning.AddThemeConstantOverride("separation", 10);
@@ -64,6 +67,7 @@ public partial class PauseMenu : CanvasLayer
         _warningText.HorizontalAlignment = HorizontalAlignment.Center;
         _warning.AddChild(_warningText);
         _leaveButton = UiFactory.CreateMenuButton("", () => _leave());
+        _leaveButton.ThemeTypeVariation = UiFactory.DangerButton;
         _warning.AddChild(_leaveButton);
         _warning.AddChild(UiFactory.CreateMenuButton("No, keep playing", Close));
 

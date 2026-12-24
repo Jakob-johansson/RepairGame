@@ -22,10 +22,10 @@ public partial class CustomerNpc : Node2D
     {
         _targetX = Position.X;
 
-        _sprite = new CharacterSprite(CharacterLook.For(CustomerName), inTown: false);
+        _sprite = new CharacterSprite(CustomerName, inTown: false);
         AddChild(_sprite);
 
-        _patienceBar = CreateRect(new Vector2(-BarWidth / 2, ArtStyle.Pick(-112, -138)), new Vector2(BarWidth, 6), new Color(0, 0, 0, 0.6f));
+        _patienceBar = CreateRect(new Vector2(-BarWidth / 2, -138), new Vector2(BarWidth, 6), new Color(0, 0, 0, 0.6f));
         AddChild(_patienceBar);
 
         _patienceFill = CreateRect(Vector2.Zero, new Vector2(BarWidth, 6), Colors.Green);
@@ -34,7 +34,7 @@ public partial class CustomerNpc : Node2D
         var nameLabel = new Label
         {
             Text = CustomerName,
-            Position = new Vector2(-100, ArtStyle.Pick(-144, -172)),
+            Position = new Vector2(-100, -172),
             Size = new Vector2(200, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
@@ -42,7 +42,7 @@ public partial class CustomerNpc : Node2D
         UiFactory.AddOutline(nameLabel);
         AddChild(nameLabel);
 
-        _bubble = new SpeechBubble { Position = new Vector2(0, ArtStyle.Pick(-142, -168)) };
+        _bubble = new SpeechBubble { Position = new Vector2(0, -168) };
         _bubble.Show(Wish);
         AddChild(_bubble);
     }
@@ -83,9 +83,6 @@ public partial class CustomerNpc : Node2D
         _targetX = ExitX;
         _isLeaving = true;
     }
-
-    public bool ContainsPoint(Vector2 point) =>
-        new Rect2(Position + new Vector2(-20, -100), new Vector2(40, 100)).HasPoint(point);
 
     private static ColorRect CreateRect(Vector2 position, Vector2 size, Color color) => new()
     {

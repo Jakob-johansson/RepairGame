@@ -22,6 +22,12 @@ public partial class MarketView : StreetView
 
     private UsedPhonePanel _fleaPanel = null!;
     private OrderPanel _partsPanel = null!;
+    private PresentPanel _presentPanel = null!;
+
+    // On the free side of the square, above the tables of the flea market.
+    private static readonly (string Seller, Vector2 Position)[] ChristmasStalls =
+        [("Bengt", new Vector2(600, 545)), ("Sonja", new Vector2(930, 545))];
+    private static readonly Vector2 ChristmasTree = new(250, 640);
 
     private static bool OwnsStall => Session.Workshop.Upgrades.Has(UpgradeType.MarketStall);
 
@@ -29,35 +35,36 @@ public partial class MarketView : StreetView
     protected override Vector2 StartPosition => RoadIn;
 
     protected override string Hint =>
+        ChristmasMarket.IsOpen(Session.Day) ? "The Christmas market! Buy something small for somebody you know." :
         FleaMarket.IsOpen(Session.Day) ? "The flea market is here! Every table has a story, and most of them are lies."
         : "The market square. The flea market is here on Saturdays.";
 
     protected override void BuildStreet()
     {
-        if (!TryAddStreetPicture("market"))
-            DrawSquare();
+        AddStreetPicture("market");
 
         foreach (var x in new[] { 170, 530, 930, 1330 })
             AddLamp(x, 470);
 
         // Things that make the square feel lived in.
-        Sorted.AddChild(TownArt.Create("bin", new Vector2(1290, 470), TownArt.Bin));
-        Sorted.AddChild(TownArt.Create("crates", new Vector2(476, 436), TownArt.Crates));
-        Sorted.AddChild(TownArt.Create("bench", new Vector2(260, 760), TownArt.Bench));
-        Sorted.AddChild(TownArt.Create("bench", new Vector2(1010, 760), TownArt.Bench));
+        Sorted.AddChild(TownArt.Create("bin", new Vector2(1290, 470)));
+        Sorted.AddChild(TownArt.Create("crates", new Vector2(476, 436)));
+        Sorted.AddChild(TownArt.Create("bench", new Vector2(260, 760)));
+        Sorted.AddChild(TownArt.Create("bench", new Vector2(1010, 760)));
         Block(200, 732, 320, 762);
         Block(950, 732, 1070, 762);
 
         AddPerson(PartsDealer.OwnerName, NillaSpot + new Vector2(62, -18));
 
-        Sorted.AddChild(TownArt.Create(OwnsStall ? "your_stall" : "empty_stall", StallSpot,
-            c => TownArt.Stall(c, OwnsStall ? "#3b6e9e" : "#797979")));
+        Sorted.AddChild(TownArt.Create(OwnsStall ? "your_stall" : "empty_stall", StallSpot));
         AddStallPhones();
         if (OwnsStall)
             AddGlow(StallSpot + new Vector2(0, -70), 1.6f);
 
         if (FleaMarket.IsOpen(Session.Day))
             BuildFleaMarket();
+        if (ChristmasMarket.IsOpen(Session.Day))
+            BuildChristmasMarket();
 
         Block(0, 0, WorldSize.X, FrontY + 6);
         Block(0, SquareBottom - 20, WorldSize.X, WorldSize.Y);
@@ -69,30 +76,6 @@ public partial class MarketView : StreetView
         AddGlow(new Vector2(1130, 260), 1.8f);
     }
 
-    private void DrawSquare()
-    {
-        var ground = new PixelCanvas();
-        AddChild(ground);
-        Grass(ground, WorldSize);
-        Paving(ground, 0, FrontY, WorldSize.X, SquareBottom - FrontY, "#b3a28c");
-        Paving(ground, 0, 500, 200, 120, "#8f877c");
-
-        // A ring of darker stones in the middle of the square.
-        Paving(ground, 392, 676, 576, 48, "#9c8b76");
-
-        AddChild(TownArt.Create("tree", new Vector2(60, 384), TownArt.Tree));
-        AddChild(TownArt.Create("nilla_shop", new Vector2(330, FrontY), TownArt.PartsShop));
-        AddChild(TownArt.Create("market_house_1", new Vector2(720, FrontY), TownArt.YellowHouse));
-        AddChild(TownArt.Create("market_house_2", new Vector2(1130, FrontY), TownArt.GreenHouse));
-        AddSign("Nilla's Parts", new Vector2(330, 254));
-
-        foreach (var (x, y) in new[] { (120, 880), (360, 896), (640, 884), (900, 896), (1260, 880) })
-            AddChild(TownArt.Create("tree", new Vector2(x, y), TownArt.Tree));
-
-        foreach (var x in new[] { 180, 600, 846, 1000, 1262 })
-            AddChild(TownArt.Create("flower_pot", new Vector2(x, 424), TownArt.FlowerPot));
-    }
-
     protected override void BuildPlaces()
     {
         _fleaPanel = AddPanel(new UsedPhonePanel
@@ -102,7 +85,7 @@ public partial class MarketView : StreetView
             EmptyText = "Only toasters left. There are always toasters left.",
             GetOffers = () => Session.Day.FleaMarketOffers
         });
-        _partsPanel = AddPanel(new OrderPanel { IsDealer = true, Position = new Vector2(236, 90), CustomMinimumSize = new Vector2(680, 0) });
+        _partsPanel = AddPanel(new OrderPanel { IsDealer = true });
         _partsPanel.OrderPlaced += message => Session.Message = message;
 
         AddSpot("Main Street", RoadIn, () => GoTo(GameSession.TownScene, GameSession.FromMarket));
@@ -113,6 +96,14 @@ public partial class MarketView : StreetView
 
         AddTownsperson(TownPlace.Market, new Vector2(780, 500));
 
+        if (ChristmasMarket.IsOpen(Session.Day))
+        {
+            _presentPanel = AddPanel(new PresentPanel { Position = new Vector2(166, 88) });
+            foreach (var (_, position) in ChristmasStalls)
+                AddSpot("Christmas market", position + new Vector2(0, 28), _presentPanel.Open);
+            AddClosedPlace("Christmas tree", ChristmasTree + new Vector2(0, 26), "It's a little crooked. Everybody in town has an opinion about who did it.");
+        }
+
         if (!FleaMarket.IsOpen(Session.Day))
             return;
 
@@ -120,12 +111,26 @@ public partial class MarketView : StreetView
             AddSpot("Flea market", position + new Vector2(0, 28), _fleaPanel.Open);
     }
 
+    private void BuildChristmasMarket()
+    {
+        foreach (var (seller, position) in ChristmasStalls)
+        {
+            // The stall has a back wall, so they stand next to it.
+            AddPerson(seller, position + new Vector2(-104, 0));
+            Sorted.AddChild(TownArt.Create("christmas_stall", position));
+            AddGlow(position + new Vector2(0, -70), 1.8f);
+            Block(position.X - 80, position.Y - 40, position.X + 80, position.Y);
+        }
+
+        AddChristmasTree(ChristmasTree);
+    }
+
     private void BuildFleaMarket()
     {
         foreach (var (seller, position) in Tables)
         {
             AddPerson(seller, position + new Vector2(0, -34));
-            Sorted.AddChild(TownArt.Create("flea_table", position, TownArt.FleaTable));
+            Sorted.AddChild(TownArt.Create("flea_table", position));
             AddGlow(position + new Vector2(0, -50), 1.5f);
             Block(position.X - 64, position.Y - 40, position.X + 64, position.Y);
         }
@@ -158,10 +163,10 @@ public partial class MarketView : StreetView
         if (PartsDealer.IsOpen(Session.Day))
             _partsPanel.Open(Session.Workshop, Session.Day);
         else
-            Session.Message = "\"Sorry, closed on Sundays. I'm only standing here because I like the square.\"";
+            Session.Say("\"Sorry, closed on Sundays. I'm only standing here because I like the square.\"");
     }
 
-    private static void LookAtStall() => Session.Message = OwnsStall
+    private static void LookAtStall() => Session.Say(OwnsStall
         ? "Your own stall. Phones that don't fit in the shop window are sold here."
-        : "\"Market stall for rent.\" It needs some paint. You can rent it under Shop upgrades after closing.";
+        : "\"Market stall for rent.\" It needs some paint. You can rent it from the Builders on the computer.");
 }

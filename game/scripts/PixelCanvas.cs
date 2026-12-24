@@ -14,6 +14,12 @@ public partial class PixelCanvas : Node2D
 
     private readonly List<(Rect2 Rect, Color Color)> _rects = new();
 
+    public void Clear()
+    {
+        _rects.Clear();
+        QueueRedraw();
+    }
+
     // --- Basic shapes ---
 
     public PixelCanvas Rect(float x, float y, float width, float height, string color) =>
@@ -105,81 +111,6 @@ public partial class PixelCanvas : Node2D
         return this;
     }
 
-    public PixelCanvas Bricks(float x, float y, float width, float height, string color)
-    {
-        var brick = new Color(color);
-        var random = SeedAt(x, y);
-        Rect(x, y, width, height, brick.Darkened(0.38f));
-
-        var row = 0;
-        for (var top = y; top < y + height; top += 14, row++)
-        for (var left = x - row % 2 * 16; left < x + width; left += 32)
-        {
-            var from = Mathf.Max(left, x);
-            var to = Mathf.Min(left + 30, x + width);
-            var tall = Mathf.Min(12, y + height - top);
-            var tint = random.Next(5) switch { 0 => brick.Darkened(0.1f), 1 => brick.Lightened(0.07f), _ => brick };
-
-            Rect(from, top, to - from, tall, tint);
-            Rect(from, top, to - from, 2, tint.Lightened(0.14f));
-        }
-
-        return this;
-    }
-
-    /// <summary>Plaster with a few cracks, wood panels along the bottom and a beam along the ceiling.</summary>
-    public PixelCanvas Wall(float x, float y, float width, float height, string plaster, string wood)
-    {
-        const float PanelHeight = 112;
-        var paint = new Color(plaster);
-        var panel = new Color(wood);
-        var random = SeedAt(x, width);
-
-        Rect(x, y, width, height, paint);
-        for (var i = 0; i < width / 40; i++)
-        {
-            var left = x + random.Next(0, (int)width / 2 - 20) * 2;
-            var top = y + 40 + random.Next(0, 130) * 2;
-            var tone = i % 2 == 0 ? paint.Lightened(0.08f) : paint.Darkened(0.06f);
-            Rect(left, top, random.Next(6, 18) * 2, 2, tone).Rect(left + 6, top + 2, random.Next(3, 9) * 2, 2, tone);
-        }
-
-        // The corners and the ceiling are in shadow.
-        for (var step = 0; step < 4; step++)
-        {
-            Rect(x, y, width, 20 + step * 12, new Color(0.15f, 0.08f, 0.05f, 0.08f));
-            Rect(x, y, 12 + step * 14, height, new Color(0.15f, 0.08f, 0.05f, 0.05f));
-            Rect(x + width - 12 - step * 14, y, 12 + step * 14, height, new Color(0.15f, 0.08f, 0.05f, 0.05f));
-        }
-
-        Wood(x - 4, y, width + 8, 18, wood);
-
-        // Upright boards. Each one has a light edge and a dark gap.
-        var panelTop = y + height - PanelHeight;
-        Rect(x, panelTop, width, PanelHeight, panel);
-        for (var left = x; left < x + width; left += 36)
-        {
-            Rect(left, panelTop, 2, PanelHeight, panel.Darkened(0.42f));
-            Rect(left + 2, panelTop, 2, PanelHeight, panel.Lightened(0.16f));
-
-            var streak = random.Next(4, 14) * 2;
-            Rect(left + streak, panelTop + 20 + random.Next(0, 12) * 2, 2, 24, panel.Darkened(0.12f));
-            Rect(left + streak + 2, panelTop + 42 + random.Next(0, 8) * 2, 2, 20, panel.Darkened(0.12f));
-        }
-
-        Box(x - 4, panelTop - 4, width + 8, 12, wood);
-        return Box(x - 4, y + height - 14, width + 8, 16, wood);
-    }
-
-    /// <summary>A spot where the plaster has fallen off and the bricks show.</summary>
-    public PixelCanvas BarePatch(float x, float y, float width, float height)
-    {
-        var edge = new Color("#8d6a49");
-        Rect(x + 8, y - 4, width - 20, height + 8, edge).Rect(x - 4, y + 10, width + 8, height - 24, edge);
-        Bricks(x + 10, y, width - 24, height, "#a0523a");
-        return Bricks(x, y + 14, width, height - 28, "#a0523a");
-    }
-
     public PixelCanvas Floor(float x, float y, float width, float height, string color)
     {
         Planks(x, y, width, height, 20, color);
@@ -187,64 +118,6 @@ public partial class PixelCanvas : Node2D
     }
 
     // --- Things ---
-
-    /// <summary>A door with two recessed panels and a handle.</summary>
-    public PixelCanvas Door(float x, float y, float width, float height, string color)
-    {
-        Wood(x - 10, y - 10, width + 20, height + 10, "#875535");
-        Box(x, y, width, height, color);
-        Inset(x + 12, y + 14, width - 24, height * 0.36f, color);
-        Inset(x + 12, y + height * 0.56f, width - 24, height * 0.34f, color);
-        Box(x + width - 14, y + height * 0.46f, 8, 14, "#5a4a30");
-        return Rect(x + width - 12, y + height * 0.48f, 4, 6, "#e6bd5a");
-    }
-
-    /// <summary>A ceiling lamp with soft light below it.</summary>
-    public PixelCanvas Lamp(float x, float ceiling, float floor)
-    {
-        // Three cones of light that get wider towards the floor.
-        var top = ceiling + 58;
-        foreach (var spread in new[] { 0.24f, 0.36f, 0.48f })
-        for (var y = top; y < floor; y += 4)
-        {
-            var half = Mathf.Snapped(18 + (y - top) * spread, 2);
-            Rect(x - half, y, half * 2, Mathf.Min(4, floor - y), new Color(1f, 0.84f, 0.52f, 0.05f));
-        }
-
-        Rect(x - 1, ceiling, 2, 34, "#261a0e");
-        Box(x - 6, ceiling + 28, 12, 10, "#797979");
-        for (var row = 0; row < 8; row++)
-            Rect(x - 12 - row * 3, ceiling + 36 + row * 2, 24 + row * 6, 2, row == 0 ? "#6296c4" : row == 7 ? "#18304a" : "#305e8a");
-        return Rect(x - 14, ceiling + 52, 28, 4, "#ffe9a8").Rect(x - 8, ceiling + 56, 16, 2, "#fff6d8");
-    }
-
-    /// <summary>A leafy plant in a clay pot.</summary>
-    public PixelCanvas Plant(float x, float floor)
-    {
-        foreach (var (reach, height, color) in new[]
-        {
-            (-30, 58, "#3f6e3a"), (30, 54, "#3f6e3a"), (-20, 78, "#4f8447"), (22, 74, "#4f8447"),
-            (-8, 90, "#64994f"), (10, 86, "#64994f"), (-34, 40, "#4f8447"), (34, 38, "#4f8447")
-        })
-            Leaf(x, floor - 38, reach, height - 38, new Color(color));
-
-        Box(x - 18, floor - 40, 36, 10, "#b5613a");
-        return Box(x - 14, floor - 32, 28, 32, "#b5613a");
-    }
-
-    /// <summary>A picture frame with a small landscape in it.</summary>
-    public PixelCanvas Picture(float x, float y, float width, float height)
-    {
-        Wood(x, y, width, height, "#875535");
-        Rect(x + 8, y + 8, width - 16, height - 16, "#a9c6cf");
-
-        // A hill that gets wider further down.
-        for (var row = 0; row < 6; row++)
-            Rect(x + width * 0.35f - 6 - row * 2, y + height - 28 + row * 2, 12 + row * 4, 2, "#7d9a6a");
-
-        Rect(x + 8, y + height - 16, width - 16, 8, "#5f8450");
-        return Ellipse(x + width - 20, y + 18, 5, 5, new Color("#f5dc8c"));
-    }
 
     /// <summary>A round wall clock. It always says closing time, which is what everybody hopes.</summary>
     public PixelCanvas Clock(float centerX, float centerY, float radius) =>
@@ -269,14 +142,6 @@ public partial class PixelCanvas : Node2D
         Box(x, y, width, height, "#bb8350");
         Rect(x + width / 2 - 4, y + 2, 8, height - 4, "#d7a16c");
         return Rect(x + 6, y + height - 14, 10, 6, "#e8dcc8");
-    }
-
-    public PixelCanvas Computer(float x, float y)
-    {
-        Box(x + 16, y + 40, 20, 10, "#5d5d5d").Box(x + 8, y + 48, 36, 6, "#797979");
-        return Box(x, y, 52, 42, "#b8b2b2").Inset(x + 6, y + 6, 40, 26, "#1f4a3c")
-            .Rect(x + 12, y + 14, 18, 2, "#7fd0a0").Rect(x + 12, y + 18, 26, 2, "#7fd0a0").Rect(x + 12, y + 22, 12, 2, "#7fd0a0")
-            .Rect(x + 40, y + 36, 4, 2, "#a00a0a");
     }
 
     public override void _Draw()

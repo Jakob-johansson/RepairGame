@@ -1,59 +1,40 @@
 using System.Collections.Generic;
 using Godot;
 
-/// <summary>
-/// The game has two looks: the evening style with ready-made pictures from assets/sprites/modern, and the classic one
-/// that is drawn in code. F2 switches between them. When a modern picture is missing, the classic drawing is used.
-/// </summary>
+/// <summary>Finds the pictures in assets/sprites, and gives the menus their look.</summary>
 public static class ArtStyle
 {
-    private const string SpriteFolder = "res://assets/sprites/";
-    private const string Folder = "res://assets/sprites/modern/";
+    private const string Folder = "res://assets/sprites/";
 
-    private static readonly Dictionary<string, StyleBox> ClassicBoxes = new();
-    private static readonly Dictionary<string, Color> ClassicColors = new();
+    // For pictures that are missing.
+    private const string Placeholder = "#4d4468";
 
-    // Theme items as "name/type", with the colours of the evening style.
-    private static readonly (string Name, string Type, string Fill, string Border, int Width)[] ModernBoxes =
-    [
-        ("panel", "PanelContainer", "#25213af5", "#6a5f96", 2),
-        ("normal", "Button", "#4a4372", "#6a5f96", 1),
-        ("hover", "Button", "#5f5690", "#a596d8", 1),
-        ("pressed", "Button", "#7a5ab0", "#c8b0f0", 1),
-        ("hover_pressed", "Button", "#7a5ab0", "#c8b0f0", 1),
-        ("disabled", "Button", "#2e2a46", "#3c3658", 1),
-        ("background", "ProgressBar", "#15122a", "#6a5f96", 1),
-        ("fill", "ProgressBar", "#8f7ad0", "#8f7ad0", 0)
-    ];
+    // The menus: dark blue in a brass frame.
+    private static readonly Dictionary<(string Name, string Type), StyleBox> Frames = CreateFrames();
 
-    private static readonly (string Name, string Type, string Color)[] ModernColors =
-    [
-        ("font_color", "Label", "#eeeaf8"),
-        ("font_color", "Button", "#eeeaf8"),
-        ("font_hover_color", "Button", "#ffffff"),
-        ("font_disabled_color", "Button", "#7c7696")
-    ];
+    private static Dictionary<(string, string), StyleBox> CreateFrames()
+    {
+        var gold = new Color("#f0c078");
+        var off = PixelFrame.CreateButton(new Color("#282c42"), new Color("#383e58"));
+        var frames = new Dictionary<(string, string), StyleBox> { [("panel", "PanelContainer")] = PixelFrame.CreatePanel(new Color("#23283f")) };
+        AddButton("Button", new Color("#34507a"), new Color("#5f86b8"));
+        AddButton(UiFactory.DangerButton, new Color("#7a3040"), new Color("#b05a62"));
+        return frames;
 
-    public static bool IsModern => GameSettings.IsModernLook;
+        void AddButton(string type, Color fill, Color edge)
+        {
+            frames[("normal", type)] = PixelFrame.CreateButton(fill, edge);
+            frames[("hover", type)] = PixelFrame.CreateButton(fill.Lightened(0.1f), gold);
+            frames[("pressed", type)] = frames[("hover_pressed", type)] = PixelFrame.CreateButton(fill.Darkened(0.25f), gold, isPressed: true);
+            frames[("disabled", type)] = off;
+        }
+    }
 
-    /// <summary>Picks a colour, or anything else that differs between the two looks.</summary>
-    public static T Pick<T>(T classic, T modern) => IsModern ? modern : classic;
-
-    /// <summary>A picture for the evening style, or null in the classic style or if the file is missing.</summary>
-    public static Texture2D? Find(string name) => IsModern ? FindInAnyStyle(name) : null;
-
-    /// <summary>For places that only exist in the evening style.</summary>
-    public static Texture2D? FindInAnyStyle(string name)
+    /// <summary>A picture from assets/sprites, such as "town/cafe", or null if the file is missing.</summary>
+    public static Texture2D? Find(string name)
     {
         var path = $"{Folder}{name}.png";
         return ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
-    }
-
-    /// <summary>The modern version of a sprite in assets/sprites, or the same path if there is none.</summary>
-    public static string PathFor(string spritePath)
-    {
-        var path = spritePath.Replace(SpriteFolder, Folder);
-        return IsModern && ResourceLoader.Exists(path) ? path : spritePath;
     }
 
     /// <summary>A picture in the scale of the game, with <paramref name="position"/> as the top left corner.</summary>
@@ -66,54 +47,27 @@ public static class ArtStyle
         TextureFilter = CanvasItem.TextureFilterEnum.Nearest
     };
 
-    /// <summary>Adds the picture if the evening style is on. False means the caller should draw the classic version.</summary>
-    public static bool TryAddPicture(Node parent, string name, Vector2 position)
+    /// <summary>Adds a picture. If the file is missing there is a plain box of the given size instead.</summary>
+    public static void AddPicture(Node parent, string name, Rect2 place)
     {
-        if (Find(name) is not { } texture)
-            return false;
-
-        parent.AddChild(CreatePicture(texture, position));
-        return true;
+        if (Find(name) is { } texture)
+            parent.AddChild(CreatePicture(texture, place.Position));
+        else
+            parent.AddChild(new PixelCanvas().Box(place.Position.X, place.Position.Y, place.Size.X, place.Size.Y, Placeholder));
     }
 
-    public static void Toggle()
-    {
-        GameSettings.SetModernLook(!IsModern);
-        ApplyTheme();
-    }
+    /// <summary>A picture of a whole room, below the bar at the top.</summary>
+    public static void AddRoom(Node parent, string name) => AddPicture(parent, name, new Rect2(0, 80, 1152, 568));
 
-    /// <summary>Changes the project theme in memory. The file ui/theme.tres still holds the classic look.</summary>
+    /// <summary>The frames are made in code, so they are put into the theme when the game starts.</summary>
     public static void ApplyTheme()
     {
-        RenderingServer.SetDefaultClearColor(new Color(Pick("#2a1f1a", "#1a1730")));
-
         if (ThemeDB.GetProjectTheme() is not { } theme)
             return;
 
-        foreach (var (name, type, fill, border, width) in ModernBoxes)
-        {
-            var key = $"{type}/{name}";
-            ClassicBoxes.TryAdd(key, theme.GetStylebox(name, type));
-
-            if (!IsModern)
-            {
-                theme.SetStylebox(name, type, ClassicBoxes[key]);
-                continue;
-            }
-
-            // A copy keeps the margins and the round corners.
-            var box = (StyleBoxFlat)ClassicBoxes[key].Duplicate();
-            box.BgColor = new Color(fill);
-            box.BorderColor = new Color(border);
-            box.SetBorderWidthAll(width);
-            theme.SetStylebox(name, type, box);
-        }
-
-        foreach (var (name, type, color) in ModernColors)
-        {
-            var key = $"{type}/{name}";
-            ClassicColors.TryAdd(key, theme.GetColor(name, type));
-            theme.SetColor(name, type, IsModern ? new Color(color) : ClassicColors[key]);
-        }
+        // The red buttons only need to say what differs from other buttons.
+        theme.SetTypeVariation(UiFactory.DangerButton, "Button");
+        foreach (var ((name, type), frame) in Frames)
+            theme.SetStylebox(name, type, frame);
     }
 }

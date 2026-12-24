@@ -22,7 +22,7 @@ public partial class BenchView
 	private static readonly Vector2 OldPartsCenter = new(700, 82);
 	private static readonly Vector2 PartIconSize = new(56, 46);
 
-	private enum PartMark { None, Fine, Broken, New }
+	private enum PartMark { None, Fine, Broken, Green, New }
 
 	private Node2D _shelfContent = null!;
 	private Node2D _tray = null!;
@@ -46,8 +46,8 @@ public partial class BenchView
 
 		var wall = new PixelCanvas();
 		shelf.AddChild(wall);
-		wall.Planks(0, 0, ScreenWidth, 648, 54, ArtStyle.Pick("#5f4630", "#4d3340"));
-		var wood = ArtStyle.Pick("#a66e43", "#7d5148");
+		wall.Planks(0, 0, ScreenWidth, 648, 54, "#4d3340");
+		var wood = "#7d5148";
 		wall.Box(20, 142, 456, 420, wood).Box(490, 142, 644, 420, wood);
 
 		// The post hides where the wall of shelves ends and the desk begins.
@@ -71,10 +71,10 @@ public partial class BenchView
 		_tray = new Node2D();
 		AddChild(_tray);
 
-		var wood = ArtStyle.Pick("#8a6444", "#5f4a78");
+		var wood = "#5a3f4c";
 		var trays = new PixelCanvas();
 		_tray.AddChild(trays);
-		trays.Box(396, 54, 230, 82, wood).Box(640, 54, 212, 82, ArtStyle.Pick("#6a4c30", "#4a3a52"));
+		trays.Box(396, 54, 230, 82, wood).Box(640, 54, 212, 82, "#46323f");
 		for (var i = 0; i < Workshop.TraySize; i++)
 			trays.Inset(TraySlot(i).X, TraySlot(i).Y, TraySlotSize.X, TraySlotSize.Y, "#2c2a3a");
 		trays.Inset(648, 80, 196, 50, "#2c2a3a");
@@ -125,6 +125,7 @@ public partial class BenchView
 			return;
 
 		_isAtShelf = shelf;
+		_wayButton.Visible = !shelf;
 		Session.Sounds.Play("pick_up");
 		RefreshAll();
 
@@ -155,7 +156,8 @@ public partial class BenchView
 		var shelf = Session.Workshop.RepairShelf.ToDictionary(d => d.Job, d => (Day: d.PickupDay, Minute: d.PickupMinute));
 		return Session.Day.BenchJobs
 			.OrderByDescending(job => job == Session.Day.QuickFixJob)
-			.ThenBy(job => shelf.TryGetValue(job, out var time) ? time : (Day: int.MaxValue, Minute: 0))
+			.ThenBy(job => shelf.TryGetValue(job, out var time) ? time
+				: IsOrder(job) ? (Day: Session.Workshop.ActiveOrder!.DueDay, Minute: 23 * 60) : (Day: int.MaxValue, Minute: 0))
 			.ToList();
 	}
 
@@ -168,7 +170,7 @@ public partial class BenchView
 		var canvas = new PixelCanvas();
 		_shelfContent.AddChild(canvas);
 		for (var row = 0; row < 3; row++)
-			canvas.Inset(30, 152 + row * 136, 436, 126, ArtStyle.Pick("#4a3425", "#33233a"));
+			canvas.Inset(30, 152 + row * 136, 436, 126, "#33233a");
 
 		var shown = jobs.Skip(_shelfPage * DevicesPerPage).Take(DevicesPerPage).ToList();
 		for (var i = 0; i < shown.Count; i++)
@@ -232,6 +234,7 @@ public partial class BenchView
 		job == Session.Day.QuickFixJob ? "Waiting now"
 		: Session.Workshop.RepairShelf.FirstOrDefault(d => d.Job == job) is { } droppedOff
 			? Calendar.Describe(droppedOff.PickupDay, Session.DayNumber)
+			: IsOrder(job) ? Calendar.Describe(Session.Workshop.ActiveOrder!.DueDay, Session.DayNumber)
 			: "No hurry";
 
 	private static (string Text, string Color) DescribeProgress(RepairJob job)
@@ -285,7 +288,7 @@ public partial class BenchView
 			&& !_bench.HasFetched(part.Component);
 		if (isNeeded)
 			canvas.Rect(x - 4, y - 4, width + 8, height + 8, "#ffc870");
-		canvas.Inset(x, y, width, height, isNeeded ? "#5a4632" : ArtStyle.Pick("#4a3425", "#33233a"));
+		canvas.Inset(x, y, width, height, isNeeded ? "#5a4632" : "#33233a");
 
 		var icon = CreatePartIcon(part.Model, part.Component, new Rect2(place.Position + new Vector2(14, 4), PartIconSize));
 		icon.Modulate = new Color(1, 1, 1, count > 0 ? 1 : 0.22f);
@@ -299,7 +302,7 @@ public partial class BenchView
 
 		AddArea(_shelfContent, place, $"{part.DisplayName}\nIn stock: {count}"
 			+ (ordered > 0 ? $"\nOrdered: {ordered}" : "") + (noted > 0 ? $"\nIn your notes: {noted}" : "")
-			+ (count > 0 ? "\nClick to put it on the tray" : "\nClick to write it down"), () => OnCompartmentClicked(part, place));
+			+ (count > 0 ? UsesHands ? "" : "\nClick to put it on the tray" : "\nClick to write it down"), () => OnCompartmentClicked(part, place));
 	}
 
 	private void OnCompartmentClicked(PartKey part, Rect2 place)
@@ -308,6 +311,13 @@ public partial class BenchView
 
 		if (IsSliding)
 			return;
+
+		// By hand there is no tray, the drawer at the bench has everything.
+		if (UsesHands && workshop.Inventory.Has(part))
+		{
+			_shelfHint.Text = "New parts are in the drawer at the bench too. Drag them from there.";
+			return;
+		}
 
 		if (workshop.CanFetch(part))
 		{
@@ -337,7 +347,9 @@ public partial class BenchView
 		Session.Sounds.Play("click");
 	}
 
-	private string BuildShelfHint() => Session.Workshop.Tray.Count > 0
+	private string BuildShelfHint() => UsesHands
+		? "Click a device to work on it, or an empty box to write the part down."
+		: Session.Workshop.Tray.Count > 0
 		? "Click a device to work on it. Press D to go back with your new parts."
 		: "Click a device to work on it, or a spare part to bring it to the bench.";
 
@@ -403,7 +415,7 @@ public partial class BenchView
 	// --- Pictures of parts ---
 
 	/// <summary>A small picture of a part, in the middle of the given box.</summary>
-	private static Control CreatePartIcon(DeviceModel model, ComponentType type, Rect2 box)
+	public static Control CreatePartIcon(DeviceModel model, ComponentType type, Rect2 box)
 	{
 		var holder = new Control { Position = box.Position, Size = box.Size, MouseFilter = Control.MouseFilterEnum.Ignore };
 
@@ -440,7 +452,7 @@ public partial class BenchView
 	private static string? FindPartPicture(DeviceModel model, ComponentType type)
 	{
 		var path = model.Category != DeviceCategory.Phone
-			? ArtStyle.PathFor($"{DeviceFolder}{(model.IsScrewed ? "laptop" : "tablet")}_{type.ToString().ToLowerInvariant()}.png")
+			? $"{DeviceFolder}{(model.IsScrewed ? "laptop" : "tablet")}_{type.ToString().ToLowerInvariant()}.png"
 			: SlotSprites.TryGetValue(type, out var shared) ? PhonePath(model, shared, SpriteName(type))
 			: null;
 
@@ -452,7 +464,8 @@ public partial class BenchView
 	private static PartMark MarkOf(Component component) =>
 		component.IsReplaced && !component.IsBroken ? PartMark.New
 		: !component.IsTested ? PartMark.None
-		: component.IsBroken ? PartMark.Broken : PartMark.Fine;
+		: component.IsBroken ? PartMark.Broken
+		: component.IsCorroded ? PartMark.Green : PartMark.Fine;
 
 	/// <summary>A tag on a part, so it's never a guess which one is the new one.</summary>
 	private void AddMark(Component component, Vector2 corner, bool isOut = false)
@@ -461,12 +474,35 @@ public partial class BenchView
 		{
 			PartMark.New => ("NEW", "#2f6f9f"),
 			PartMark.Broken => ("BAD", "#b8453a"),
+			PartMark.Green => ("BRUSH", "#2f7f70"),
 			PartMark.Fine => ("OK", "#3f8f4f"),
 			_ => (isOut ? "OLD" : "", "#6a6070")
 		};
 
+		if (component.IsCorroded)
+			AddCrust(component.Type, corner - MarkOffset);
 		if (text != "")
 			AddTag(_badges, text, corner, color);
+	}
+
+	/// <summary>Water leaves a green crust on the contacts. Whoever looks closely sees it before the meter does.</summary>
+	private void AddCrust(ComponentType type, Vector2 corner)
+	{
+		var size = PartRect(type).Size;
+		var crust = new PixelCanvas { Position = corner };
+		_badges.AddChild(crust);
+
+		var spots = 0;
+		for (var i = 0; i < 60 && spots < 9; i++)
+		{
+			var at = new Vector2(size.X * (0.12f + i * 29 % 76 / 100f), size.Y * (0.5f + i * 17 % 42 / 100f));
+			if (!IsDrawnAt(type, at))
+				continue;
+
+			var width = 4 + i % 3 * 2;
+			crust.Rect(at.X, at.Y, width, 4, "#3fa58c").Rect(at.X, at.Y, 2, 2, "#a8ecd0");
+			spots++;
+		}
 	}
 
 	/// <summary>Shows where the new part on the tray belongs.</summary>

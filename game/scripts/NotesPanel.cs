@@ -6,16 +6,21 @@ using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
 
 /// <summary>
-/// The player's notes, behind N. Lives in <see cref="GameSession"/> so it works everywhere, and pauses the game like the menu does.
+/// The player's notes, an app on the phone that N opens directly. Lives in <see cref="GameSession"/> so it works everywhere, and pauses the game like the menu does.
 /// </summary>
 public partial class NotesPanel : CanvasLayer
 {
     /// <summary>Something may have been added or crossed off.</summary>
     public event Action? Closed;
 
+    private PhoneCase _case = null!;
+    private VBoxContainer _partsPage = null!;
+    private VBoxContainer _textsPage = null!;
+    private Button _partsTab = null!;
+    private Button _textsTab = null!;
     private Label _cost = null!;
     private VBoxContainer _parts = null!;
-    private HBoxContainer _models = null!;
+    private HFlowContainer _models = null!;
     private HFlowContainer _addButtons = null!;
     private Button _missingButton = null!;
     private VBoxContainer _texts = null!;
@@ -35,69 +40,65 @@ public partial class NotesPanel : CanvasLayer
         shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(shade);
 
-        var panel = new PanelContainer { Position = new Vector2(96, 60), CustomMinimumSize = new Vector2(960, 0) };
-        AddChild(panel);
+        _case = new PhoneCase();
+        _case.HomePressed += () =>
+        {
+            Close();
+            Session.OpenPhone();
+        };
+        AddChild(_case);
 
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 16);
-        panel.AddChild(margin);
+        var bar = PhoneCase.CreateAppBar("Notes");
+        _case.Content.AddChild(bar);
+        bar.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        _partsTab = CreateButton("Parts", () => ShowTab(texts: false));
+        _textsTab = CreateButton("Remember", () => ShowTab(texts: true));
+        _partsTab.ToggleMode = _textsTab.ToggleMode = true;
+        bar.AddChild(_partsTab);
+        bar.AddChild(_textsTab);
 
-        var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(content);
-        content.AddChild(UiFactory.CreateLabel("NOTES   (N / Esc to close)"));
+        BuildParts(_partsPage = CreatePage());
+        BuildTexts(_textsPage = CreatePage());
 
-        var columns = new HBoxContainer();
-        columns.AddThemeConstantOverride("separation", 32);
-        content.AddChild(columns);
-
-        BuildParts(CreateColumn(columns, 500));
-        BuildTexts(CreateColumn(columns, 390));
+        var keys = Skins.CreateText("N / Esc to close", Skins.Dim);
+        keys.HorizontalAlignment = HorizontalAlignment.Center;
+        _case.Content.AddChild(keys);
     }
 
-    private static VBoxContainer CreateColumn(Container parent, int width)
+    private VBoxContainer CreatePage()
     {
-        var column = new VBoxContainer { CustomMinimumSize = new Vector2(width, 0) };
-        column.AddThemeConstantOverride("separation", 8);
-        parent.AddChild(column);
-        return column;
+        var page = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        page.AddThemeConstantOverride("separation", 8);
+        _case.Content.AddChild(page);
+        return page;
+    }
+
+    private void ShowTab(bool texts)
+    {
+        _textsPage.Visible = texts;
+        _partsPage.Visible = !texts;
+        _textsTab.SetPressedNoSignal(texts);
+        _partsTab.SetPressedNoSignal(!texts);
     }
 
     private void BuildParts(VBoxContainer column)
     {
-        column.AddChild(UiFactory.CreateLabel("Parts to order"));
-
         // The list scrolls, so the buttons below always stay in the same place.
-        var scroll = new ScrollContainer
-        {
-            CustomMinimumSize = new Vector2(500, 220),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
-        };
-        column.AddChild(scroll);
-        _parts = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        _parts.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(_parts);
+        _parts = AddScrollList(column);
 
-        _cost = UiFactory.CreateLabel();
+        _cost = Skins.CreateText("", Skins.Dim);
         column.AddChild(_cost);
         _missingButton = CreateButton("", AddMissing);
         column.AddChild(_missingButton);
 
-        column.AddChild(new HSeparator());
-        _models = new HBoxContainer();
-        _models.AddThemeConstantOverride("separation", 6);
+        _models = CreateFlow();
         column.AddChild(_models);
-        _addButtons = new HFlowContainer();
-        _addButtons.AddThemeConstantOverride("h_separation", 6);
-        _addButtons.AddThemeConstantOverride("v_separation", 6);
+        _addButtons = CreateFlow();
         column.AddChild(_addButtons);
     }
 
     private void BuildTexts(VBoxContainer column)
     {
-        column.AddChild(UiFactory.CreateLabel("Remember"));
-
         _input = new LineEdit
         {
             PlaceholderText = "Write something, then Enter",
@@ -108,9 +109,30 @@ public partial class NotesPanel : CanvasLayer
         _input.TextSubmitted += AddText;
         column.AddChild(_input);
 
-        _texts = new VBoxContainer();
-        _texts.AddThemeConstantOverride("separation", 6);
-        column.AddChild(_texts);
+        _texts = AddScrollList(column);
+    }
+
+    private static VBoxContainer AddScrollList(Container parent)
+    {
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        parent.AddChild(scroll);
+        var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(list);
+        return list;
+    }
+
+    // Starts a new line when the buttons don't fit.
+    private static HFlowContainer CreateFlow()
+    {
+        var flow = new HFlowContainer();
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 6);
+        return flow;
     }
 
     private static Button CreateButton(string text, Action onPressed)
@@ -138,7 +160,10 @@ public partial class NotesPanel : CanvasLayer
         Visible = true;
         GetTree().Paused = true;
         Session.Sounds.Play("click");
+        _case.ShowTime();
+        ShowTab(texts: false);
         Refresh();
+        _case.SlideIn();
     }
 
     // The game is paused, so this is the only place that hears the keys. A text field that is being typed in takes them first.
@@ -170,13 +195,13 @@ public partial class NotesPanel : CanvasLayer
         foreach (var (part, quantity) in Notes.Parts.OrderBy(p => p.Key.DisplayName))
             _parts.AddChild(CreatePartRow(part, quantity));
         if (Notes.Parts.Count == 0)
-            _parts.AddChild(UiFactory.CreateLabel("Nothing yet. Add parts below."));
+            _parts.AddChild(UiFactory.CreateLabel("Nothing yet. Add below."));
 
-        _cost.Text = Notes.Parts.Count == 0 ? "Order them all at any computer."
-            : $"{Session.Day.NotedPartsCost} kr. Order them all at any computer.";
+        _cost.Text = Notes.Parts.Count == 0 ? "Order them at any computer."
+            : $"{Session.Day.NotedPartsCost} kr, at any computer.";
 
         var missing = Session.Day.PartsToNote.Values.Sum();
-        _missingButton.Text = missing > 0 ? $"Add {missing} broken part(s) from the bench" : "No broken parts to add";
+        _missingButton.Text = missing > 0 ? $"Add {missing} broken part(s)" : "No broken parts to add";
         _missingButton.Disabled = missing == 0;
 
         UiFactory.Clear(_models);
@@ -205,7 +230,7 @@ public partial class NotesPanel : CanvasLayer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
 
-        var name = UiFactory.CreateLabel($"{quantity}x {part.Model.Name} {UiFactory.ShortName(part.Component)}");
+        var name = UiFactory.CreateLabel($"{quantity}x {ShortModelName(part.Model)} {UiFactory.ShortName(part.Component)}");
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(name);
         row.AddChild(CreateButton(" - ", () => RemovePart(part, 1)));

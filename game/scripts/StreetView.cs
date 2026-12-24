@@ -44,14 +44,11 @@ public abstract partial class StreetView : Node2D
 
     public override void _Ready()
     {
-        // CanvasModulate tints the whole world, but not the HUD, which is on a layer of its own.
-        // The pictures in the evening style already have the right light, so there only people and loose things are tinted.
-        if (!ArtStyle.IsModern)
-            AddChild(new CanvasModulate { Color = new Color(IsEvening ? "#6a6c9e" : "#fff3e2") });
-
         _walls = new StaticBody2D();
         Sorted = new Node2D { YSortEnabled = true };
-        if (ArtStyle.IsModern && IsEvening)
+
+        // The picture of the street already has the right light, so only people and loose things are tinted.
+        if (IsEvening)
             Sorted.Modulate = new Color("#b9aad2");
 
         BuildStreet();
@@ -77,7 +74,7 @@ public abstract partial class StreetView : Node2D
 
         var spot = canWalk ? NearestSpot() : null;
         _prompt.Text = spot is null ? "" : $"[E] {spot.Name}";
-        _prompt.Position = _player.Position + new Vector2(-150, ArtStyle.Pick(-100, -150));
+        _prompt.Position = _player.Position + new Vector2(-150, -150);
         Hud.Refresh(Hint);
     }
 
@@ -110,7 +107,7 @@ public abstract partial class StreetView : Node2D
 
     /// <summary>A place that only has something to say.</summary>
     protected void AddClosedPlace(string name, Vector2 position, string message) =>
-        AddSpot(name, position, () => Session.Message = message);
+        AddSpot(name, position, () => Session.Say(message));
 
     /// <summary>A panel that is closed with E or Esc. The player stands still while it's open.</summary>
     protected T AddPanel<T>(T panel) where T : Control
@@ -133,62 +130,20 @@ public abstract partial class StreetView : Node2D
         Position = new Vector2((left + right) / 2, (top + bottom) / 2)
     });
 
-    protected static void Grass(PixelCanvas ground, Vector2 size)
-    {
-        ground.Rect(-200, -200, size.X + 400, size.Y + 400, "#5f8f55");
-
-        // Tufts of grass. A fixed seed puts them in the same places every time.
-        var random = new Random(7);
-        for (var i = 0; i < 260; i++)
-        {
-            var (x, y) = (random.Next(0, (int)size.X / 4) * 4, random.Next(0, (int)size.Y / 4) * 4);
-            if (i % 9 == 0)
-                ground.Rect(x, y - 6, 4, 4, i % 2 == 0 ? "#f0e2c2" : "#e8d27a").Rect(x + 6, y, 4, 4, "#d99aa0");
-
-            ground.Rect(x, y, 2, 6, "#7fae68").Rect(x + 4, y - 2, 2, 8, "#7fae68").Rect(x + 8, y + 2, 2, 4, "#4c7a43");
-        }
-    }
-
-    protected static void Paving(PixelCanvas canvas, float x, float y, float width, float height, string color)
-    {
-        var seam = new Color(color).Darkened(0.3f);
-        var light = new Color(color).Lightened(0.14f);
-        canvas.Rect(x, y, width, height, color);
-
-        var row = 0;
-        for (var lineY = y; lineY < y + height; lineY += 24, row++)
-        {
-            canvas.Rect(x, lineY, width, 2, seam).Rect(x, lineY + 2, width, 2, light);
-            for (var lineX = x + row % 2 * 24; lineX < x + width; lineX += 48)
-            {
-                var stone = Mathf.Min(24, y + height - lineY);
-                canvas.Rect(lineX, lineY, 2, stone, seam).Rect(lineX + 2, lineY + 2, 2, stone - 2, light);
-            }
-        }
-    }
-
-    protected void AddSign(string text, Vector2 center)
-    {
-        var width = text.Length * 14 + 28;
-        var board = new PixelCanvas { Position = center };
-        board.Wood(-width / 2, -18, width, 36, "#68402b");
-        AddChild(board);
-
-        var label = UiFactory.CreateLabel(text);
-        label.Size = new Vector2(width, 36);
-        label.Position = center - label.Size / 2;
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.AddThemeColorOverride("font_color", new Color("#f5dfb0"));
-        AddChild(label);
-    }
-
     /// <summary>A street lamp, with light around it in the evening.</summary>
     protected void AddLamp(float x, float y)
     {
-        Sorted.AddChild(TownArt.Create("lamp", new Vector2(x, y), TownArt.Lamp));
+        Sorted.AddChild(TownArt.Create("lamp", new Vector2(x, y)));
         Block(x - 8, y - 10, x + 8, y + 2);
-        AddGlow(new Vector2(x, y - ArtStyle.Pick(122, 146)), 2.2f);
+        AddGlow(new Vector2(x, y - 146), 2.2f);
+    }
+
+    /// <summary>The big tree with lights. It stands in the way, like a real one.</summary>
+    protected void AddChristmasTree(Vector2 position)
+    {
+        Sorted.AddChild(TownArt.Create("christmas_tree", position));
+        Block(position.X - 40, position.Y - 24, position.X + 40, position.Y);
+        AddGlow(position + new Vector2(0, -110), 3f);
     }
 
     /// <summary>Warm light. Only shown in the evening.</summary>
@@ -201,26 +156,13 @@ public abstract partial class StreetView : Node2D
         gradient.SetColor(0, Colors.White);
         gradient.SetColor(1, Colors.Black);
 
-        // Light can't make a picture brighter than it is, so the evening style adds a little warmth on top instead.
-        if (ArtStyle.IsModern)
-        {
-            _glows.AddChild(new Sprite2D
-            {
-                Position = position,
-                Scale = Vector2.One * scale * 0.6f,
-                Modulate = new Color("#ffb060", 0.2f),
-                Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
-                Texture = CreateGlowTexture(gradient)
-            });
-            return;
-        }
-
-        AddChild(new PointLight2D
+        // Light can't make a picture brighter than it is, so a little warmth is added on top instead.
+        _glows.AddChild(new Sprite2D
         {
             Position = position,
-            Color = new Color("#ffc06a"),
-            Energy = 0.9f,
-            TextureScale = scale,
+            Scale = Vector2.One * scale * 0.6f,
+            Modulate = new Color("#ffb060", 0.2f),
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
             Texture = CreateGlowTexture(gradient)
         });
     }
@@ -235,12 +177,12 @@ public abstract partial class StreetView : Node2D
         Height = 256
     };
 
-    /// <summary>The whole street as one picture. False means the classic one should be drawn.</summary>
-    protected bool TryAddStreetPicture(string name) =>
-        ArtStyle.TryAddPicture(this, $"town/{name}_{(IsEvening ? "evening" : "day")}", Vector2.Zero);
+    /// <summary>The whole street as one picture.</summary>
+    protected void AddStreetPicture(string name) => ArtStyle.AddPicture(
+        this, SeasonLook.PictureName($"town/{name}_{(IsEvening ? "evening" : "day")}"), new Rect2(Vector2.Zero, WorldSize));
 
     protected void AddPerson(string name, Vector2 position) =>
-        Sorted.AddChild(new CharacterSprite(CharacterLook.For(name), inTown: true) { Position = position });
+        Sorted.AddChild(new CharacterSprite(name, inTown: true) { Position = position });
 
     /// <summary>Whoever is here today according to their habits, with somebody to talk to if there is one.</summary>
     protected void AddTownsperson(TownPlace place, Vector2 position)
@@ -254,7 +196,7 @@ public abstract partial class StreetView : Node2D
             if (Session.FindTownDialogue(person, place) is { } dialogue)
                 DialogueBox.Open(dialogue);
             else
-                Session.Message = $"{person} nods. You have already talked today.";
+                Session.Say($"{person} nods. You have already talked today.");
         });
     }
 
@@ -268,7 +210,7 @@ public abstract partial class StreetView : Node2D
             LimitLeft = 0,
             LimitRight = (int)WorldSize.X,
             LimitTop = -80,
-            LimitBottom = (int)WorldSize.Y - 20 + 88,
+            LimitBottom = (int)WorldSize.Y - 20,
             PositionSmoothingEnabled = true,
             PositionSmoothingSpeed = 8f
         });
@@ -277,10 +219,10 @@ public abstract partial class StreetView : Node2D
     private void BuildHud()
     {
         // On a layer of its own, so it stays in place on the screen while the camera moves.
-        if (Weather.IsRainy(Session.DayNumber))
+        if (SeasonLook.CreateWeather() is { } weather)
         {
             var sky = new CanvasLayer { Layer = 0 };
-            sky.AddChild(new Rain());
+            sky.AddChild(weather);
             AddChild(sky);
         }
 
@@ -293,7 +235,7 @@ public abstract partial class StreetView : Node2D
         UiFactory.AddOutline(_prompt);
         promptLayer.AddChild(_prompt);
 
-        Hud = new GameHud { HasBars = true };
+        Hud = new GameHud { HasBar = true };
         AddChild(Hud);
 
         DialogueBox = new DialogueBox();

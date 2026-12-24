@@ -4,7 +4,7 @@ public partial class PlayerCharacter : Node2D
 {
     private const float WalkSpeed = 170f;
 
-    private readonly CharacterSprite _sprite = new(CharacterLook.Player, inTown: false);
+    private readonly CharacterSprite _sprite = new(CharacterArt.Player, inTown: false);
     private const float ReachSeconds = 0.3f;
 
     private Label _promptLabel = null!;
@@ -16,7 +16,7 @@ public partial class PlayerCharacter : Node2D
 
         _promptLabel = new Label
         {
-            Position = new Vector2(-120, ArtStyle.Pick(-138, -156)),
+            Position = new Vector2(-120, -156),
             Size = new Vector2(240, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };

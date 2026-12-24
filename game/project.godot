@@ -22,7 +22,7 @@ GameSession="*uid://c4h6giuoiov5h"
 [display]
 
 window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/stretch/aspect="keep"
 
 [dotnet]
 
@@ -197,4 +197,4 @@ rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
-environment/defaults/default_clear_color=Color(0.16470589, 0.12156863, 0.101960786, 1)
+environment/defaults/default_clear_color=Color(0.102, 0.09, 0.188, 1)

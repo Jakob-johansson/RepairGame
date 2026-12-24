@@ -63,7 +63,6 @@ public partial class DialogueBox : PanelContainer
         column.AddChild(header);
 
         _nameLabel = UiFactory.CreateLabel();
-        _nameLabel.AddThemeColorOverride("font_color", new Color(ArtStyle.Pick("#e0a458", "#ffffff")));
         header.AddThemeConstantOverride("separation", 16);
         header.AddChild(_nameLabel);
 
@@ -78,16 +77,17 @@ public partial class DialogueBox : PanelContainer
 
         _textLabel = UiFactory.CreateLabel();
         _textLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _textLabel.CustomMinimumSize = new Vector2(0, 81);
 
-        // In the evening style the name is a purple tag, and the text is dark on light paper.
-        if (ArtStyle.IsModern)
-        {
-            _nameLabel.AddThemeStyleboxOverride("normal", CreatePaper("#6b3fa0", 10, 0));
-            _textLabel.AddThemeStyleboxOverride("normal", CreatePaper("#e9e0f2", 14, 8));
-            _textLabel.AddThemeColorOverride("font_color", new Color("#2a2440"));
-            _textLabel.CustomMinimumSize = new Vector2(0, 97);
-        }
+        // The name is a small sign, and the words are sunk into the panel.
+        var sign = Skins.CreateBox("#3a3550", 3);
+        sign.ContentMarginLeft = sign.ContentMarginRight = 10;
+        _nameLabel.AddThemeStyleboxOverride("normal", sign);
+        _nameLabel.AddThemeColorOverride("font_color", new Color("#f0c890"));
+
+        var words = Skins.CreateInset(8);
+        words.ContentMarginLeft = words.ContentMarginRight = 14;
+        _textLabel.AddThemeStyleboxOverride("normal", words);
+        _textLabel.CustomMinimumSize = new Vector2(0, 97);
 
         // Line breaks are decided from the full text, so words don't jump down while they are typed out.
         _textLabel.VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsAfterShaping;
@@ -96,14 +96,6 @@ public partial class DialogueBox : PanelContainer
         _choices = new VBoxContainer { Visible = false };
         _choices.AddThemeConstantOverride("separation", 6);
         column.AddChild(_choices);
-    }
-
-    private static StyleBoxFlat CreatePaper(string color, int marginX, int marginY)
-    {
-        var paper = new StyleBoxFlat { BgColor = new Color(color), ContentMarginLeft = marginX, ContentMarginRight = marginX };
-        paper.ContentMarginTop = paper.ContentMarginBottom = marginY;
-        paper.SetCornerRadiusAll(4);
-        return paper;
     }
 
     /// <summary>Starts a conversation. <paramref name="onFinished"/> runs when it ends or is skipped.</summary>
@@ -211,11 +203,22 @@ public partial class DialogueBox : PanelContainer
         if (!dialogue.Repeat)
             Session.SeenDialogues.Add(dialogue.Id);
         if (dialogue.Note is { } note)
-            Session.Message = note;
+            Session.Announce(note);
         else if (dialogue.When == DialogueMoment.Special && dialogue.Id == LongTable.InviteDialogue(dialogue.Customer!))
-            Session.Message = DescribeGuests(dialogue.Customer!);
+            Session.Announce(DescribeGuests(dialogue.Customer!));
+        else if (dialogue.When == DialogueMoment.Return)
+            GiveBack(dialogue.Customer!);
 
         _onFinished?.Invoke();
+    }
+
+    private static void GiveBack(string person)
+    {
+        ForgottenBox.GiveBack(Session.Workshop, person);
+        Session.Sounds.Play("right");
+        Session.Announce(ForgottenBox.IsNewlyEmpty(Session.SeenDialogues)
+            ? $"{person} has their phone back. That was the last one! Have a look in the box in the storage room."
+            : $"{person} has their phone back. There are more in the box in the storage room.");
     }
 
     private static string DescribeGuests(string person)
@@ -231,7 +234,7 @@ public partial class DialogueBox : PanelContainer
         var line = _runner!.CurrentLine;
 
         _nameLabel.Text = line.Speaker;
-        _relationLabel.Text = _runner.Dialogue.Customer is { } person
+        _relationLabel.Text = _runner.Dialogue.Customer is { } person and not SundayCalls.Caller
             ? Session.Workshop.Relationships.Describe(person)
             : "";
         _promptLabel.Text = _runner.IsWaitingForChoice ? "" : _runner.IsLastLine ? "[E] Close" : "[E] Next";

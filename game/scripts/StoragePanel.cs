@@ -14,7 +14,8 @@ public partial class StoragePanel : PanelContainer
 
     public override void _Ready()
     {
-        var content = UiFactory.CreatePanelContent(this, "STORAGE ROOM");
+        Skins.MakePaper(this);
+        var content = UiFactory.CreatePanelContent(this, "Delivery note");
 
         _boxList = new VBoxContainer();
         _boxList.AddThemeConstantOverride("separation", 6);
@@ -60,7 +61,7 @@ public partial class StoragePanel : PanelContainer
 
         row.AddChild(new Label
         {
-            Text = $"Box: {box.Quantity}× {box.Part.DisplayName}",
+            Text = $"Box: {box.Quantity} x {box.Part.DisplayName}",
             CustomMinimumSize = new Vector2(320, 0)
         });
 

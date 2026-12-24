@@ -112,18 +112,6 @@ public partial class TitleView : Node2D
         var stage = Session.Workshop.Upgrades.ShopStage;
 
         // The street is drawn from above, and the shop is up in the left corner.
-        if (ArtStyle.Find($"town/main_street_{stage}_evening") is { } street)
-        {
-            AddChild(ArtStyle.CreatePicture(street, Vector2.Zero));
-            return;
-        }
-
-        var ground = new PixelCanvas();
-        AddChild(ground);
-        ground.Rect(0, 0, 1152, 648, "#5f8f55").Rect(0, 440, 1152, 70, "#b3a899").Rect(0, 510, 1152, 138, "#5d5a5e");
-        AddChild(TownArt.Create("repair_shop", new Vector2(330, 440), c => TownArt.RepairShop(c, stage)));
-        AddChild(TownArt.Create("lamp", new Vector2(110, 502), TownArt.Lamp));
-        AddChild(TownArt.Create("tree", new Vector2(600, 430), TownArt.Tree));
-        AddChild(new CanvasModulate { Color = new Color("#8a86b0") });
+        ArtStyle.AddPicture(this, $"town/main_street_{stage}_evening", new Rect2(0, 0, 1800, 1100));
     }
 }

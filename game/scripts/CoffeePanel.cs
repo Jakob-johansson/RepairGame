@@ -19,7 +19,7 @@ public partial class CoffeePanel : PanelContainer
         _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         content.AddChild(_text);
 
-        _buyButton = new Button { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _buyButton = new Button { Icon = UiIcons.Get("cup"), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         _buyButton.Pressed += Buy;
         content.AddChild(_buyButton);
     }
@@ -44,7 +44,7 @@ public partial class CoffeePanel : PanelContainer
     private void Buy()
     {
         Session.Workshop.BuyCoffee();
-        Session.Message = "\"Bring the thermos back,\" says Emelie. \"They never do.\"";
+        Session.Say("\"Bring the thermos back,\" says Emelie. \"They never do.\"");
         Refresh();
     }
 }

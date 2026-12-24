@@ -18,6 +18,10 @@ public partial class BenchView
 	private static readonly Rect2 LaptopLid = new(50, 96, 210, 92);
 	private static readonly Rect2 LaptopBase = new(50, 192, 210, 114);
 
+	private static readonly Rect2 TabletShield = new(56, 106, 128, 174);
+	private static readonly Rect2 TabletPort = new(104, 290, 32, 12);
+	private static readonly Rect2 LaptopVents = new(218, 198, 36, 58);
+
 	private static readonly Dictionary<ComponentType, BigPart> TabletParts = new()
 	{
 		[ComponentType.Battery] = new(new Rect2(60, 150, 78, 126), new Vector2(352, 98)),
@@ -40,7 +44,7 @@ public partial class BenchView
 	{
 		var isLaptop = Device.Model.IsScrewed;
 
-		if (Device.Assembly.IsClosed)
+		if (IsCovered)
 		{
 			if (isLaptop)
 				DrawClosedLaptop();
@@ -58,8 +62,8 @@ public partial class BenchView
 		foreach (var (type, part) in isLaptop ? LaptopParts : TabletParts)
 			DrawBigPart(prefix, type, part);
 
-		if (Device.Assembly.IsShieldOn)
-			AddArt(new Rect2(56, 106, 128, 174), "tablet_shield", DrawShield, target: null);
+		if (Device.Assembly.IsShieldOn || IsFittingShield)
+			AddArt(TabletShield, "tablet_shield", DrawShield, target: null);
 	}
 
 	private void DrawBigPart(string prefix, ComponentType type, BigPart part)
@@ -69,10 +73,13 @@ public partial class BenchView
 		var assembly = Device.Assembly;
 		var component = Device.GetComponent(type);
 
-		if (assembly.IsInstalled(type))
+		var isInHand = IsInHand(type);
+		if (assembly.IsInstalled(type) && !isInHand)
 		{
 			var isConnected = assembly.IsConnected(type);
 			var area = AddArt(part.Slot, name, draw, type);
+			if (type == ComponentType.Screen)
+				AddCracks(area);
 			area.TooltipText = $"{type}{(isConnected ? "" : " (unplugged)")}{(component.IsReplaced ? " NEW" : "")}";
 			if (!isConnected)
 				area.Modulate = new Color(1, 1, 1, 0.6f);
@@ -86,11 +93,19 @@ public partial class BenchView
 
 		AddGlow(type, new Rect2(empty.Position, empty.Size));
 
+		if (isInHand)
+			return;
+
 		// Screens and keyboards are too big for a spot of their own, so they are only shown as taken out.
+		// Repairing by hand, they lie beside their place so they can be dragged back.
 		var old = AddArt(new Rect2(part.Parking ?? part.Slot.Position, part.Slot.Size), name, draw, target: null);
+		if (type == ComponentType.Screen)
+			AddCracks(old);
+		if (UsesHands)
+			old.Position = RestingRect(type).Position;
 		old.MouseFilter = Control.MouseFilterEnum.Ignore;
 		old.Modulate = MarkOf(component) == PartMark.Broken ? BrokenTint : Colors.White;
-		if (part.Parking is null)
+		if (part.Parking is null && !UsesHands)
 			old.Modulate = new Color(old.Modulate, 0.3f);
 		AddMark(component, old.Position + MarkOffset, isOut: true);
 	}
@@ -98,6 +113,7 @@ public partial class BenchView
 	private void DrawClosedTablet()
 	{
 		var screen = AddArt(TabletBody, "tablet_closed", DrawScreen, target: null);
+		AddCracks(screen);
 		if (Device.Assembly.IsHeated)
 		{
 			screen.Modulate = new Color(1f, 0.8f, 0.65f);
@@ -105,7 +121,7 @@ public partial class BenchView
 		}
 
 		var isDirty = Device.GetComponent(ComponentType.ChargingPort).IsDirty;
-		AddArt(new Rect2(104, 290, 32, 12), "tablet_port_outside", (c, w, h) =>
+		AddArt(TabletPort, "tablet_port_outside", (c, w, h) =>
 		{
 			c.Inset(0, 4, w, h - 4, "#1c1f26");
 			if (isDirty)
@@ -115,7 +131,7 @@ public partial class BenchView
 
 	private void DrawClosedLaptop()
 	{
-		AddArt(LaptopLid, "laptop_screen", DrawScreen, target: null);
+		AddCracks(AddArt(LaptopLid, "laptop_screen", DrawScreen, target: null));
 		AddArt(LaptopBase, "laptop_closed", (c, w, h) =>
 		{
 			c.Box(0, 0, w, h, "#9aa4ad").Box(16, 12, 312, 116, "#373636");
@@ -124,7 +140,7 @@ public partial class BenchView
 		}, target: null);
 
 		var isDirty = Device.GetComponent(ComponentType.Fan).IsDirty;
-		AddArt(new Rect2(218, 198, 36, 58), "laptop_vents", (c, w, h) =>
+		AddArt(LaptopVents, "laptop_vents", (c, w, h) =>
 		{
 			c.Inset(0, 0, w, h, "#5d666f");
 			for (var y = 12; y < h - 8; y += 12)
@@ -140,7 +156,7 @@ public partial class BenchView
 		var area = AddClickable(
 			new Rect2(MatPoint(matRect.Position.X, matRect.Position.Y), matRect.Size * PixelScale), Colors.Transparent, "", target);
 
-		var path = ArtStyle.PathFor($"{DeviceFolder}{name}.png");
+		var path = $"{DeviceFolder}{name}.png";
 		if (ResourceLoader.Exists(path))
 		{
 			AddSprite(area, path);
