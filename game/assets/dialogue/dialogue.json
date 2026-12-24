@@ -123,5 +123,109 @@
     "Lines": [
       { "Speaker": "Grandma Inga", "Text": "There we are, good as new! Thank you, dear. See you when it breaks again." }
     ]
+  },
+  {
+    "Id": "inga_bench_birds",
+    "Customer": "Grandma Inga",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Sit down, dear, sit down! I'm feeding the sparrows. The fat one is called Gustav." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "Did you sleep well up there? That bed is older than you are.",
+        "Choices": [
+          { "Text": "Like a log.", "Reply": "Good. Your father snored so loudly that the baker complained.", "Friendship": 1 },
+          { "Text": "The stairs creak all night.", "Reply": "They always did. Your father said it was cheaper than a burglar alarm.", "Friendship": 1 },
+          { "Text": "I have to run.", "Reply": "Run, then. Gustav will keep me company.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "inga_bench_town",
+    "Customer": "Grandma Inga",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "I remember when every window on this street was lit. The market, the cafe, the dance hall upstairs." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "Do you think it could be like that again?",
+        "Choices": [
+          { "Text": "One window is lit already.", "Reply": "So it is, dear. So it is.", "Friendship": 1 },
+          { "Text": "If the cafe ever gets its oven.", "Reply": "Ha! I've offered to carry it in myself.", "Friendship": 1 },
+          { "Text": "Probably not.", "Reply": "You sound like the council.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "inga_bench_elsa",
+    "Customer": "Grandma Inga",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "Elsa sent me a picture from her bicycle. It's mostly her thumb. Would you like to see?",
+        "Choices": [
+          { "Text": "Of course! Show me.", "Reply": "Isn't it a lovely thumb? She gets that from my side.", "Friendship": 1 },
+          { "Text": "Only if there's a bicycle in it.", "Reply": "There's a bit of a wheel. Down there, in the corner.", "Friendship": 1 },
+          { "Text": "Maybe later.", "Reply": "It's not going anywhere, dear. And neither am I.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "sune_first_meeting",
+    "Customer": "Sune",
+    "When": "Town",
+    "Requires": "inga_seller",
+    "Note": "Sune will put phones aside for you. Dad's name seems to bother him.",
+    "Lines": [
+      { "Speaker": "Sune", "Text": "Umbrellas. Black ones or black ones. If you're here for anything else, you're in the wrong alley." },
+      {
+        "Speaker": "Sune",
+        "Text": "...What are you staring at?",
+        "Choices": [
+          { "Text": "Inga sent me. You owe her a cake tin.", "Reply": "Shh! Not so loud. Eleven years, and she still brings up that tin.", "Friendship": 2 },
+          { "Text": "I hear you sell more than umbrellas.", "Reply": "Who says that? Inga? Of course it was Inga.", "Friendship": 1 },
+          { "Text": "Do you have one in red?", "Reply": "No. ...Hold on. Those eyes. You're from the repair shop.", "Friendship": 0 }
+        ]
+      },
+      { "Speaker": "Sune", "Text": "Fine. I buy phones that people have given up on. Cracked, drowned, dropped. A good pair of hands can save most of them." },
+      {
+        "Speaker": "Sune",
+        "Text": "Your father had hands like that. Every Thursday he stood where you're standing now. Then came that one phone, and he never came back.",
+        "Choices": [
+          { "Text": "Which phone?", "Reply": "Ask him. I promised to keep my mouth shut, and that's the only promise I've ever kept.", "Friendship": 1 },
+          { "Text": "Do you miss him?", "Reply": "He was the only one who ever haggled upwards. ...Forget I said that.", "Friendship": 2 },
+          { "Text": "I'm just here to do business.", "Reply": "Good. That's the kind of customer I like.", "Friendship": 1 }
+        ]
+      },
+      { "Speaker": "Sune", "Text": "I'll put a few aside for you. And buy an umbrella on the way out some day. It looks better." }
+    ]
+  },
+  {
+    "Id": "sune_umbrellas",
+    "Customer": "Sune",
+    "When": "Town",
+    "Repeat": true,
+    "Lines": [
+      { "Speaker": "Sune", "Text": "Umbrellas. Black ones or black ones. No, you can't try them out in here." },
+      { "Speaker": "Sune", "Text": "It isn't raining? It will. Come back then." }
+    ]
+  },
+  {
+    "Id": "sune_waiting",
+    "Customer": "Sune",
+    "When": "Town",
+    "Repeat": true,
+    "Requires": "sune_first_meeting",
+    "Lines": [
+      { "Speaker": "Sune", "Text": "You again. Keep your voice down." },
+      { "Speaker": "Sune", "Text": "Nothing under the counter yet, my delivery is late. If anybody asks, you were looking at umbrellas." }
+    ]
   }
 ]

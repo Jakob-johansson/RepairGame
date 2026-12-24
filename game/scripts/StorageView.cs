@@ -47,6 +47,7 @@ public partial class StorageView : Node2D
     {
         if (_storagePanel.Visible)
         {
+            _player.StandStill();
             _player.SetPrompt("");
         }
         else
@@ -85,36 +86,39 @@ public partial class StorageView : Node2D
 
     private void BuildRoom()
     {
-        AddChild(UiFactory.CreateRect(new Vector2(0, 80), new Vector2(1152, 440), new Color("#54402f")));   // walls
-        AddChild(UiFactory.CreateRect(new Vector2(0, 520), new Vector2(1152, 40), new Color("#3e2e22")));   // floor
-        AddChild(UiFactory.CreateRect(new Vector2(100, 340), new Vector2(90, 180), new Color("#8a6a4a")));  // door
+        var room = new PixelCanvas();
+        AddChild(room);
 
-        foreach (var x in new[] { 300, 420 })
+        room.Wall(0, 80, 1152, 440, "#94826c", "#68402b");
+        room.BarePatch(220, 130, 110, 80).BarePatch(860, 170, 90, 90);
+        room.Floor(0, 520, 1152, 40, "#875535");
+        room.Door(105, 340, 80, 180, "#a66e43");
+
+        foreach (var x in new[] { 290, 420, 550 })
         {
-            AddChild(UiFactory.CreateRect(new Vector2(x, 260), new Vector2(90, 260), new Color("#5a5a5a")));  // metal shelf
-            for (var y = 300; y <= 480; y += 60)
-                AddChild(UiFactory.CreateRect(new Vector2(x, y), new Vector2(90, 4), new Color("#3a3a3a")));
+            room.Box(x, 256, 8, 264, "#797979").Box(x + 92, 256, 8, 264, "#797979");
+            for (var y = 312; y <= 504; y += 64)
+            {
+                room.Box(x, y, 100, 10, "#9c9fa0");
+                room.Carton(x + 12, y - 32, 36, 32).Box(x + 52, y - 24, 32, 24, y % 128 == 56 ? "#3b6e9e" : "#797979");
+            }
         }
 
-        AddChild(UiFactory.CreateRect(new Vector2(680, 500), new Vector2(160, 20), new Color("#3a2a1e")));  // pallet
+        room.Rect(676, 500, 168, 8, "#a07a50").Rect(684, 508, 16, 12, "#7a5a38")      // pallet
+            .Rect(752, 508, 16, 12, "#7a5a38").Rect(820, 508, 16, 12, "#7a5a38");
 
         // Stairs up to the apartment: a few steps going up to the right.
-        for (var i = 0; i < 6; i++)
-            AddChild(UiFactory.CreateRect(new Vector2(940 + i * 18, 490 - i * 30), new Vector2(120 - i * 18, 30), new Color("#6b5443")));
+        for (var i = 0; i < 7; i++)
+        {
+            var (x, y) = (932 + i * 32, 488 - i * 32);
+            room.Rect(x, y, 1152 - x, 32, "#875535").Rect(x, y, 4, 32, "#68402b")
+                .Rect(x - 4, y, 40, 8, "#a67c52").Rect(x, y + 8, 36, 4, "#68402b");
+        }
 
-        AddLabel("To the shop", new Vector2(100, 315));
-        AddLabel("Deliveries", new Vector2(725, 300));
-        AddLabel("Home", new Vector2(990, 285));
+        room.Lamp(480, 96, 520).Lamp(760, 96, 520);
 
         _boxLayer = new Node2D();
         AddChild(_boxLayer);
-    }
-
-    private void AddLabel(string text, Vector2 position)
-    {
-        var label = UiFactory.CreateLabel(text, 14);
-        label.Position = position;
-        AddChild(label);
     }
 
     private void RefreshBoxes()
@@ -134,8 +138,9 @@ public partial class StorageView : Node2D
             var row = i / 3;
             var position = new Vector2(690 + column * 48, 466 - row * 36);
 
-            _boxLayer.AddChild(UiFactory.CreateRect(position, new Vector2(44, 34), new Color("#c49a5a")));
-            _boxLayer.AddChild(UiFactory.CreateRect(position + new Vector2(20, 0), new Vector2(4, 34), new Color("#a07a40")));
+            var box = new PixelCanvas { Position = position };
+            box.Carton(0, 0, 46, 36);
+            _boxLayer.AddChild(box);
         }
     }
 

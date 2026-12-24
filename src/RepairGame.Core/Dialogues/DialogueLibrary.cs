@@ -25,6 +25,9 @@ public class DialogueLibrary
         if (All.FirstOrDefault(d => d.Customer is null != d.When is null) is { } halfDone)
             throw new ArgumentException($"Dialogue '{halfDone.Id}' needs both Customer and When, or neither.", nameof(dialogues));
 
+        if (All.FirstOrDefault(d => d.Requires is { } id && All.All(o => o.Id != id)) is { } lost)
+            throw new ArgumentException($"Dialogue '{lost.Id}' requires '{lost.Requires}', which doesn't exist.", nameof(dialogues));
+
         if (All.GroupBy(d => d.Id).FirstOrDefault(g => g.Count() > 1) is { } duplicate)
             throw new ArgumentException($"Dialogue id '{duplicate.Key}' is used twice.", nameof(dialogues));
     }
@@ -38,15 +41,28 @@ public class DialogueLibrary
     /// Story dialogues come in file order, so a later one never plays before an earlier one.
     /// When the next one doesn't fit yet, the customer falls back to small talk.
     /// </summary>
+    /// <param name="variation">Picks between several pieces of small talk. The day number gives a new one each day.</param>
     public Dialogue? FindForCustomer(
-        string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0)
+        string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0, int variation = 0)
     {
         var story = All.FirstOrDefault(d => d.Customer == customer && !d.Repeat && !seenIds.Contains(d.Id));
 
-        return story?.When == moment && friendship >= story.MinFriendship
-            ? story
-            : All.FirstOrDefault(d => d.Customer == customer && d.Repeat && d.When == moment);
+        if (story?.When == moment && friendship >= story.MinFriendship && IsUnlocked(story, seenIds))
+            return story;
+
+        var smallTalk = All
+            .Where(d => d.Customer == customer && d.Repeat && d.When == moment && IsUnlocked(d, seenIds))
+            .ToList();
+
+        // Small talk that had to be unlocked replaces what they said before.
+        if (smallTalk.Any(d => d.Requires is not null))
+            smallTalk.RemoveAll(d => d.Requires is null);
+
+        return smallTalk.Count > 0 ? smallTalk[variation % smallTalk.Count] : null;
     }
+
+    private static bool IsUnlocked(Dialogue dialogue, IReadOnlySet<string> seenIds) =>
+        dialogue.Requires is null || seenIds.Contains(dialogue.Requires);
 
     /// <summary>A dialogue the game starts by itself, or null if it's missing or already seen.</summary>
     public Dialogue? FindById(string id, IReadOnlySet<string> seenIds) =>

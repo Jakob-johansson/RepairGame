@@ -4,20 +4,21 @@ public partial class PlayerCharacter : Node2D
 {
     private const float WalkSpeed = 220f;
 
+    private readonly CharacterSprite _sprite = new(CharacterLook.Player, inTown: false);
     private Label _promptLabel = null!;
 
     public override void _Ready()
     {
-        AddChild(CreateRect(new Vector2(-15, -60), new Vector2(30, 60), new Color("#d9d9d9")));
-        AddChild(CreateRect(new Vector2(-12, -86), new Vector2(24, 24), new Color("#e0b48a")));
+        AddChild(_sprite);
 
         _promptLabel = new Label
         {
-            Position = new Vector2(-120, -140),
+            Position = new Vector2(-120, -138),
             Size = new Vector2(240, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
         _promptLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(14));
+        UiFactory.AddOutline(_promptLabel);
         AddChild(_promptLabel);
     }
 
@@ -25,15 +26,10 @@ public partial class PlayerCharacter : Node2D
     {
         var x = Mathf.Clamp(Position.X + direction * WalkSpeed * delta, minX, maxX);
         Position = new Vector2(x, Position.Y);
+        _sprite.Animate(new Vector2(direction, 0), delta);
     }
 
-    public void SetPrompt(string text) => _promptLabel.Text = text;
+    public void StandStill() => _sprite.Animate(Vector2.Zero, 0);
 
-    private static ColorRect CreateRect(Vector2 position, Vector2 size, Color color) => new()
-    {
-        Position = position,
-        Size = size,
-        Color = color,
-        MouseFilter = Control.MouseFilterEnum.Ignore
-    };
+    public void SetPrompt(string text) => _promptLabel.Text = text;
 }

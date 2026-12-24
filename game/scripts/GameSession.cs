@@ -16,6 +16,9 @@ public partial class GameSession : Node
     public const string BenchScene = "res://scenes/bench_view.tscn";
     public const string ApartmentScene = "res://scenes/apartment_view.tscn";
 
+    public const string TownScene = "res://scenes/town_view.tscn";
+    public const string SuneScene = "res://scenes/sune_view.tscn";
+
     private const string DialoguePath = "res://assets/dialogue/dialogue.json";
     private const string JournalPath = "res://assets/journal/journal.json";
 
@@ -23,6 +26,8 @@ public partial class GameSession : Node
     public const string FromStorage = "from_storage";
     public const string FromBench = "from_bench";
     public const string FromApartment = "from_apartment";
+    public const string FromTown = "from_town";
+    public const string FromAlley = "from_alley";
 
     private const int StartingBalance = 1000;
     private const float FadeSeconds = 0.25f;
@@ -62,6 +67,8 @@ public partial class GameSession : Node
 
     /// <summary>The last customer who said something, so nobody repeats themselves on the same visit.</summary>
     public WaitingCustomer? LastTalkedTo { get; set; }
+
+    private readonly HashSet<string> _talkedToToday = new();
 
     /// <summary>True while someone is talking, so nobody loses patience in the middle of a conversation.</summary>
     public bool IsClockPaused { get; set; }
@@ -114,11 +121,19 @@ public partial class GameSession : Node
         Day = new WorkDay(DayNumber, Workshop, _generator, _random);
         _minuteAccumulator = 0;
         ArrivalPoint = "";
+        _talkedToToday.Clear();
 
         Message = DayNumber == 1
             ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc to close."
             : $"Good morning! {DescribeDeliveries()}";
     }
+
+    /// <summary>What someone in town wants to say, or null if they have already talked to the player today.</summary>
+    public Dialogue? FindTownDialogue(string person) =>
+        _talkedToToday.Add(person)
+            ? Dialogues.FindForCustomer(
+                person, DialogueMoment.Town, SeenDialogues, Workshop.Relationships.GetFriendship(person), DayNumber)
+            : null;
 
     /// <summary>Turns the sign on the door. From now on time passes and customers come in.</summary>
     public void OpenShop()

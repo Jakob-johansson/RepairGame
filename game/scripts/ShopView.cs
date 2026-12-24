@@ -5,6 +5,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Town;
 
 public partial class ShopView : Node2D
 {
@@ -18,10 +19,13 @@ public partial class ShopView : Node2D
     private const float CounterX = 725f;
     private const float StorageDoorX = 1070f;
     private const float BenchX = 960f;
+    private const float DoorX = 95f;
 
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
     private Node2D _customerLayer = null!;
+    private RoomWindow _window = null!;
+    private bool _summarySeen;
     private CustomerNpc? _counterNpc;
     private PlayerCharacter _player = null!;
     private GameHud _hud = null!;
@@ -52,9 +56,13 @@ public partial class ShopView : Node2D
         {
             GameSession.FromStorage => StorageDoorX,
             GameSession.FromBench => BenchX,
+            GameSession.FromTown => DoorX,
             _ => CounterX
         };
         _player.Position = new Vector2(startX, FloorY);
+
+        // Coming back from an evening in town, the player has already read the summary.
+        _summarySeen = Session.ArrivalPoint == GameSession.FromTown;
 
         SyncCustomers(placeInstantly: true);
         _hud.Refresh(BuildHint());
@@ -69,7 +77,9 @@ public partial class ShopView : Node2D
         SyncCustomers(placeInstantly: false);
         _hud.Refresh(BuildHint());
 
-        if (Session.Day.IsOver)
+        _window.IsNight = Session.Day.IsOver;
+
+        if (Session.Day.IsOver && !_summarySeen)
             ShowSummary();
     }
 
@@ -100,12 +110,16 @@ public partial class ShopView : Node2D
     {
         if (IsStationPanelOpen || _dialogueBox.Visible)
         {
+            _player.StandStill();
             _player.SetPrompt("");
             return;
         }
 
         var direction = Input.GetAxis("move_left", "move_right");
-        _player.Walk(direction, (float)delta, PlayerMinX, PlayerMaxX);
+
+        // While the shop is open the player stays behind the counter.
+        var minX = TownHours.CanGoOut(Session.Day) ? DoorX : PlayerMinX;
+        _player.Walk(direction, (float)delta, minX, PlayerMaxX);
 
         var nearest = Interaction.Nearest(_interactions, _player.Position.X);
         _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
@@ -115,6 +129,7 @@ public partial class ShopView : Node2D
     {
         _interactions = new[]
         {
+            new Interaction("Go out", DoorX, GoOut),
             new Interaction("Counter", CounterX, OpenCounter),
             new Interaction("Shelf", 790f, () => _shelfPanel.Open(Session.Workshop)),
             new Interaction("Computer", 870f, () => _orderPanel.Open(Session.Workshop, Session.Day)),
@@ -127,6 +142,14 @@ public partial class ShopView : Node2D
     private void OpenCounter()
     {
         var day = Session.Day;
+
+        // After closing, the counter shows the day's summary again.
+        if (day.IsOver)
+        {
+            ShowSummary();
+            return;
+        }
+
         DialogueMoment? moment = day.CanHandBackPickup ? DialogueMoment.PickupReady
             : day.NextCustomer is { IsPickup: false } ? DialogueMoment.NewJob
             : null;
@@ -144,6 +167,15 @@ public partial class ShopView : Node2D
             _counterPanel.Open(Session.Day);
         else
             _dialogueBox.Open(dialogue, () => _counterPanel.Open(Session.Day));
+    }
+
+    private void GoOut()
+    {
+        if (!TownHours.CanGoOut(Session.Day))
+            return;
+
+        Session.Message = "";
+        Session.ChangeScene(GameSession.TownScene, GameSession.FromShop);
     }
 
     private void OnOpenShopPressed()
@@ -176,29 +208,75 @@ public partial class ShopView : Node2D
 
     private void BuildRoom()
     {
-        AddRect(new Vector2(0, 80), new Vector2(40, 480), new Color("#2b2f3a"));      // street
-        AddRect(new Vector2(40, 80), new Vector2(1072, 440), new Color("#6b5443"));   // wall
-        AddRect(new Vector2(1036, 80), new Vector2(76, 440), new Color("#54402f"));   // storage doorway
-        AddRect(new Vector2(40, 520), new Vector2(1072, 40), new Color("#4a3628"));   // floor
-        AddRect(new Vector2(1030, 80), new Vector2(6, 300), new Color("#3e2e22"));    // storage wall
-        AddRect(new Vector2(60, 340), new Vector2(70, 180), new Color("#8a6a4a"));    // front door
-        AddRect(new Vector2(520, 440), new Vector2(180, 80), new Color("#a67c52"));   // counter
+        var room = new PixelCanvas();
+        AddChild(room);
 
-        AddRect(new Vector2(760, 300), new Vector2(60, 220), new Color("#7a5c3e"));   // shelf
-        for (var y = 340; y <= 480; y += 45)
-            AddRect(new Vector2(760, y), new Vector2(60, 4), new Color("#4a3628"));   // shelf boards
+        room.Wall(0, 80, 1152, 440, "#c19a6b", "#875535");
+        room.BarePatch(6, 128, 96, 76).BarePatch(1060, 150, 88, 70);
+        room.Floor(0, 520, 1152, 40, "#a66e43");
+        room.Door(DoorX - 38, 336, 76, 184, "#3b6e9e");
+        room.Inset(DoorX - 26, 350, 52, 66, "#a9c6cf").Rect(DoorX - 18, 358, 4, 40, "#d2e4e8").Rect(DoorX - 10, 358, 2, 24, "#d2e4e8");
 
-        AddRect(new Vector2(840, 460), new Vector2(60, 60), new Color("#5a4a3a"));    // computer desk
-        AddRect(new Vector2(852, 425), new Vector2(36, 28), new Color("#2b2f3a"));    // monitor
+        room.Picture(424, 196, 84, 62);
 
-        AddRect(new Vector2(915, 430), new Vector2(95, 90), new Color("#5c6f7a"));    // bench
+        // The price board.
+        room.Wood(548, 168, 124, 84, "#a66e43").Inset(558, 178, 104, 64, "#2f4a3d");
+        foreach (var (y, width) in new[] { (190, 44), (204, 56), (218, 36) })
+            room.Rect(568, y, width, 2, "#dfe8d8").Rect(636, y, 16, 2, "#f0c878");
 
-        AddRoomLabel("Door", new Vector2(76, 315));
-        AddRoomLabel("Counter", new Vector2(580, 415));
-        AddRoomLabel("Shelf", new Vector2(770, 275));
-        AddRoomLabel("Computer", new Vector2(818, 400));
-        AddRoomLabel("Bench", new Vector2(940, 405));
-        AddRoomLabel("Storage", new Vector2(1020, 395));
+        // Phone cases on hooks.
+        room.Wood(740, 128, 160, 128, "#bb8350");
+        for (var i = 0; i < 8; i++)
+        {
+            var color = new[] { "#373636", "#3b6e9e", "#a00a0a", "#a67c09", "#196f0d", "#b8b2b2", "#6d4a72", "#305e8a" }[i];
+            room.Rect(765 + i % 4 * 34, 138 + i / 4 * 58, 4, 6, "#797979");
+            room.Phone(757 + i % 4 * 34, 142 + i / 4 * 58, 22, 42, color, "#242424");
+        }
+
+        room.Plant(168, 520);
+        room.Plant(400, 520);
+
+        // The repair shelf, with devices on it.
+        room.Carton(758, 268, 36, 30).Carton(796, 276, 28, 22);
+        room.Wood(750, 294, 80, 226, "#a66e43");
+        for (var y = 306; y <= 474; y += 42)
+        {
+            room.Inset(758, y, 64, 34, "#4a3025");
+            room.Phone(764, y + 6, 14, 26, "#373636", "#305e8a").Phone(782, y + 10, 14, 22, "#797979", "#181818");
+            room.Box(800, y + 14, 18, 18, y % 84 == 54 ? "#bb8350" : "#3b6e9e");
+        }
+
+        // The computer desk.
+        room.Wood(840, 470, 62, 50, "#875535").Inset(848, 480, 46, 14, "#875535").Inset(848, 500, 46, 14, "#875535");
+        room.Wood(832, 460, 78, 12, "#a66e43").Computer(845, 406);
+
+        // The bench, with a blue mat, a lamp and tools on the wall.
+        room.Wood(922, 452, 84, 68, "#875535").Inset(932, 466, 28, 44, "#875535").Inset(968, 466, 28, 44, "#875535");
+        room.Wood(910, 440, 108, 16, "#a66e43").Box(926, 434, 60, 8, "#3b6e9e").Phone(946, 422, 12, 14, "#373636", "#6296c4");
+        room.Rect(1002, 396, 4, 46, "#373636").Rect(984, 394, 20, 4, "#373636").Box(970, 392, 24, 12, "#a00a0a").Rect(974, 404, 16, 2, "#ffe9a8");
+        room.Wood(914, 292, 100, 74, "#bb8350");
+        foreach (var (x, color) in new[] { (926, "#a00a0a"), (942, "#a67c09"), (958, "#3b6e9e") })
+            room.Rect(x + 3, 302, 2, 22, "#9c9fa0").Box(x, 322, 8, 28, color);
+        room.Box(976, 304, 26, 38, "#373636").Rect(980, 308, 18, 12, "#8aa884");
+
+        room.Wood(1026, 326, 96, 194, "#a66e43").Rect(1036, 336, 76, 184, "#261a0e");       // storage doorway
+        room.Carton(1052, 444, 44, 38).Carton(1042, 480, 66, 40).Rect(1036, 336, 76, 184, new Color(0.1f, 0.06f, 0.03f, 0.35f));
+        AddRoomLabel("Storage", new Vector2(1032, 292));
+
+        _window = new RoomWindow(new Vector2(200, 180), new Vector2(180, 128));
+        AddChild(_window);
+
+        var front = new PixelCanvas();
+        AddChild(front);
+        front.Lamp(300, 96, 520).Lamp(610, 96, 520).Lamp(965, 96, 520);
+        front.Wood(526, 452, 168, 68, "#875535").Inset(540, 466, 64, 44, "#875535").Inset(616, 466, 64, 44, "#875535");
+        front.Rect(552, 474, 20, 20, "#e8d27a").Rect(552, 474, 20, 4, "#d2b95c").Rect(632, 478, 20, 18, "#d99aa0");   // sticky notes
+        front.Wood(514, 436, 192, 20, "#bb8350");
+        front.Box(646, 402, 44, 36, "#b8b2b2").Inset(652, 408, 32, 10, "#1f4a3c").Rect(658, 412, 14, 2, "#7fd0a0");     // cash register
+        for (var x = 654; x < 682; x += 8)
+            front.Rect(x, 424, 4, 4, "#5d5d5d").Rect(x, 430, 4, 4, "#5d5d5d");
+        front.Ellipse(552, 432, 10, 8, new Color("#a67c09")).Rect(546, 428, 6, 2, "#f0d890").Rect(540, 434, 24, 4, "#373636"); // bell
+        front.Rect(592, 432, 32, 4, "#e8dcc8").Rect(594, 430, 30, 2, "#ffffff");                                       // papers
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
@@ -207,13 +285,11 @@ public partial class ShopView : Node2D
         AddChild(_player);
     }
 
-    private void AddRect(Vector2 position, Vector2 size, Color color) =>
-        AddChild(UiFactory.CreateRect(position, size, color));
-
     private void AddRoomLabel(string text, Vector2 position)
     {
         var label = UiFactory.CreateLabel(text, 14);
         label.Position = position;
+        UiFactory.AddOutline(label);
         AddChild(label);
     }
 
@@ -241,7 +317,7 @@ public partial class ShopView : Node2D
         _orderPanel.OrderPlaced += OnOrderPlaced;
         _hud.AddChild(_orderPanel);
 
-        _dialogueBox = new DialogueBox();
+        _dialogueBox = new DialogueBox { AtTop = true };
         _hud.AddChild(_dialogueBox);
     }
 
@@ -299,6 +375,10 @@ public partial class ShopView : Node2D
         var homeButton = new Button { Text = "Go home" };
         homeButton.Pressed += () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromShop);
         actions.AddChild(homeButton);
+
+        var townButton = new Button { Text = "Go out into town" };
+        townButton.Pressed += GoOut;
+        actions.AddChild(townButton);
     }
 
     // --- Customers ---
@@ -316,7 +396,7 @@ public partial class ShopView : Node2D
 
         if (placeInstantly && day.QuickFixJob is { } job && _counterNpc is null)
         {
-            _counterNpc = SpawnCustomer(job.CustomerName, CounterCustomerX);
+            _counterNpc = SpawnCustomer(job.CustomerName, "", CounterCustomerX);
             _counterNpc.GoToCounter(CounterCustomerX);
         }
 
@@ -327,7 +407,7 @@ public partial class ShopView : Node2D
 
             if (!_waiting.TryGetValue(customer, out var npc))
             {
-                npc = SpawnCustomer(DisplayName(customer), placeInstantly ? queueX : SpawnX);
+                npc = SpawnCustomer(customer.Job.CustomerName, customer.IsPickup ? "(pickup)" : "", placeInstantly ? queueX : SpawnX);
                 _waiting[customer] = npc;
             }
 
@@ -336,14 +416,12 @@ public partial class ShopView : Node2D
         }
     }
 
-    private static string DisplayName(WaitingCustomer customer) =>
-        customer.IsPickup ? $"{customer.Job.CustomerName} (pickup)" : customer.Job.CustomerName;
-
-    private CustomerNpc SpawnCustomer(string name, float x)
+    private CustomerNpc SpawnCustomer(string name, string note, float x)
     {
         var npc = new CustomerNpc
         {
             CustomerName = name,
+            Note = note,
             Position = new Vector2(x, FloorY)
         };
         _customerLayer.AddChild(npc);
@@ -397,8 +475,8 @@ public partial class ShopView : Node2D
             : day.NextCustomer is not null ? "A customer is waiting. Go to the counter and press E."
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
-            : day.IsClosed ? "The shop is closed."
-            : !day.HasOpened ? "Press E at the counter to open the shop."
+            : day.IsClosed ? "The shop is closed. Go out through the front door, or home through the storage room."
+            : !day.HasOpened ? "Press E at the counter to open the shop, or take a walk through the front door."
             : "Waiting for customers...";
     }
 
@@ -413,6 +491,7 @@ public partial class ShopView : Node2D
 
         CloseStationPanels();
         _summaryPanel.Visible = true;
+        _summarySeen = true;
         _summaryLabel.Text =
             $"Day {report.DayNumber} is over\n\n" +
             $"Repairs completed: {report.CompletedJobs}\n" +

@@ -1,17 +1,19 @@
 namespace RepairGame.Core.Dialogues;
 
-/// <summary>When a customer says something at the counter.</summary>
+/// <summary>Where and when someone starts talking: at the counter, or when the player meets them in town.</summary>
 public enum DialogueMoment
 {
     NewJob,
-    PickupReady
+    PickupReady,
+    Town
 }
 
 /// <param name="Id">Stable id, stored in saves. Never rename it once the game is out.</param>
-/// <param name="Customer">The customer who starts this dialogue at the counter. Null if the game starts it.</param>
+/// <param name="Customer">The person who starts this dialogue. Null if the game starts it.</param>
 /// <param name="When">When the customer starts it. Needed if there is a customer.</param>
 /// <param name="MinFriendship">The customer only says this to someone they like at least this much.</param>
 /// <param name="Repeat">Small talk that can come back, used when the customer has nothing new to say.</param>
+/// <param name="Requires">Id of a dialogue the player must have had first.</param>
 /// <param name="Note">A message for the player when the dialogue is over.</param>
 public record Dialogue(
     string Id,
@@ -20,7 +22,8 @@ public record Dialogue(
     DialogueMoment? When = null,
     int MinFriendship = 0,
     bool Repeat = false,
-    string? Note = null);
+    string? Note = null,
+    string? Requires = null);
 
 /// <param name="Speaker">The name shown in the box. It also decides which portrait is used.</param>
 /// <param name="Choices">Answers the player picks from, or null if the speaker just goes on.</param>

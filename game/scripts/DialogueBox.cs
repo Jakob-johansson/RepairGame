@@ -3,13 +3,16 @@ using Godot;
 using RepairGame.Core.Dialogues;
 
 /// <summary>
-/// The box at the bottom of the screen where people talk. E shows the whole line and then the next one,
+/// The box where people talk. E shows the whole line and then the next one,
 /// Esc skips ahead to the next question or the end. Questions are answered with 1-3 or the mouse. The clock stands still while it is open.
 /// </summary>
 public partial class DialogueBox : PanelContainer
 {
     private const float LettersPerSecond = 45f;
     private static readonly Vector2 PortraitSize = new(96, 96);
+
+    /// <summary>In the rooms people stand at the bottom, so there the box is at the top.</summary>
+    public bool AtTop { get; init; }
 
     private DialogueRunner? _runner;
     private Action? _onFinished;
@@ -32,11 +35,12 @@ public partial class DialogueBox : PanelContainer
     {
         CustomMinimumSize = new Vector2(800, 0);
 
-        // The bottom edge stays put, so the box grows upwards when there are answers to pick from.
+        // One edge stays put, so the box grows towards the middle when there are answers to pick from.
+        var edge = AtTop ? 88 : 639;
         OffsetLeft = 176;
-        OffsetTop = 639;
-        OffsetBottom = 639;
-        GrowVertical = GrowDirection.Begin;
+        OffsetTop = edge;
+        OffsetBottom = edge;
+        GrowVertical = AtTop ? GrowDirection.End : GrowDirection.Begin;
         Visible = false;
 
         var margin = new MarginContainer();
