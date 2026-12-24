@@ -1,5 +1,8 @@
+using RepairGame.Core.Apps;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
+using RepairGame.Core.Repairs;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Jobs;
 
@@ -24,6 +27,33 @@ public class RepairJobGenerator
     /// <summary>How many other people come in before somebody can come back.</summary>
     public const int VisitsBetween = 8;
 
+    /// <summary>How often a customer only knows that something is wrong. 0 is never. Booked times are always clear.</summary>
+    public double VagueChance { get; set; }
+
+    /// <summary>How often somebody needs help with their apps instead of a repair. 0 is never.</summary>
+    public double AppHelpChance { get; set; }
+
+    /// <summary>How often a repair has to do with the time of the year. 0 is never.</summary>
+    public double SeasonalChance { get; set; }
+
+    /// <summary>How often something has been wet, whatever the season. 0 is never.</summary>
+    public double MoistureChance { get; set; }
+
+    /// <summary>How often a vague customer also has a theory. 0 is never.</summary>
+    public double GuessChance { get; set; }
+
+    /// <summary>Not while the player still learns to swap parts.</summary>
+    public const int MoistureFromDay = 5;
+
+    /// <summary>Drying and brushing takes less than a new part, and the customer gets a part of that.</summary>
+    public const double MoisturePrice = 0.8;
+
+    private static readonly ComponentType[] MoisturePlaces =
+        [ComponentType.Battery, ComponentType.ChargingPort, ComponentType.Camera, ComponentType.Motherboard];
+
+    private static readonly string[] SpillComplaints =
+        ["It stood next to a cup of coffee. The coffee won.", "It fell into the sink. Only a little.", "My son gave it a bath."];
+
     private readonly Queue<string> _latestVisitors = new();
 
     private static readonly Dictionary<ComponentType, string[]> Complaints = new()
@@ -35,6 +65,16 @@ public class RepairJobGenerator
         [ComponentType.Camera] = new[] { "All my photos are blurry.", "The camera app just shows black." },
         [ComponentType.Keyboard] = new[] { "Half the keys are dead. The important half.", "It types the same letter all the time." },
         [ComponentType.Fan] = new[] { "It gets hot enough to fry an egg.", "It rattles, and then it shuts down." }
+    };
+
+    /// <summary>How often a broken screen has cracked glass, and doesn't only flicker.</summary>
+    public const double CrackedGlassChance = 0.6;
+
+    private static readonly string[] CrackedComplaints =
+    {
+        "I dropped it. Now it looks like a spider web.",
+        "It fell off the table, and the glass cracked.",
+        "Somebody sat on it. It was me."
     };
 
     private static readonly string[] QuickFixComplaints =
@@ -75,13 +115,23 @@ public class RepairJobGenerator
     IReadOnlyCollection<ComponentType>? offeredRepairs = null,
     IReadOnlyList<DeviceModel>? offeredModels = null,
     double twoFaultsChance = 0,
-    IReadOnlyCollection<string>? busyCustomers = null)
+    IReadOnlyCollection<string>? busyCustomers = null,
+    bool canBeVague = true,
+    bool canNeedAppHelp = false,
+    int dayNumber = 1)
     {
         if (priceMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(priceMultiplier), "Multiplier must be positive.");
 
         var models = offeredModels ?? DeviceCatalog.Phones;
         var model = models[_random.Next(models.Count)];
+
+        if (canNeedAppHelp && AppHelpChance > 0 && _random.NextDouble() < AppHelpChance)
+            return CreateAppHelp(model, priceMultiplier, busyCustomers);
+
+        if (canBeVague && SeasonalChance > 0 && _random.NextDouble() < SeasonalChance
+            && CreateSeasonal(model, offeredRepairs, priceMultiplier, busyCustomers, dayNumber) is { } seasonal)
+            return seasonal;
 
         var canQuickFix = model.Components.Contains(ComponentType.ChargingPort);
         if (canQuickFix && _random.NextDouble() < _quickFixChance)
@@ -99,7 +149,45 @@ public class RepairJobGenerator
         if (repairable.Count > 1 && _random.NextDouble() < twoFaultsChance)
             return CreateDoubleRepair(model, repairable, priceMultiplier, busyCustomers);
 
-        return CreateRepair(model, repairable, priceMultiplier, busyCustomers);
+        if (canBeVague && dayNumber >= MoistureFromDay && MoistureChance > 0 && _random.NextDouble() < MoistureChance
+            && repairable.Intersect(MoisturePlaces).ToList() is { Count: > 0 } wet)
+            return CreateMoistureDamage(model, wet[_random.Next(wet.Count)], Pick(SpillComplaints), priceMultiplier, busyCustomers);
+
+        return CreateRepair(model, repairable, priceMultiplier, busyCustomers, canBeVague);
+    }
+
+    /// <summary>Null when nothing that belongs to the season can happen to this model.</summary>
+    private RepairJob? CreateSeasonal(
+        DeviceModel model, IReadOnlyCollection<ComponentType>? offered, double priceMultiplier,
+        IReadOnlyCollection<string>? busyCustomers, int dayNumber)
+    {
+        var options = SeasonalFaults.In(Seasons.Of(dayNumber))
+            .Where(f => model.Components.Contains(f.Part))
+            .Where(f => f.Fault == FaultType.Dirty
+                ? f.Part == HandsOnRepair.DustyPartOf(model)
+                : offered is null || offered.Contains(f.Part))
+            .Where(f => f.Fault != FaultType.Corroded || dayNumber >= MoistureFromDay)
+            .ToList();
+        if (options.Count == 0)
+            return null;
+
+        var fault = options[_random.Next(options.Count)];
+        var complaint = Pick(fault.Complaints);
+        if (fault.Fault == FaultType.Corroded)
+            return CreateMoistureDamage(model, fault.Part, complaint, priceMultiplier, busyCustomers);
+
+        var price = fault.Fault == FaultType.Dirty ? _priceList.QuickFixPrice : _priceList.GetRepairPrice(model, fault.Part);
+        var device = Device.CreateWithFault(model, fault.Part, fault.Fault);
+        if (fault.Part == ComponentType.Screen) // they are all about falling on the ice
+            device.GetComponent(ComponentType.Screen).IsCracked = true;
+        return new RepairJob(PickCustomerName(busyCustomers), complaint, device, (int)Math.Round(price * priceMultiplier));
+    }
+
+    private RepairJob CreateMoistureDamage(
+        DeviceModel model, ComponentType part, string complaint, double priceMultiplier, IReadOnlyCollection<string>? busyCustomers)
+    {
+        var price = (int)Math.Round(_priceList.GetRepairPrice(model, part) * MoisturePrice * priceMultiplier);
+        return new RepairJob(PickCustomerName(busyCustomers), complaint, Device.CreateWithFault(model, part, FaultType.Corroded), price);
     }
 
     /// <summary>
@@ -139,6 +227,14 @@ public class RepairJobGenerator
         return name;
     }
 
+    private RepairJob CreateAppHelp(DeviceModel model, double priceMultiplier, IReadOnlyCollection<string>? busyCustomers)
+    {
+        var (complaint, help) = new AppHelpGenerator(_random).Generate();
+        var price = (int)Math.Round(PriceList.AppHelpPrice * priceMultiplier);
+
+        return new RepairJob(PickCustomerName(busyCustomers), complaint, Device.CreateWorking(model), price, appHelp: help);
+    }
+
     private RepairJob CreateQuickFix(DeviceModel model, double priceMultiplier, IReadOnlyCollection<string>? busyCustomers)
     {
         // Laptops collect dust in the fan, everything else gets lint in the port.
@@ -151,11 +247,16 @@ public class RepairJobGenerator
     }
 
     private RepairJob CreateRepair(
-        DeviceModel model, IReadOnlyList<ComponentType> repairable, double priceMultiplier, IReadOnlyCollection<string>? busyCustomers)
+        DeviceModel model, IReadOnlyList<ComponentType> repairable, double priceMultiplier,
+        IReadOnlyCollection<string>? busyCustomers, bool canBeVague)
     {
         var brokenType = repairable[_random.Next(repairable.Count)];
         var device = Device.CreateWithFault(model, brokenType);
-        var complaint = Pick(Complaints[brokenType]);
+        var vague = Diagnosis.VagueComplaintsFor(brokenType, model);
+        var isVague = canBeVague && vague.Count > 0 && VagueChance > 0 && _random.NextDouble() < VagueChance;
+        var complaint = isVague ? vague[_random.Next(vague.Count)] : PickComplaint(device, brokenType);
+        if (isVague && GuessChance > 0 && _random.NextDouble() < GuessChance && Diagnosis.GuessFor(complaint, model, _random) is { } guess)
+            complaint = $"{complaint} {guess}";
         var price = (int)Math.Round(_priceList.GetRepairPrice(model, brokenType) * priceMultiplier);
 
         return new RepairJob(PickCustomerName(busyCustomers), complaint, device, price);
@@ -168,11 +269,21 @@ public class RepairJobGenerator
         var device = new Device(model, model.Components.Select(c => new Component(c, isBroken: faults.Contains(c))));
 
         // The customer mentions both, so nobody hands back a device that is only half repaired by surprise.
-        var complaint = $"{Pick(Complaints[faults[0]])} {RepairJob.OneMoreThing} {Pick(Complaints[faults[1]])}";
+        var complaint = $"{PickComplaint(device, faults[0])} {RepairJob.OneMoreThing} {PickComplaint(device, faults[1])}";
         var price = (int)Math.Round(
             faults.Sum(f => _priceList.GetRepairPrice(model, f)) * TwoFaultsDiscount * priceMultiplier);
 
         return new RepairJob(PickCustomerName(busyCustomers), complaint, device, price);
+    }
+
+    /// <summary>What a customer says who knows what is wrong. It decides whether the glass of a screen has cracked.</summary>
+    private string PickComplaint(Device device, ComponentType brokenType)
+    {
+        if (brokenType != ComponentType.Screen || _random.NextDouble() >= CrackedGlassChance)
+            return Pick(Complaints[brokenType]);
+
+        device.GetComponent(ComponentType.Screen).IsCracked = true;
+        return Pick(CrackedComplaints);
     }
 
     private string Pick(string[] options) => options[_random.Next(options.Length)];

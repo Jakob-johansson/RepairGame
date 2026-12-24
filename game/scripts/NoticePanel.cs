@@ -1,48 +1,144 @@
 using System.Linq;
 using Godot;
+using RepairGame.Core.Days;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
 /// <summary>The notes on the notice board in town.</summary>
 public partial class NoticePanel : PanelContainer
 {
-    private VBoxContainer _notes = null!;
+    private static readonly string[] PinColors = ["#c8483e", "#3f78c8", "#d8a030", "#4f9a5a"];
+
+    private readonly VBoxContainer[] _columns = [new(), new()];
+
+    /// <summary>The pin at the top of a note. The note is a container, so the pin covers all of it and draws in the middle.</summary>
+    private partial class NotePin : Control
+    {
+        private readonly Color _color;
+
+        public NotePin() : this(Colors.White) { }
+        public NotePin(Color color)
+        {
+            _color = color;
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+
+        public override void _Draw()
+        {
+            var x = Mathf.Round(Size.X / 2);
+            DrawRect(new Rect2(x - 4, -14, 12, 12), new Color(0, 0, 0, 0.25f));
+            DrawRect(new Rect2(x - 6, -18, 12, 12), _color.Darkened(0.3f));
+            DrawRect(new Rect2(x - 6, -18, 10, 10), _color);
+            DrawRect(new Rect2(x - 4, -16, 4, 4), _color.Lightened(0.5f));
+        }
+    }
 
     public override void _Ready()
     {
-        CustomMinimumSize = new Vector2(700, 0);
         Visible = false;
 
+        // Cork in a wooden frame.
+        AddThemeStyleboxOverride("panel", Skins.CreateBox("#b98a58", 4, "#6a4c30", 8));
+        Theme = Skins.Paper;
         var content = UiFactory.CreatePanelContent(this, "Notice board");
-        _notes = new VBoxContainer();
-        _notes.AddThemeConstantOverride("separation", 12);
-        content.AddChild(_notes);
+
+        var board = new HBoxContainer();
+        board.AddThemeConstantOverride("separation", 20);
+        content.AddChild(board);
+        foreach (var column in _columns)
+        {
+            column.CustomMinimumSize = new Vector2(400, 0);
+            column.AddThemeConstantOverride("separation", 16);
+            board.AddChild(column);
+        }
+    }
+
+    /// <summary>The notes hang in two columns, every other one in each.</summary>
+    private void Pin(PanelContainer note)
+    {
+        var count = _columns.Sum(column => column.GetChildCount());
+        _columns[count % _columns.Length].AddChild(note);
+        note.AddChild(new NotePin(new Color(PinColors[count % PinColors.Length])));
     }
 
     public void Open(int dayNumber)
     {
-        UiFactory.Clear(_notes);
+        foreach (var column in _columns)
+            UiFactory.Clear(column);
 
         var notices = NoticeBoard.ForDay(dayNumber).ToList();
 
+        // The big order needs a lot of space, so two of the others have to go.
+        if (CreateOrder(dayNumber) is { } order)
+        {
+            Pin(order);
+            notices.RemoveRange(0, Mathf.Min(2, notices.Count));
+        }
+
         if (Errands.Current(GameSession.Instance.Workshop, dayNumber) is { } errand)
         {
-            _notes.AddChild(CreateErrand(errand, dayNumber));
+            Pin(CreateErrand(errand, dayNumber));
 
             // There is only room for so many notes.
-            notices.RemoveAt(notices.Count - 1);
+            if (notices.Count > 0)
+                notices.RemoveAt(notices.Count - 1);
         }
 
         if (LongTable.IsAskingAround(GameSession.Instance.Workshop, GameSession.Instance.SeenDialogues))
         {
-            _notes.AddChild(CreateLongTableNote(dayNumber));
-            notices.RemoveAt(notices.Count - 1);
+            Pin(CreateLongTableNote(dayNumber));
+            if (notices.Count > 0)
+                notices.RemoveAt(notices.Count - 1);
         }
 
         foreach (var notice in notices)
-            _notes.AddChild(CreateNote(notice));
+            Pin(CreateNote(notice));
 
         Visible = true;
+    }
+
+    /// <summary>This week's big order: the one the player has at home, or the one that hangs here.</summary>
+    private PanelContainer? CreateOrder(int dayNumber)
+    {
+        var session = GameSession.Instance;
+        if (session.Workshop.ActiveOrder is { } active)
+        {
+            var note = CreateNote(new Notice($"{active.Order.Title} ({active.Pay} kr)",
+                $"{active.DoneCount} of {active.Jobs.Count} work. They need them back {Calendar.Describe(active.DueDay, dayNumber)}."));
+            AddButton(note, "Hand them over", () => DeliverOrder(dayNumber), isDisabled: !session.Day.CanDeliverOrder);
+            return note;
+        }
+
+        if (session.Day.OfferedOrder is not { } order)
+            return null;
+
+        var offer = CreateNote(new Notice($"{order.Title} ({session.Day.PayForOrder(order)} kr)",
+            $"{order.Text}\n{order.Count} x {order.Model.Name}, back within {WeeklyOrders.DaysToFinish} days. - {order.Sender}"));
+        AddButton(offer, "Carry them home", () =>
+        {
+            session.Day.TakeOrder(order);
+            session.Sounds.Play("pick_up");
+            session.Message = $"{order.Count} x {order.Model.Name}, in a box that is heavier than it looks. They are on your bench.";
+            Open(dayNumber);
+        });
+        return offer;
+    }
+
+    private void DeliverOrder(int dayNumber)
+    {
+        var session = GameSession.Instance;
+        var order = session.Workshop.ActiveOrder!.Order;
+        var pay = session.Day.DeliverOrder();
+        session.Sounds.Play("pay");
+        session.Message = $"+{pay} kr! {order.Thanks} You also got something for the shelf at home: {Keepsakes.Get(order.Keepsake).Name.ToLowerInvariant()}.";
+        Open(dayNumber);
+    }
+
+    private static void AddButton(PanelContainer note, string text, System.Action run, bool isDisabled = false)
+    {
+        var button = new Button { Text = text, Disabled = isDisabled, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        button.Pressed += run;
+        note.GetChild<VBoxContainer>(0).AddChild(button);
     }
 
     private PanelContainer CreateLongTableNote(int dayNumber)
@@ -66,7 +162,7 @@ public partial class NoticePanel : PanelContainer
         {
             LongTable.Plan(session.Workshop, session.Day, session.SeenDialogues);
             session.Sounds.Play("right");
-            session.Message = "\"The long table. After closing. Bring something broken.\" There. Now it's real.";
+            session.Announce("\"The long table. After closing. Bring something broken.\" There. Now it's real.");
             Open(dayNumber);
         };
         note.GetChild<VBoxContainer>(0).AddChild(button);

@@ -11,13 +11,79 @@ public static class UiFactory
         panel.AddChild(marginBox);
 
         var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 12);
+        content.AddThemeConstantOverride("separation", 10);
         marginBox.AddChild(content);
 
-        content.AddChild(CreateLabel(title, 14));
-        content.AddChild(CreateLabel("E / Esc to close", 12));
+        var header = new HBoxContainer();
+        header.AddThemeConstantOverride("separation", 8);
+        content.AddChild(header);
+        var heading = CreateLabel(title.ToUpperInvariant());
+        heading.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        header.AddChild(heading);
+        header.AddChild(CreateKeyCap("E"));
+        header.AddChild(CreateLabel("/ Esc"));
+
+        var close = new Button
+        {
+            Icon = UiIcons.Get("cross"),
+            ThemeTypeVariation = DangerButton,
+            FocusMode = Control.FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(34, 0)
+        };
+        close.Pressed += () => panel.Visible = false;
+        header.AddChild(close);
+        content.AddChild(CreateDivider());
 
         return content;
+    }
+
+    /// <summary>The name of the red buttons in the theme, for things that can't be undone or that say no.</summary>
+    public const string DangerButton = "DangerButton";
+
+    public static ColorRect CreateDivider() => new()
+    {
+        Color = new Color("#46527a"),
+        CustomMinimumSize = new Vector2(0, 2),
+        MouseFilter = Control.MouseFilterEnum.Ignore
+    };
+
+    /// <summary>A key on the keyboard, drawn as a key.</summary>
+    public static PanelContainer CreateKeyCap(string key)
+    {
+        var cap = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        var box = Skins.CreateBox("#e8e2f0", 4);
+        box.ContentMarginLeft = box.ContentMarginRight = 8;
+        box.BorderWidthBottom = 3;
+        box.BorderColor = new Color("#8f88a8");
+        cap.AddThemeStyleboxOverride("panel", box);
+        cap.AddChild(Skins.CreateText(key, Skins.Ink));
+        return cap;
+    }
+
+    /// <summary>A small sign with a word or two, like NEXT IN LINE. Its text is in the label inside.</summary>
+    public static PanelContainer CreateSign(string text)
+    {
+        var sign = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+        var box = Skins.CreateBox("#3a3550", 3);
+        box.ContentMarginLeft = box.ContentMarginRight = 8;
+        sign.AddThemeStyleboxOverride("panel", box);
+        sign.AddChild(Skins.CreateText(text, new Color("#f0c890")));
+        return sign;
+    }
+
+    /// <summary>Text that wraps, and gets a scroll bar when it's longer than <paramref name="height"/>.</summary>
+    public static ScrollContainer CreateScrollText(float width, float height, out Label label)
+    {
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(width, height),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        label = CreateLabel();
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(label);
+        return scroll;
     }
 
     public static ColorRect CreateRect(Vector2 position, Vector2 size, Color color) => new()

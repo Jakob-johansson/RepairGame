@@ -1,10 +1,11 @@
-"""The rooms, 576x240. Screen position = pixel * 2, plus 80 at the top. People stand at y = 220."""
+"""The rooms, 576x284. Screen position = pixel * 2, plus 80 at the top. People stand at y = 220."""
+import random
 import sys
 from multiprocessing import Pool
 
 from canvas import LINE, OUT, Canvas, color, mix, shade
 
-W, H, FLOOR = 576, 240, 220
+W, H, FLOOR = 576, 284, 220
 WOOD, DARKWOOD, NAVY, NEON = "#96603f", "#5e3d3c", "#34344e", "#8fd8ff"
 SHADOW = "#857b9e"
 
@@ -30,12 +31,14 @@ def shell(c, wall, panel, floor, x0=0, x1=W, stripes=False):
     c.b(x0 - 2, top - 3, x1 - x0 + 4, 6, shade(panel, 0.1)).b(x0 - 2, FLOOR - 7, x1 - x0 + 4, 8, shade(panel, -0.05))
 
     floor = color(floor)
-    for i, y in enumerate((FLOOR, FLOOR + 7, FLOOR + 14)):
-        c.r(x0, y, x1 - x0, 7, shade(floor, -0.06 * i)).r(x0, y, x1 - x0, 1, shade(floor, 0.18)).r(x0, y + 6, x1 - x0, 1, shade(floor, -0.42))
-        for x in range(x0 + 20 + i * 27, x1, 74):
+    for i, y in enumerate(range(FLOOR, H, 7)):
+        # The boards closest to us have their own dice, so the rest of the room stays the same.
+        rnd = c.rnd if i < 3 else random.Random(i)
+        c.r(x0, y, x1 - x0, 7, shade(floor, -0.06 * min(i, 6))).r(x0, y, x1 - x0, 1, shade(floor, 0.18)).r(x0, y + 6, x1 - x0, 1, shade(floor, -0.42))
+        for x in range(x0 + 20 + i * 27 % 74, x1, 74):
             c.r(x, y, 1, 7, shade(floor, -0.42))
         for _ in range((x1 - x0) // 24):
-            c.r(x0 + c.rnd.randrange(x1 - x0 - 20), y + 2 + c.rnd.randrange(4), c.rnd.randrange(6, 20), 1, shade(floor, c.rnd.choice((-0.12, 0.08))))
+            c.r(x0 + rnd.randrange(x1 - x0 - 20), y + 2 + rnd.randrange(4), rnd.randrange(6, 20), 1, shade(floor, rnd.choice((-0.12, 0.08))))
 
 
 def pendant(c, x, tone=NAVY, power=0.95, radius=130):

@@ -31,8 +31,5 @@ public class Wallet
             throw new InvalidOperationException("Not enough money.");
 
         Balance -= amount;
-
-        
     }
-    
 }

@@ -1,0 +1,42 @@
+using RepairGame.Core.Apps;
+
+namespace RepairGame.Core.Days;
+
+/// <summary>Customers who need help with what is on the phone, and not with the phone itself.</summary>
+public partial class WorkDay
+{
+    /// <summary>Not on the first day, when everything else is new.</summary>
+    public const int AppHelpFromDay = 2;
+
+    /// <summary>A wrong "it's done" makes the customer a little less generous.</summary>
+    public const int AppHelpDiscount = 20;
+    public const int LowestAppHelpPrice = 29;
+
+    /// <summary>The phone at the counter that the player is looking around in, or null.</summary>
+    public AppHelp? AppHelp => QuickFixJob?.AppHelp;
+
+    /// <summary>Asks the customer if the phone is better now. Glasses can only be tried on, so those questions are free.</summary>
+    /// <returns>What they say.</returns>
+    public string AskAboutApps()
+    {
+        if (AppHelp is not { IsApproved: false } help)
+            throw new InvalidOperationException("Nobody is waiting for help with their phone.");
+
+        var answer = help.Ask();
+        if (help.IsApproved)
+            _workshop.RecordAppHelp(help.Problem);
+        else if (help.Problem != AppProblem.HardToRead)
+            QuickFixJob!.LowerPrice(Math.Max(LowestAppHelpPrice, QuickFixJob.Price - AppHelpDiscount));
+
+        return answer;
+    }
+
+    // Everybody who gets a working phone back is happy, unless something else disappeared from it.
+    private void RecordCounterCustomer(AppHelp? help)
+    {
+        if (help is { Damage: > 0 })
+            _workshop.Reputation.RecordLostThings(help.Damage);
+        else
+            _workshop.Reputation.RecordHappyCustomer();
+    }
+}

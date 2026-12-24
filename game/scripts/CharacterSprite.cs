@@ -12,7 +12,7 @@ public partial class CharacterSprite : Node2D
     // Longer than this in one frame is a move to another place, not walking.
     private const float LongestStep = 40f;
 
-    private readonly CharacterLook _look;
+    private readonly string _name;
     private readonly bool _inTown;
     private Sprite2D _sprite = null!;
     private Facing _facing = Facing.Down;
@@ -20,11 +20,11 @@ public partial class CharacterSprite : Node2D
     private Vector2 _lastPosition;
 
     // Godot needs a constructor without parameters.
-    public CharacterSprite() : this(CharacterLook.Player, false) { }
+    public CharacterSprite() : this(CharacterArt.Player, false) { }
 
-    public CharacterSprite(CharacterLook look, bool inTown)
+    public CharacterSprite(string name, bool inTown)
     {
-        _look = look;
+        _name = name;
         _inTown = inTown;
     }
 
@@ -71,35 +71,21 @@ public partial class CharacterSprite : Node2D
         if (distance < LongestStep)
             _cycle = (_cycle + distance / CycleLength) % 1;
 
-        // The first picture is standing still. A sheet has the whole walk after it,
-        // while the people drawn in code only have two steps, with a stand in between.
-        var steps = Frames.Length - 1;
-        ShowFrame(steps > 2 ? 1 + (int)(_cycle * steps) : (int)(_cycle * 4) switch { 0 => 1, 2 => 2, _ => 0 });
+        // The first picture is standing still, and the walk comes after it.
+        ShowFrame(1 + (int)(_cycle * (Frames.Length - 1)));
     }
 
     /// <summary>Reaches for something. The next <see cref="Animate"/> puts the arm down again.</summary>
-    public void Reach()
-    {
-        if (CharacterArt.Reaching(_look) is { } texture)
-            Show(texture, 0);
-    }
+    public void Reach() => Show(CharacterArt.Reaching(_name));
 
-    private Texture2D[] Frames => _inTown ? CharacterArt.ForTown(_look, _facing) : CharacterArt.ForRoom(_look);
+    private Texture2D[] Frames => CharacterArt.Frames(_name, _inTown ? _facing : Facing.Side);
 
-    private void ShowFrame(int frame)
-    {
-        var frames = Frames;
-        var texture = frames[Mathf.Min(frame, frames.Length - 1)];
-        // A sprite file has a single picture, so it hops a little instead.
-        var hop = frames.Length == 1 && frame > 0 ? 2 : 0;
+    private void ShowFrame(int frame) => Show(Frames[frame]);
 
-        Show(texture, hop);
-    }
-
-    private void Show(Texture2D texture, int hop)
+    private void Show(Texture2D texture)
     {
         var size = texture.GetSize();
         _sprite.Texture = texture;
-        _sprite.Offset = new Vector2(-(int)(size.X / 2), -size.Y - hop);
+        _sprite.Offset = new Vector2(-(int)(size.X / 2), -size.Y);
     }
 }

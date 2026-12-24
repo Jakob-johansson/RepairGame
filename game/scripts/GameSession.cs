@@ -62,13 +62,64 @@ public partial class GameSession : Node
 
     public SoundPlayer Sounds { get; } = new();
     public NotesPanel Notes { get; } = new();
+    private readonly PhonePanel _phone = new();
+    private readonly NoticeStack _notices = new();
+    private readonly CaptionLine _caption = new();
+    private readonly HintMemory _hints = new();
+    private string _message = "";
+    private string? _shownGoal;
 
     public Workshop Workshop { get; private set; } = null!;
     public WorkDay Day { get; private set; } = null!;
     public int DayNumber { get; private set; }
     public bool IsTransitioning { get; private set; }
     public string ArrivalPoint { get; private set; } = "";
-    public string Message { get; set; } = "";
+
+    /// <summary>News, like something ordered or sold. It shows up as a notice, and stays in the phone. For what happens in front of the player, see <see cref="Say"/>.</summary>
+    public string Message
+    {
+        get => _message;
+        set
+        {
+            _message = value;
+            if (value == "")
+            {
+                _caption.Clear();
+                return;
+            }
+
+            _notices.Add(value);
+            Log(value);
+        }
+    }
+
+    /// <summary>Something that happens right here, as text at the bottom of the screen. It isn't kept in the phone.</summary>
+    public void Say(string text)
+    {
+        _message = text;
+        _caption.Show(text);
+    }
+
+    /// <summary>Like <see cref="Say"/>, but important enough to be found in the phone afterwards.</summary>
+    public void Announce(string text)
+    {
+        Say(text);
+        Log(text);
+    }
+
+    public bool IsCaptionShowing => _caption.IsShowing;
+
+    private void Log(string text) =>
+        MessageLog.Add(text, $"{Calendar.WeekdayOf(DayNumber)} {GameTime.Format(Day.CurrentTime)}");
+
+    public MessageLog MessageLog { get; } = new();
+
+    /// <summary>What the player could do in the room they are in, see <see cref="SetHint"/>.</summary>
+    public string CurrentHint { get; private set; } = "";
+
+    /// <summary>True until the player looks at the phone.</summary>
+    public bool HasNewGoal { get; set; }
+
     public RepairJob? SelectedBenchJob { get; set; }
 
     /// <summary>How many pages of Dad's notebook the player has read.</summary>
@@ -78,9 +129,6 @@ public partial class GameSession : Node
 
     /// <summary>Dad's repair tips.</summary>
     public IReadOnlyList<JournalPage> Journal { get; private set; } = [];
-
-    /// <summary>The day whose summary has already been shown, so it only comes up by itself once.</summary>
-    public int SummarySeenOnDay { get; set; }
 
     /// <summary>What the tutorial wants the player to do next, or null.</summary>
     public string? Goal => Tutorial.NextGoal(Day, Workshop, NotebookPagesRead, SeenDialogues);
@@ -110,13 +158,23 @@ public partial class GameSession : Node
 
     public override void _Ready()
     {
-        _generator = new RepairJobGenerator(_random, _priceList);
+        _generator = new RepairJobGenerator(_random, _priceList)
+        {
+            VagueChance = VagueCustomers,
+            GuessChance = 0.4,
+            AppHelpChance = 0.2,
+            SeasonalChance = 0.3,
+            MoistureChance = 0.1
+        };
         Dialogues = LoadData(DialoguePath, DialogueLibrary.FromJson, new DialogueLibrary([]));
         Journal = LoadData<IReadOnlyList<JournalPage>>(JournalPath, JournalPage.ListFromJson, []);
 
         BuildFade();
         AddChild(Sounds);
+        AddChild(_notices);
+        AddChild(_caption);
         AddChild(Notes);
+        AddChild(_phone);
         AddChild(_menu);
 
         // The game is loaded before the title screen, which shows the day. Any scene can also be started on its own from Godot.
@@ -137,7 +195,7 @@ public partial class GameSession : Node
     /// <summary>Why the save couldn't be read, or empty.</summary>
     public string LoadProblem { get; private set; } = "";
 
-    private bool IsAtTitle => GetTree().CurrentScene is TitleView;
+    public bool IsAtTitle => GetTree().CurrentScene is TitleView;
 
     /// <summary>Goes back to the last time the player went to bed, or to a new game if that never happened.</summary>
     private void LoadLastNight()
@@ -199,9 +257,24 @@ public partial class GameSession : Node
         SeenDialogues.Clear();
         SelectedBenchJob = null;
         LastTalkedTo = null;
-        SummarySeenOnDay = 0;
+        MessageLog.Clear();
+        _notices.Clear();
+        _caption.Clear();
+        _hints.Clear();
+        _shownGoal = null;
+        _message = "";
         _replacesOldGame = false;
         _continueScene = ApartmentScene;
+    }
+
+    // Godot moves between buttons with Tab, so the phone has to take the key before them.
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false, AltPressed: false, Keycode: Key.Tab } || GetTree().Paused || !CanTakeOutPhone)
+            return;
+
+        OpenPhone();
+        GetViewport().SetInputAsHandled();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -218,6 +291,57 @@ public partial class GameSession : Node
         GetViewport().SetInputAsHandled();
     }
 
+    /// <summary>Lets the notices that are showing now fade away.</summary>
+    public void DismissNotices() => _notices.FadeAll();
+
+    private bool CanTakeOutPhone => !IsAtTitle && !IsTransitioning && !IsClockPaused;
+
+    public void OpenPhone()
+    {
+        if (CanTakeOutPhone)
+            _phone.Open();
+    }
+
+    /// <summary>Opens the phone where the text of a notice can be found.</summary>
+    public void OpenPhoneAt(bool messages)
+    {
+        if (!CanTakeOutPhone)
+            return;
+
+        if (messages)
+            _phone.OpenMessages();
+        else
+            _phone.OpenTodo();
+    }
+
+    /// <summary>
+    /// Called every frame by the room the player is in. Only what is new becomes a notice.
+    /// A goal from the tutorial goes before the hint, and is shown once.
+    /// </summary>
+    /// <param name="canShowGoal">False where a notice would be in the way. Then the goal waits until the next room.</param>
+    public void SetHint(string hint, bool canShowGoal = true)
+    {
+        // A goal stays when the player walks around, but a hint is only true in its own room.
+        if (hint != CurrentHint && _shownGoal is null)
+            _notices.FadeHint();
+        CurrentHint = hint;
+        if (IsTransitioning)
+            return;
+
+        var goal = Goal;
+        if (canShowGoal && goal != _shownGoal)
+        {
+            _shownGoal = goal;
+            _notices.FadeHint();
+            HasNewGoal = goal is not null;
+            if (goal is not null)
+                _notices.Add($"Goal: {goal}", new Color("#ffc870"), isHint: true);
+        }
+
+        if (goal is null && _hints.TryShow(hint, DayNumber))
+            _notices.Add(hint, new Color("#c8c0ea"), isHint: true);
+    }
+
     public void OpenNotes()
     {
         // Not in the middle of a conversation, or on the title screen.
@@ -228,15 +352,13 @@ public partial class GameSession : Node
         Notes.Open(job?.Device.Model);
     }
 
-    /// <summary>The keys that work everywhere: F2, F11 and M.</summary>
+    /// <summary>The keys that work everywhere: F11 and M.</summary>
     public bool TryShortcut(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key)
             return false;
 
-        if (key.Keycode == Key.F2)
-            SwitchLook();
-        else if (key.Keycode == Key.M)
+        if (key.Keycode == Key.M)
             SwitchSound();
         else if (key.Keycode == Key.F11)
             GameSettings.SetFullscreen(!GameSettings.IsFullscreen);
@@ -246,21 +368,19 @@ public partial class GameSession : Node
         return true;
     }
 
-    // The scene is built again in the other style. Nothing is lost, because the game itself lives here and not in the scene.
-    public void SwitchLook()
-    {
-        if (IsTransitioning || IsClockPaused)
-            return;
+    // By hand it's up to the player to find the fault, so some customers don't know what's wrong.
+    private static double VagueCustomers => GameSettings.IsHandsOn ? 0.4 : 0;
 
-        ArtStyle.Toggle();
-        Message = ArtStyle.IsModern ? "Evening style. Press F2 for the classic look." : "Classic look. Press F2 for the evening style.";
-        GetTree().ReloadCurrentScene();
+    public void SwitchRepairWay()
+    {
+        GameSettings.SetHandsOn(!GameSettings.IsHandsOn);
+        _generator.VagueChance = VagueCustomers;
     }
 
     private void SwitchSound()
     {
         GameSettings.SetMuted(!GameSettings.IsMuted);
-        Message = GameSettings.IsMuted ? "Sound off. Press M to turn it on again." : "Sound on.";
+        Say(GameSettings.IsMuted ? "Sound off. Press M to turn it on again." : "Sound on.");
     }
 
     // One place that hears all money, so a new way to earn or spend never needs its own sound.
@@ -291,8 +411,23 @@ public partial class GameSession : Node
         if (minutes > 0)
         {
             _minuteAccumulator -= minutes;
+            var wasClosed = Day.IsClosed;
             Day.Advance(minutes);
+            if (Day.IsClosed && !wasClosed)
+                AnnounceClosing();
         }
+    }
+
+    private void AnnounceClosing()
+    {
+        Sounds.Play("bell");
+        var waiting = Day.Queue.Count + (Day.QuickFixJob is null ? 0 : 1);
+        Announce("Five o'clock, the shop is closed. " + waiting switch
+        {
+            0 => "The evening is yours.",
+            1 => "One customer is still waiting.",
+            _ => $"{waiting} customers are still waiting."
+        });
     }
 
     public void StartNextDay()
@@ -302,31 +437,35 @@ public partial class GameSession : Node
         _minuteAccumulator = 0;
         ArrivalPoint = "";
         _talkedToToday.Clear();
+        _notices.Clear();
 
-        Message = DayNumber == 1
-            ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc for the menu."
-            : DayNumber == MarketDistrict.OpensOnDay ? $"Good morning! The road to the market square is open. {DescribeDeliveries()}"
-            : DayNumber == FixItFast.BuildsFromDay ? $"Good morning! Somebody is hammering at the end of the street. {DescribeDeliveries()}"
-            : DayNumber == FixItFast.OpensOnDay ? $"Good morning! A trumpet woke you up. FixItFast opens today, at the end of the street. {DescribeDeliveries()}"
-            : Day.IsDayOff ? $"Good morning! It's your day off. The sign stays on CLOSED. {DescribeDeliveries()}"
-            : FixItFast.HasSale(DayNumber) && !FixItFast.HasTruce(Workshop) ? $"Good morning! It's Fast Thursday at FixItFast, so more people will compare prices. {DescribeDeliveries()}"
-            : Weather.IsRainy(DayNumber) ? $"Good morning! It's raining, so it will be a slow day. {DescribeDeliveries()}"
-            : $"Good morning! {DescribeDeliveries()}";
-
-        if (LongTable.IsPlannedFor(Workshop, DayNumber, SeenDialogues))
-            Message = "Good morning! Tonight is the night. After closing, people are coming to the shop.";
-
-        var requests = Workshop.Bookings.Requests.Count();
-        if (requests > 0)
-            Message += requests == 1 ? " Somebody wants to book a time. See the computer." : $" {requests} people want to book a time. See the computer.";
+        Message = MorningNews.Describe(Day, Workshop, SeenDialogues, SmallSurprises.Find(Workshop, DayNumber));
     }
 
-    /// <summary>What someone in town wants to say, or null if they have already talked to the player today.</summary>
+    /// <summary>
+    /// What someone in town wants to say, or null if they have already talked to the player today.
+    /// Getting a forgotten phone back is always worth another conversation.
+    /// </summary>
     public Dialogue? FindTownDialogue(string person, TownPlace? place = null) =>
-        _talkedToToday.Add(person)
+        ForgottenBox.IsReadyFor(Workshop, person) && Dialogues.HasMet(person, SeenDialogues)
+            && Dialogues.FindUnlocked(person, DialogueMoment.Return, SeenDialogues) is { } thanks ? thanks
+            : _talkedToToday.Add(person)
             ? Dialogues.FindSpecial(person, SeenDialogues) ?? Dialogues.FindForCustomer(
-                person, DialogueMoment.Town, SeenDialogues, Workshop.Relationships.GetFriendship(person), DayNumber, place)
+                person, DialogueMoment.Town, SeenDialogues, Workshop.Relationships.GetFriendship(person), DayNumber, place,
+                Weather.IsRainy(DayNumber))
             : null;
+
+    /// <summary>Dad's Sunday call, until somebody answers.</summary>
+    public bool IsPhoneRinging => SundayCalls.IsTime(Day) && !_talkedToToday.Contains(SundayCalls.Caller);
+
+    public Dialogue? AnswerPhone()
+    {
+        RememberTalkingToDad();
+        return SundayCalls.Find(Dialogues, Day, SeenDialogues);
+    }
+
+    /// <summary>He only calls once in an evening, wherever the player answered.</summary>
+    public void RememberTalkingToDad() => _talkedToToday.Add(SundayCalls.Caller);
 
     /// <summary>Turns the sign on the door. From now on time passes and customers come in.</summary>
     public void OpenShop()
@@ -345,7 +484,7 @@ public partial class GameSession : Node
 
         Day.OpenShop(ingasJob ?? viggosJob);
         _minuteAccumulator = 0;
-        Message = "You turn the sign on the door. The shop is open!";
+        Say("You turn the sign on the door. The shop is open!");
     }
 
     /// <summary>Fades to black, saves, starts the next day and fades back in. The player stays in the apartment.</summary>
@@ -377,7 +516,7 @@ public partial class GameSession : Node
         tween.TweenCallback(Callable.From(() =>
         {
             Day.RestUntilEvening();
-            Message = "You wake up with a book on your face. It's five o'clock, and the evening is all yours.";
+            Say("You wake up with a book on your face. It's five o'clock, and the evening is all yours.");
         }));
         tween.TweenInterval(0.3f);
         tween.TweenProperty(_fade, "modulate:a", 0f, SleepFadeSeconds);
@@ -411,6 +550,7 @@ public partial class GameSession : Node
         // The rent is taken before saving, so loading can't take it twice.
         var rent = Rent.IsRentDay(DayNumber) ? Workshop.CollectRent() : null;
 
+        Workshop.Diary.Write(Day, _talkedToToday);
         var saved = TryWrite(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
         StartNextDay();
         Sounds.Play("morning");
@@ -421,7 +561,7 @@ public partial class GameSession : Node
                 : $" You couldn't pay the rent. You owe {Workshop.RentDebt} kr now, and can't buy upgrades until it's paid.";
 
         if (!saved)
-            Message = "The game could not be saved! Your progress is only kept until you quit.";
+            Announce("The game could not be saved! Your progress is only kept until you quit.");
     }
 
     private bool TryWrite(SaveGame save)
@@ -507,7 +647,7 @@ public partial class GameSession : Node
         _talkedToToday.UnionWith(day.TalkedToToday ?? []);
         LastTalkedTo = day.LastTalkedTo is { } place && place < Day.Queue.Count ? Day.Queue[place] : null;
         ArrivalPoint = save.ArrivalPoint ?? "";
-        Message = "Welcome back!";
+        Say("Welcome back!");
 
         if (save.Scene is { } scene && ResourceLoader.Exists(scene))
             _continueScene = scene;
@@ -540,17 +680,5 @@ public partial class GameSession : Node
         };
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(_fade);
-    }
-
-    private string DescribeDeliveries()
-    {
-        if (Day.DeliveredThisMorning.Count == 0)
-            return "No deliveries today.";
-
-        var items = Day.DeliveredThisMorning
-            .GroupBy(o => o.Part)
-            .Select(g => $"{g.Sum(o => o.Quantity)}x {g.Key.DisplayName}");
-
-        return $"Delivery in the storage room: {string.Join(", ", items)}";
     }
 }

@@ -7,7 +7,7 @@ public class Device
     public DeviceModel Model { get; }
     public DeviceAssembly Assembly { get; }
     public IReadOnlyList<Component> Components => _components;
-    public bool IsWorking => _components.All(c => !c.IsBroken && !c.IsDirty) && Assembly.IsClosed;
+    public bool IsWorking => _components.All(c => !c.IsFaulty && !c.IsDirty) && Assembly.IsClosed;
 
     public Device(DeviceModel model, IEnumerable<Component> components)
     {
@@ -31,10 +31,14 @@ public class Device
         var components = model.Components.Select(type => new Component(
             type,
             isBroken: type == faultyComponent && fault == FaultType.Broken,
-            isDirty: type == faultyComponent && fault == FaultType.Dirty));
+            isDirty: type == faultyComponent && fault == FaultType.Dirty,
+            isCorroded: type == faultyComponent && fault == FaultType.Corroded));
 
         return new Device(model, components);
     }
+
+    /// <summary>For customers with nothing wrong inside the phone.</summary>
+    public static Device CreateWorking(DeviceModel model) => new(model, model.Components.Select(type => new Component(type)));
 
     public bool TestComponent(ComponentType type) => GetComponent(type).Test();
 

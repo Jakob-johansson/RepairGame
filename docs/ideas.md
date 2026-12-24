@@ -98,6 +98,25 @@ Each is a small step on its own.
 - **Dad's humming:** Inga says he hummed while he worked. A short tune at the bench that later turns up somewhere else in town.
 - **Speech bubbles with icons** *(built)* over customers, as in the concept art.
 
+## 7. Left out of the big idea document
+
+Most of it is built (see "Implemented" in `game-design.md`). This is what is left to talk about:
+
+| Idea | Why it waits |
+|---|---|
+| Late or wrong deliveries | Punishes the player for something they couldn't prevent. Could work as a rare, funny event |
+| Reputation in several directions (fast, cheap, careful) | A big rule change that touches prices, customers and FixItFast |
+| Three futures for the shop | The youth workshop is one of them. The others need the end of the story |
+| Staff | A whole system of its own, with wages and moods |
+| An industrial district, hobbies | More places before the ones we have are full |
+| Dad's secret, and Dad visiting | Has to be decided first (section 4) |
+| Used parts, and choosing which services to offer | Small, but they change the balance |
+| Paint, posters and signs for the shop | Needs a lot of pictures |
+| Small personal requests, such as moving photos | Fits the app help. A good next step |
+| A power cut, and more events in town | Fun, and easier when the other events have been tried |
+| More apps on your own phone | It has the to do list, messages and notes. The calendar, the journal and calls from people could move in |
+| The everyday customers' lives moving on | Only started: they remember visits, but nothing happens to them |
+
 ## Suggested order
 
 1. Play what is built and adjust the numbers: rent, upgrade costs and prices for tablets and laptops.
@@ -109,4 +128,3 @@ Each is a small step on its own.
 
 - Is the secret in section 4 the right one?
 - Rent: is 500 kr a week right?
-- Which look do we keep, the new evening one or the classic one? Both work until then (F2).

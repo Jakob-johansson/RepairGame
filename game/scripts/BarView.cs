@@ -48,7 +48,7 @@ public partial class BarView : PlaceView
         if (Session.Dialogues.FindById(Bar.PhoneDialogue, Session.SeenDialogues) is { } dialogue)
             Open(dialogue);
         else
-            Session.Message = "It's quiet now. Ralf looks relieved.";
+            Session.Say("It's quiet now. Ralf looks relieved.");
     }
 
     private void AskRalf()
@@ -56,6 +56,6 @@ public partial class BarView : PlaceView
         if (Session.Day.Quiz is { } quiz)
             _quizPanel.Open(quiz);
         else
-            Session.Message = "\"Quiz is on Friday,\" says Ralf, and polishes the same glass again.";
+            Session.Say("\"Quiz is on Friday,\" says Ralf, and polishes the same glass again.");
     }
 }

@@ -5,6 +5,7 @@ using RepairGame.Core.Jobs;
 using RepairGame.Core.Repairs;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Story;
 using RepairGame.Core.Tests.Repairs;
 
 namespace RepairGame.Core.Tests.Days;
@@ -125,15 +126,42 @@ public class WorkDayTests
     }
 
     [Fact]
-    public void AtClosing_QueueIsSentHome()
+    public void AtClosing_WaitingCustomersStay_UntilTheirPatienceRunsOut()
     {
-        var (day, _) = CreateDay();
+        var (day, workshop) = CreateDay();
+        while (!day.IsClosed)
+            day.Advance(1);
 
-        day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+        var waiting = day.Queue.ToList();
+        Assert.NotEmpty(waiting);
+        Assert.False(day.IsOver);
 
-        Assert.True(day.IsClosed);
-        Assert.Empty(day.Queue);
-        Assert.True(day.IsOver);
+        var lost = day.Report.LostCustomers;
+        var reputation = workshop.Reputation.Value;
+        day.AcceptDropOff(PickupPromise.Tomorrow);
+        Assert.Equal(lost, day.Report.LostCustomers);
+        Assert.Equal(reputation, workshop.Reputation.Value);
+
+        // Everybody else gives up in the end, and nobody new comes in.
+        while (!day.IsOver)
+        {
+            Assert.All(day.Queue, customer => Assert.Contains(customer, waiting));
+            day.Advance(1);
+        }
+
+        Assert.Equal(lost + waiting.Count - 1, day.Report.LostCustomers);
+    }
+
+    [Fact]
+    public void StoryCustomer_IsStillThereJustAfterClosing()
+    {
+        var random = new Random(1);
+        var day = new WorkDay(1, CreateWorkshop(), new RepairJobGenerator(random, PriceList.Default(), 0), random);
+        day.OpenShop(IngaStory.CreateJob(PriceList.Default(), 1, new HashSet<string>()));
+
+        day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime + 1);
+
+        Assert.Equal(IngaStory.CustomerName, day.NextCustomer?.Job.CustomerName);
     }
 
     [Fact]

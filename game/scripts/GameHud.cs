@@ -1,32 +1,38 @@
 using Godot;
 using RepairGame.Core.Days;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Town;
 
 public partial class GameHud: CanvasLayer
 {
     private const float TopBarHeight = 80f;
-    private const float BottomBarTop = 560f;
+    private const float BenchBarHeight = 48f;
 
-    /// <summary>Dark bars behind the text, for scenes that fill the whole window.</summary>
-    public bool HasBars { get; init; }
+    /// <summary>A dark bar behind the text, for scenes that fill the whole window.</summary>
+    public bool HasBar { get; init; }
+
+    /// <summary>The bench needs the room below, so there the bar is lower. It also has its own line for hints.</summary>
+    public bool IsAtBench { get; init; }
 
     private Label _dayLabel = null!;
     private Label _clockLabel = null!;
     private Label _balanceLabel = null!;
     private StarRating _stars = null!;
-    private Label _hintLabel = null!;
-    private Label _messageLabel = null!;
+    private Button _phoneButton = null!;
+    private Label _controlsLabel = null!;
 
     public override void _Ready()
     {
-        if (HasBars)
+        if (HasBar)
+            AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, TopBarHeight), RenderingServer.GetDefaultClearColor()));
+
+        if (IsAtBench)
         {
-            var dark = RenderingServer.GetDefaultClearColor();
-            AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, TopBarHeight), dark));
-            AddChild(UiFactory.CreateRect(new Vector2(0, BottomBarTop), new Vector2(1152, 88), dark));
+            AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, BenchBarHeight), RenderingServer.GetDefaultClearColor()));
+            AddChild(UiFactory.CreateRect(new Vector2(0, BenchBarHeight), new Vector2(1152, 2), new Color("#4a3a52")));
         }
 
-        var header = new HBoxContainer { Position = new Vector2(40, 20) };
+        var header = new HBoxContainer { Position = new Vector2(IsAtBench ? 24 : 40, IsAtBench ? 8 : 20) };
         header.AddThemeConstantOverride("separation", 24);
         AddChild(header);
 
@@ -36,47 +42,49 @@ public partial class GameHud: CanvasLayer
         header.AddChild(_dayLabel);
         header.AddChild(_clockLabel);
         header.AddChild(_balanceLabel);
-        header.AddChild(UiFactory.CreateLabel("Reputation", 18));
 
         _stars = new StarRating();
         header.AddChild(_stars);
 
-        var notesButton = new Button { Text = "Notes (N)", FocusMode = Control.FocusModeEnum.None };
-        notesButton.Pressed += () => GameSession.Instance.OpenNotes();
-        header.AddChild(notesButton);
+        _phoneButton = new Button { Text = "Phone (Tab)", FocusMode = Control.FocusModeEnum.None };
+        _phoneButton.Pressed += () => GameSession.Instance.OpenPhone();
+        header.AddChild(_phoneButton);
 
-        _hintLabel = UiFactory.CreateLabel();
-        _hintLabel.Position = new Vector2(40, 564);
-        AddChild(_hintLabel);
-
-        _messageLabel = UiFactory.CreateLabel();
-        _messageLabel.Position = new Vector2(40, 591);
-        _messageLabel.CustomMinimumSize = new Vector2(1072, 0);
-        _messageLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        AddChild(_messageLabel);
+        // Straight on the floor, so it's part of the picture and not one more notice.
+        _controlsLabel = UiFactory.CreateLabel($"{(HasBar ? "W/A/S/D" : "A/D")} to walk     E to interact     Tab for your phone     Esc for the menu");
+        _controlsLabel.Position = new Vector2(0, 596);
+        _controlsLabel.Size = new Vector2(1152, 32);
+        _controlsLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        UiFactory.AddOutline(_controlsLabel);
+        AddChild(_controlsLabel);
 
         // Scenes that are built while the menu is open don't get their first frame until it closes.
         Refresh("");
     }
 
+    /// <param name="hint">What the player could do here. Empty at the bench, which has its own line.</param>
     public void Refresh(string hint)
     {
         var session = GameSession.Instance;
         var day = session.Day;
         var workshop = session.Workshop;
 
-        _dayLabel.Text = $"Day {session.DayNumber}, {Calendar.WeekdayOf(session.DayNumber)}";
+        // The bench has two buttons of its own up here, so there is less room for the date.
+        var date = $"day {session.DayNumber}, {Calendar.WeekdayOf(session.DayNumber)}";
+        _dayLabel.Text = IsAtBench ? $"D{date[1..]}" : $"{Seasons.Of(session.DayNumber)}, {date}";
+        _phoneButton.Text = IsAtBench ? "Phone" : "Phone (Tab)";
         _clockLabel.Text = day.IsClosed || !day.HasOpened
             ? $"{GameTime.Format(day.CurrentTime)} (closed)"
             : GameTime.Format(day.CurrentTime);
         _balanceLabel.Text = $"Cash: {workshop.Wallet.Balance} kr";
         _stars.Value = workshop.Reputation.Value;
-        _stars.TooltipText = $"{workshop.Reputation.Stars:0.0} / 5 stars";
+        _stars.TooltipText = $"Reputation: {workshop.Reputation.Stars:0.0} / 5 stars";
 
-        // The tutorial's goal replaces the usual hint. The bench sends an empty hint because it has its own line.
-        var goal = hint == "" ? null : session.Goal;
-        _hintLabel.Text = goal is null ? hint : $"Goal: {goal}";
-        _hintLabel.Modulate = goal is null ? Colors.White : new Color("#ffc870");
-        _messageLabel.Text = session.Message;
+        // Lights up until the player has read what is new.
+        _phoneButton.Modulate = session.HasNewGoal || session.MessageLog.UnreadCount > 0 ? new Color("#ffd890") : Colors.White;
+        session.SetHint(hint, canShowGoal: !IsAtBench);
+
+        // Until the shop opens for the first time. By then the player has walked through three rooms.
+        _controlsLabel.Visible = session.DayNumber == 1 && !day.HasOpened && hint != "" && !session.IsCaptionShowing;
     }
 }

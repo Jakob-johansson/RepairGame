@@ -23,7 +23,8 @@ public class TownTests
     {
         var day = CreateDay(number);
         day.OpenShop();
-        day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+        while (!day.IsOver)
+            day.Advance(1);
         return day;
     }
 
@@ -44,7 +45,8 @@ public class TownTests
         day.OpenShop();
         Assert.False(TownHours.CanGoOut(day));
 
-        day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+        while (!day.IsOver)
+            day.Advance(1);
         Assert.True(TownHours.CanGoOut(day));
     }
 

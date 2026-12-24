@@ -1,7 +1,11 @@
 using RepairGame.Core.Accessories;
+using RepairGame.Core.Apps;
 using RepairGame.Core.Devices;
+using RepairGame.Core.Home;
+using RepairGame.Core.Jobs;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Story;
 
 namespace RepairGame.Core.Saving;
 
@@ -45,15 +49,39 @@ public record SaveGame(
     IReadOnlyList<SavedPart>? NotedParts = null,
     IReadOnlyList<string>? Notes = null,
     IReadOnlyList<SavedPart>? Tray = null,
-    int ScrapParts = 0)
+    int ScrapParts = 0,
+    IReadOnlyList<SavedExperience>? Experience = null,
+    IReadOnlyList<SavedAppExperience>? AppExperience = null,
+    IReadOnlyList<Furniture>? Furniture = null,
+    SavedForgottenPhone? ForgottenPhone = null,
+    IReadOnlyList<CustomerCard>? Customers = null,
+    IReadOnlyList<DiaryEntry>? Diary = null,
+    IReadOnlyList<string>? Keepsakes = null,
+    IReadOnlyList<string>? FoundMemories = null,
+    IReadOnlyList<string>? PresentsGiven = null,
+    int LastYouthDay = 0,
+    int YouthEvenings = 0,
+    SavedActiveOrder? ActiveOrder = null,
+    int LastOrderDay = 0,
+    IReadOnlyList<string>? CompletedOrders = null,
+    IReadOnlyList<ComponentType>? CleanedParts = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
 }
 
+public record SavedActiveOrder(string Id, int DueDay, int PricePerDevice, IReadOnlyList<SavedDevice> Devices);
+
+public record SavedForgottenPhone(string Owner, SavedDevice Device);
+
+public record SavedExperience(ComponentType Type, int Repairs);
+
+public record SavedAppExperience(AppProblem Problem, int Times);
+
 public record SavedRelationship(string Person, int Friendship, int LastPickupDay);
 
-public record SavedOwnPhone(string Clue, int BoughtFor, bool IsInWindow, SavedDevice Device, AskingPrice Asking = AskingPrice.Fair);
+public record SavedOwnPhone(string Clue, int BoughtFor, bool IsInWindow, SavedDevice Device, AskingPrice Asking = AskingPrice.Fair,
+    string? MemoryId = null);
 
 public record SavedAccessory(Accessory Type, int InStock, int Ordered);
 
@@ -79,7 +107,10 @@ public record SavedJob(
     int MissedPickups,
     SavedDevice Device,
     bool IsRescue = false,
-    ComponentType? FirstFault = null);
+    ComponentType? FirstFault = null,
+    int WastedParts = 0,
+    int Accidents = 0,
+    bool IsTricky = false);
 
 public record SavedDevice(
     string ModelId,
@@ -95,4 +126,7 @@ public record SavedComponent(
     bool IsBroken,
     bool IsDirty,
     bool IsTested,
-    bool IsReplaced);
+    bool IsReplaced,
+    bool IsMeasured = false,
+    bool IsCorroded = false,
+    bool IsCracked = false);

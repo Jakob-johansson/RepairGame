@@ -1,13 +1,113 @@
-"""Drawing tools shared by the evening-style art. One pixel here is two screen pixels in the game."""
+"""Drawing tools shared by the art. One pixel here is two screen pixels in the game."""
 import math
 import random
-import sys
+import struct
+import zlib
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from polish_art import Image, rgb, shade  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent.parent
+OUT = ROOT / "game" / "assets" / "sprites"
 
-OUT = Path(__file__).resolve().parent.parent.parent / "game" / "assets" / "sprites" / "modern"
+
+def rgb(code):
+    return tuple(int(code[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def shade(color, amount):
+    """Lighter for a positive amount, darker for a negative one."""
+    target = 255 if amount > 0 else 0
+    return tuple(int(c + (target - c) * abs(amount)) for c in color[:3])
+
+
+class Image:
+    def __init__(self, width, height):
+        self.w, self.h = width, height
+        self.px = [[(0, 0, 0, 0)] * width for _ in range(height)]
+
+    @staticmethod
+    def load(path):
+        data = Path(path).read_bytes()
+        pos, packed = 8, b""
+        while pos < len(data):
+            size, kind = struct.unpack(">I4s", data[pos:pos + 8])
+            body = data[pos + 8:pos + 8 + size]
+            if kind == b"IHDR":
+                width, height, _, color_type = struct.unpack(">IIBB", body[:10])
+            elif kind == b"IDAT":
+                packed += body
+            pos += 12 + size
+
+        channels = {6: 4, 2: 3}[color_type]
+        raw, stride = zlib.decompress(packed), width * channels
+        image, above = Image(width, height), bytearray(stride)
+        for y in range(height):
+            start = y * (stride + 1)
+            method, row = raw[start], bytearray(raw[start + 1:start + 1 + stride])
+            for i in range(stride):
+                left = row[i - channels] if i >= channels else 0
+                up, corner = above[i], above[i - channels] if i >= channels else 0
+                guess = left + up - corner
+                nearest = min((abs(guess - left), 0, left), (abs(guess - up), 1, up), (abs(guess - corner), 2, corner))[2]
+                row[i] = (row[i] + (0, left, up, (left + up) // 2, nearest)[method]) & 255
+            image.px[y] = [tuple(row[x * channels:x * channels + channels]) + (() if channels == 4 else (255,)) for x in range(width)]
+            above = row
+        return image
+
+    def save(self, path):
+        def chunk(kind, body):
+            return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+        raw = b"".join(b"\0" + b"".join(bytes(p) for p in row) for row in self.px)
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 6, 0, 0, 0))
+                         + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+    def get(self, x, y):
+        return self.px[y][x] if 0 <= x < self.w and 0 <= y < self.h else (0, 0, 0, 0)
+
+    def put(self, x, y, color, inside=False):
+        """inside=True only paints where there already is something, so the outline is kept."""
+        if 0 <= x < self.w and 0 <= y < self.h and (not inside or self.px[y][x][3] > 0):
+            color = rgb(color) if isinstance(color, str) else color
+            self.px[y][x] = tuple(color[:3]) + (255,)
+
+    def rect(self, x, y, w, h, color, inside=False):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                self.put(xx, yy, color, inside)
+
+    def box(self, x, y, w, h, color):
+        """Dark outline with cut corners and light from the top left, like the rest of the game."""
+        color = rgb(color) if isinstance(color, str) else color
+        for yy in range(h):
+            for xx in range(w):
+                edge = xx in (0, w - 1) or yy in (0, h - 1)
+                if (xx in (0, w - 1)) and (yy in (0, h - 1)):
+                    continue
+                tint = -0.6 if edge else 0.28 if yy == 1 else 0.16 if xx == 1 else -0.2 if xx == w - 2 or yy == h - 2 else 0
+                self.put(x + xx, y + yy, shade(color, tint) if tint else color)
+
+    def disc(self, cx, cy, r, color):
+        for y in range(int(cy - r) - 1, int(cy + r) + 2):
+            for x in range(int(cx - r) - 1, int(cx + r) + 2):
+                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                    self.put(x, y, color)
+
+    def outline(self, color):
+        edge = [(x, y) for y in range(self.h) for x in range(self.w) if self.px[y][x][3] == 0
+                and any(self.get(x + dx, y + dy)[3] > 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for x, y in edge:
+            self.put(x, y, color)
+
+    def tint(self, amount):
+        """amount(x, y, color) says how much lighter or darker each visible pixel gets."""
+        self.px = [[(shade(p, amount(x, y, p)) + (p[3],)) if p[3] else p for x, p in enumerate(row)] for y, row in enumerate(self.px)]
+
+
+# --- The phone. All parts share a 100x200 canvas ---
+
+
 LINE = rgb("#1a1426")
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 

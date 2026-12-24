@@ -46,7 +46,6 @@ public partial class UsedPhonePanel : PanelContainer
             _rows.AddChild(UiFactory.CreateLabel(EmptyText));
 
         AddSellBack();
-
     }
 
     private void AddSellBack()
@@ -55,7 +54,7 @@ public partial class UsedPhonePanel : PanelContainer
         if (returnable.Count == 0)
             return;
 
-        _rows.AddChild(new HSeparator());
+        _rows.AddChild(UiFactory.CreateDivider());
         _rows.AddChild(UiFactory.CreateLabel("Yours. Sune takes them back for half the price."));
 
         // A flow container starts a new line when the buttons don't fit.
@@ -80,9 +79,21 @@ public partial class UsedPhonePanel : PanelContainer
         if (isFriend && offer.FriendClue != "")
             text += $"\n\"{offer.FriendClue}\"";
 
+        // The device lies on a cloth, with a handwritten note beside it.
+        var card = new PanelContainer { Theme = Skins.Paper };
+        _rows.AddChild(card);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 16);
-        _rows.AddChild(row);
+        card.AddChild(row);
+
+        var cloth = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        cloth.AddThemeStyleboxOverride("panel", Skins.CreateBox("#5a3f4c", 4, margin: 6));
+        var picture = new Control { CustomMinimumSize = new Vector2(64, 56) };
+        var canvas = new PixelCanvas();
+        picture.AddChild(canvas);
+        DeviceIcons.AddTo(canvas, offer.Device.Model, new Rect2(18, 4, 28, 50));
+        cloth.AddChild(picture);
+        row.AddChild(cloth);
 
         var label = UiFactory.CreateLabel(text);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;

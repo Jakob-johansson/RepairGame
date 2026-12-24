@@ -49,6 +49,33 @@ public class RepairJobGeneratorTests
     }
 
     [Fact]
+    public void EveryDevice_CanComeInWithABrokenScreen_WithAndWithoutCracks()
+    {
+        foreach (var model in DeviceCatalog.All)
+        {
+            var generator = CreateGenerator(5);
+            var screens = Enumerable.Range(0, 200)
+                .Select(_ => generator.Generate(offeredModels: [model]).Device.GetComponent(ComponentType.Screen))
+                .Where(screen => screen.IsBroken)
+                .ToList();
+
+            Assert.Contains(screens, screen => screen.IsCracked);
+            Assert.Contains(screens, screen => !screen.IsCracked);
+        }
+    }
+
+    [Fact]
+    public void ANewScreen_HasNoCracks()
+    {
+        var screen = new Component(ComponentType.Screen);
+        screen.Break();
+        Assert.True(screen.IsCracked);
+
+        screen.Replace();
+        Assert.False(screen.IsCracked);
+    }
+
+    [Fact]
     public void Generate_GivesCustomerAComplaint()
     {
         var job = CreateGenerator(3).Generate();

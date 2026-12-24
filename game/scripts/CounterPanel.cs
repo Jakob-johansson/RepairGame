@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Accessories;
 using RepairGame.Core.Days;
@@ -11,19 +12,29 @@ public partial class CounterPanel : PanelContainer
     public event Action<WaitingCustomer, bool, string>? CustomerServed;
     public event Action<bool, string>? QuickFixFinished;
     public event Action? OpenShopPressed;
+    public event Action? PhoneHelpPressed;
 
     private WorkDay? _day;
 
     private VBoxContainer _quickFixSection = null!;
+    private CustomerCard _quickFixCard = null!;
     private Label _quickFixLabel = null!;
     private Button _quickFixHandBackButton = null!;
+    private Button _lookAtPhoneButton = null!;
+    private ColorRect _quickFixDivider = null!;
 
     private VBoxContainer _accessorySection = null!;
     private Label _accessoryLabel = null!;
     private readonly Dictionary<Accessory, Button> _accessoryButtons = new();
 
-    private Label _nextTitle = null!;
+    private CustomerCard _nextCard = null!;
+    private Label _greetingLabel = null!;
+    private Label _quoteLabel = null!;
+    private HBoxContainer _payRow = null!;
+    private Label _payLabel = null!;
+    private Label _priceLabel = null!;
     private Label _nextLabel = null!;
+    private StockStrip _stock = null!;
     private Button _openShopButton = null!;
     private Button _handBackButton = null!;
     private Button _notReadyButton = null!;
@@ -40,6 +51,10 @@ public partial class CounterPanel : PanelContainer
     private Button _sellButton = null!;
     private Button _matchButton = null!;
     private Button _convinceButton = null!;
+    private readonly List<HBoxContainer> _rows = new();
+
+    private const float Top = 70f;
+    private const float Bottom = 640f;
 
     public override void _Ready()
     {
@@ -49,19 +64,42 @@ public partial class CounterPanel : PanelContainer
         _quickFixSection.AddThemeConstantOverride("separation", 8);
         content.AddChild(_quickFixSection);
 
-        _quickFixSection.AddChild(UiFactory.CreateLabel("AT THE COUNTER", 13));
+        _quickFixCard = new CustomerCard();
+        _quickFixSection.AddChild(_quickFixCard);
         _quickFixLabel = CreateWrappedLabel();
         _quickFixSection.AddChild(_quickFixLabel);
 
         var quickFixRow = CreateRow(_quickFixSection);
+        _lookAtPhoneButton = AddButton(quickFixRow, "Take a look", () => PhoneHelpPressed?.Invoke());
         _quickFixHandBackButton = AddButton(quickFixRow, "", OnQuickFixHandBack);
-        AddButton(quickFixRow, "Give up on it", OnQuickFixCancel);
-        _quickFixSection.AddChild(new HSeparator());
+        MakeDanger(AddButton(quickFixRow, "Give up on it", OnQuickFixCancel), "no");
+        _lookAtPhoneButton.Icon = UiIcons.Get("phone");
+        _quickFixHandBackButton.Icon = UiIcons.Get("coin");
+        _quickFixDivider = UiFactory.CreateDivider();
+        _quickFixSection.AddChild(_quickFixDivider);
 
-        _nextTitle = UiFactory.CreateLabel("NEXT IN LINE", 13);
-        content.AddChild(_nextTitle);
+        _nextCard = new CustomerCard();
+        content.AddChild(_nextCard);
+        _greetingLabel = CreateWrappedLabel();
+        content.AddChild(_greetingLabel);
+        _quoteLabel = CreateWrappedLabel();
+        _quoteLabel.AddThemeColorOverride("font_color", new Color("#f6dcae"));
+        content.AddChild(_quoteLabel);
+
+        var words = new VBoxContainer();
+        words.AddThemeConstantOverride("separation", 0);
+        content.AddChild(words);
+        _payRow = new HBoxContainer();
+        _payRow.AddThemeConstantOverride("separation", 8);
+        words.AddChild(_payRow);
+        _payLabel = UiFactory.CreateLabel();
+        _payRow.AddChild(_payLabel);
+        _priceLabel = Skins.CreateText("", Skins.Gold);
+        _payRow.AddChild(_priceLabel);
         _nextLabel = CreateWrappedLabel();
-        content.AddChild(_nextLabel);
+        words.AddChild(_nextLabel);
+        _stock = new StockStrip();
+        content.AddChild(_stock);
 
         var morningRow = CreateRow(content);
         _openShopButton = AddButton(morningRow, "", () => OpenShopPressed?.Invoke());
@@ -78,10 +116,15 @@ public partial class CounterPanel : PanelContainer
 
         // The arrows choose a day later in the week.
         var laterRow = CreateRow(content);
-        _earlierDayButton = AddButton(laterRow, " < ", () => _laterIndex--);
+        _earlierDayButton = AddButton(laterRow, "", () => _laterIndex--);
         _laterButton = AddButton(laterRow, "", OnDropOffLater);
         _laterButton.CustomMinimumSize = new Vector2(250, 0);
-        _laterDayButton = AddButton(laterRow, " > ", () => _laterIndex++);
+        _laterDayButton = AddButton(laterRow, "", () => _laterIndex++);
+        foreach (var (arrow, icon) in new[] { (_earlierDayButton, "left"), (_laterDayButton, "right") })
+        {
+            arrow.Icon = UiIcons.Get(icon);
+            arrow.SizeFlagsHorizontal = SizeFlags.Fill;
+        }
 
         var haggleRow = CreateRow(content);
         _matchButton = AddButton(haggleRow, "", OnMatchPrice);
@@ -92,15 +135,28 @@ public partial class CounterPanel : PanelContainer
         BuildAccessorySection(content);
 
         var turnAwayRow = CreateRow(content);
-        _turnAwayButton = AddButton(turnAwayRow, "Turn away", OnTurnAway);
+        _turnAwayButton = MakeDanger(AddButton(turnAwayRow, "Turn away", OnTurnAway), "no");
+
+        foreach (var (button, icon) in new[]
+                 {
+                     (_openShopButton, "door"), (_handBackButton, "coin"), (_sellButton, "coin"), (_fixNowButton, "wrench"),
+                     (_twoHoursButton, "clock"), (_matchButton, "coin")
+                 })
+            button.Icon = UiIcons.Get(icon);
 
         Visible = false;
     }
 
     public override void _Process(double delta)
     {
-        if (Visible && _day is not null)
-            Refresh();
+        if (!Visible || _day is null)
+            return;
+
+        Refresh();
+
+        // Follows its content, and moves up when there is more than fits below the top bar.
+        Size = GetCombinedMinimumSize();
+        Position = new Vector2(Position.X, Mathf.Clamp(Bottom - Size.Y, 0, Top));
     }
 
     public void Open(WorkDay day)
@@ -119,8 +175,8 @@ public partial class CounterPanel : PanelContainer
         _accessorySection.AddThemeConstantOverride("separation", 8);
         content.AddChild(_accessorySection);
 
-        _accessorySection.AddChild(new HSeparator());
-        _accessorySection.AddChild(UiFactory.CreateLabel("ANYTHING ELSE?", 13));
+        _accessorySection.AddChild(UiFactory.CreateDivider());
+        _accessorySection.AddChild(UiFactory.CreateSign("ANYTHING ELSE?"));
         _accessoryLabel = CreateWrappedLabel();
         _accessorySection.AddChild(_accessoryLabel);
 
@@ -146,19 +202,28 @@ public partial class CounterPanel : PanelContainer
         return label;
     }
 
-    private static HBoxContainer CreateRow(Container parent)
+    private HBoxContainer CreateRow(Container parent)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
         parent.AddChild(row);
+        _rows.Add(row);
         return row;
     }
 
     private static Button AddButton(HBoxContainer row, string text, Action onPressed)
     {
-        var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
+        // The buttons in a row share its whole width.
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         button.Pressed += onPressed;
         row.AddChild(button);
+        return button;
+    }
+
+    private static Button MakeDanger(Button button, string icon)
+    {
+        button.ThemeTypeVariation = UiFactory.DangerButton;
+        button.Icon = UiIcons.Get(icon);
         return button;
     }
 
@@ -169,6 +234,11 @@ public partial class CounterPanel : PanelContainer
         var day = _day!;
         RefreshQuickFix(day);
         RefreshNextCustomer(day);
+
+        // The panel covers the shelf, so what's in stock for this model is shown here. A quick fix needs no parts.
+        _stock.Show(_nextCard.Visible && day.NextCustomer is { HasNewJob: true, Job.IsQuickFix: false } customer ? customer.Job.Device.Model : null, columns: day.QuickFixJob is null ? 2 : 3);
+        foreach (var row in _rows) // an empty row still takes up space
+            row.Visible = row.GetChildren().OfType<Button>().Any(button => button.Visible);
         RefreshAccessories(day);
     }
 
@@ -180,9 +250,18 @@ public partial class CounterPanel : PanelContainer
         if (job is null)
             return;
 
-        _quickFixLabel.Text = job.Device.IsWorking
-            ? $"{job.CustomerName}'s {job.Device.Model.Name} is fixed. They're waiting right here."
-            : $"{job.CustomerName} is waiting for their {job.Device.Model.Name}. Fix it at the bench.";
+        // Two customers at once: both get a small picture, so everything still fits on the screen.
+        _quickFixCard.Show(job.CustomerName, job.Device.Model, "AT THE COUNTER", isSmall: day.AccessoryCustomer != job);
+        _quickFixDivider.Visible = day.AccessoryCustomer != job;
+
+        var needsHelp = job.AppHelp is not null && !job.IsDone;
+        _lookAtPhoneButton.Visible = needsHelp;
+        _quickFixHandBackButton.Visible = !needsHelp;
+
+        _quickFixLabel.Text = needsHelp
+            ? $"Needs help: \"{job.Complaint}\""
+            : job.IsDone ? "It's fixed. They're waiting right here."
+            : "They're waiting. Fix it at the bench.";
 
         _quickFixHandBackButton.Text = $"Hand back (+{job.Price} kr)";
         _quickFixHandBackButton.Disabled = !day.CanCompleteQuickFix;
@@ -227,15 +306,15 @@ public partial class CounterPanel : PanelContainer
         _convinceButton.Visible = day.IsHaggling;
         _openShopButton.Visible = !day.HasOpened;
         _dayOffButton.Visible = !day.HasOpened && day.CanTakeOff(day.DayNumber);
-        _nextTitle.Visible = day.HasOpened;
         _nextLabel.Visible = true;
+        _nextCard.Visible = _greetingLabel.Visible = _quoteLabel.Visible = _payRow.Visible = false;
 
         // Whoever is paying at the counter comes first. It also keeps the panel from growing taller than the screen.
         if (day.QuickFixJob is { } quickFix && day.AccessoryCustomer == quickFix)
         {
             foreach (var control in new Control[]
                      {
-                         _nextTitle, _nextLabel, _handBackButton, _notReadyButton, _fixNowButton, _twoHoursButton,
+                         _nextLabel, _handBackButton, _notReadyButton, _fixNowButton, _twoHoursButton,
                          _beforeClosingButton, _laterButton, _earlierDayButton, _laterDayButton, _turnAwayButton, _sellButton,
                          _matchButton, _convinceButton
                      })
@@ -264,19 +343,22 @@ public partial class CounterPanel : PanelContainer
         }
 
         var job = next.Job;
+        _nextCard.Show(job.CustomerName, job.Device.Model,
+            next.IsBuying ? "WANTS TO BUY" : pickup is not null ? "PICKUP" : next.HasBooked ? "BOOKED" : "NEXT IN LINE",
+            isSmall: day.QuickFixJob is not null);
 
         if (next.IsBuying)
         {
             _nextLabel.Text = next.Errand is not null
-                ? $"{job.CustomerName} is here for the {job.Device.Model.Name} you promised to find."
-                : $"{job.CustomerName} wants to buy your {job.Device.Model.Name}:\n\"It looks as good as new!\"";
+                ? $"Here for the {job.Device.Model.Name} you promised to find."
+                : "\"It looks as good as new!\"";
             _sellButton.Text = $"Sell it (+{job.Price} kr)";
             return;
         }
 
         if (pickup is not null)
         {
-            _nextLabel.Text = $"{job.CustomerName} is here to pick up their {job.Device.Model.Name}."
+            _nextLabel.Text = (day.CanHandBackPickup ? "It's ready to go home." : "They want it back, and it isn't ready.")
                 + (pickup.MissedPickups > 0 ? "\nThis is their second visit. They don't look happy." : "");
 
             _handBackButton.Text = $"Hand back (+{job.Price} kr)";
@@ -284,16 +366,23 @@ public partial class CounterPanel : PanelContainer
             return;
         }
 
-        _nextLabel.Text = (next.HasBooked ? "BOOKED  " : "") +
-            $"{job.CustomerName} with a {job.Device.Model.Name}:\n\"{job.Complaint}\"\n" +
-            (job.IsQuickFix
-                ? $"Quick fix, pays {job.Price} kr. They'll wait at the counter."
-                : $"Repair, pays {job.Price} kr. They can leave it with you.");
+        // With two customers at the counter only the most important fits.
+        var isCrowded = day.QuickFixJob is not null;
+        _greetingLabel.Visible = next.Greeting is not null && !isCrowded;
+        _greetingLabel.Text = $"\"{next.Greeting}\"";
+        _quoteLabel.Visible = _payRow.Visible = true;
+        _quoteLabel.Text = $"\"{job.Complaint}\"";
+        _payLabel.Text = $"{(!job.IsQuickFix ? "Repair" : job.AppHelp is null ? "Quick fix" : "Help with apps")} - pays";
+        _priceLabel.Text = $"{job.Price} kr";
+        _nextLabel.Text = !job.IsQuickFix ? "They can leave it with you."
+            : job.AppHelp is null ? "They'll wait at the counter."
+            : "Nothing is broken. They'll wait at the counter.";
+        _nextLabel.Visible = !isCrowded || next.RivalPrice is not null;
 
         if (next.RivalPrice is { } rivalPrice)
         {
             var chance = FixItFast.ConvinceChance(GameSession.Instance.Workshop.Reputation);
-            _nextLabel.Text += $"\n\"FixItFast does it for {rivalPrice} kr. Why should I come here?\"";
+            _nextLabel.Text = $"\"FixItFast does it for {rivalPrice} kr. Why should I come here?\"";
             _matchButton.Text = $"Do it for {rivalPrice} kr";
             _convinceButton.Text = $"\"We do it properly\" ({DescribeChance(chance)})";
             return;
@@ -301,6 +390,7 @@ public partial class CounterPanel : PanelContainer
 
         if (job.IsQuickFix)
         {
+            _fixNowButton.Text = job.AppHelp is null ? "Fix it now" : "Take a look";
             _fixNowButton.Disabled = !day.CanAcceptQuickFix;
             return;
         }
@@ -365,7 +455,12 @@ public partial class CounterPanel : PanelContainer
     {
         var customer = _day!.NextCustomer!;
         _day.AcceptQuickFix();
-        CustomerServed?.Invoke(customer, true, $"{customer.Job.CustomerName} waits at the counter. Fix it at the bench.");
+        var isAboutApps = customer.Job.AppHelp is not null;
+        CustomerServed?.Invoke(customer, true, isAboutApps
+            ? $"{customer.Job.CustomerName} hands you the {customer.Job.Device.Model.Name}."
+            : $"{customer.Job.CustomerName} waits at the counter. Fix it at the bench.");
+        if (isAboutApps)
+            PhoneHelpPressed?.Invoke();
     }
 
     private void OnDropOff(PickupPromise promise)
@@ -388,7 +483,7 @@ public partial class CounterPanel : PanelContainer
     private void OnDayOff()
     {
         _day!.TakeOff(_day.DayNumber);
-        GameSession.Instance.Message = "You leave the sign on CLOSED. A day off!";
+        GameSession.Instance.Announce("You leave the sign on CLOSED. A day off!");
     }
 
     private void OnSuggest(AccessoryInfo accessory)
@@ -419,7 +514,8 @@ public partial class CounterPanel : PanelContainer
         var customer = _day!.NextCustomer!;
         _day.HandBackPickup();
         CustomerServed?.Invoke(customer, true,
-            $"+{customer.Job.Price} kr! {customer.Job.CustomerName} picked up their {customer.Job.Device.Model.Name}.");
+            $"+{customer.Job.Price} kr! {customer.Job.CustomerName} picked up their {customer.Job.Device.Model.Name}."
+            + (customer.Job.Tip > 0 ? $" You found the real fault and wasted nothing: +{customer.Job.Tip} kr extra." : ""));
     }
 
     private void OnExplainNotReady()
@@ -435,9 +531,12 @@ public partial class CounterPanel : PanelContainer
 
     private void OnQuickFixHandBack()
     {
-        var price = _day!.QuickFixJob!.Price;
+        var job = _day!.QuickFixJob!;
+        var lostSomething = job.AppHelp is { Damage: > 0 };
         _day.CompleteQuickFix();
-        QuickFixFinished?.Invoke(true, $"+{price} kr! Quick fix done.");
+        QuickFixFinished?.Invoke(!lostSomething, lostSomething
+            ? $"+{job.Price} kr. {job.CustomerName} pays, but won't forget what disappeared."
+            : $"+{job.Price} kr! {(job.AppHelp is null ? "Quick fix done." : $"{job.CustomerName} leaves with a smile.")}");
     }
 
     private void OnQuickFixCancel()

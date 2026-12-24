@@ -1,4 +1,6 @@
 using RepairGame.Core.Devices;
+using RepairGame.Core.Jobs;
+using RepairGame.Core.Repairs;
 
 namespace RepairGame.Core.Days;
 
@@ -13,7 +15,8 @@ public enum CustomerWish
     Charging,
     Camera,
     Keyboard,
-    Heat
+    Heat,
+    Apps
 }
 
 public static class CustomerWishes
@@ -30,12 +33,15 @@ public static class CustomerWishes
         if (customer.IsBuying)
             return customer.Errand is null ? CustomerWish.Buying : CustomerWish.Promise;
 
-        return SymptomOf(customer.Job.Device);
+        return Of(customer.Job);
     }
+
+    public static CustomerWish Of(RepairJob job) =>
+        job.AppHelp is not null ? CustomerWish.Apps : Diagnosis.VagueWish(job) ?? SymptomOf(job.Device);
 
     public static CustomerWish SymptomOf(Device device)
     {
-        var fault = device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty)?.Type;
+        var fault = device.Components.FirstOrDefault(c => c.IsFaulty || c.IsDirty)?.Type;
         return fault switch
         {
             ComponentType.Screen => CustomerWish.Screen,

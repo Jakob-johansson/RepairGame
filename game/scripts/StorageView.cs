@@ -1,151 +1,107 @@
 using Godot;
 using RepairGame.Core.Story;
 
-public partial class StorageView : Node2D
+/// <summary>The storage room between the shop and the flat. Deliveries end up here, and so did a few other things.</summary>
+public partial class StorageView : RoomView
 {
-    private const float FloorY = 520f;
-    private const float PlayerMinX = 120f;
-    private const float PlayerMaxX = 1040f;
     private const float DoorX = 145f;
+    private const float ShelfX = 480f;
+    private const float BoxX = 600f;
     private const float DeliveriesX = 760f;
     private const float StairsX = 990f;
-    private const float ShelfX = 480f;
     private const int MaxVisibleBoxes = 12;
 
-    private PlayerCharacter _player = null!;
-    private GameHud _hud = null!;
     private StoragePanel _storagePanel = null!;
-    private DialogueBox _dialogueBox = null!;
     private Node2D _boxLayer = null!;
-    private Interaction[] _interactions = null!;
     private int _shownBoxes = -1;
 
-    private static GameSession Session => GameSession.Instance;
+    protected override float MinX => 120f;
+    protected override float MaxX => 1040f;
 
-    public override void _Ready()
+    // Coming down from the apartment puts you at the stairs.
+    protected override float StartX => Session.ArrivalPoint == GameSession.FromApartment ? StairsX : DoorX;
+
+    private static bool HasForgottenBox =>
+        Session.SeenDialogues.Contains(ForgottenBox.FoundDialogue) || ForgottenBox.CanFind(Session.DayNumber, Session.SeenDialogues);
+
+    protected override void BuildInteractions()
     {
-        BuildRoom();
-
-        _hud = new GameHud();
-        AddChild(_hud);
-
-        _storagePanel = new StoragePanel { Position = new Vector2(440, 70) };
+        _storagePanel = AddPanel(new StoragePanel { Position = new Vector2(440, 70) });
         _storagePanel.Unpacked += message => Session.Message = message;
-        _hud.AddChild(_storagePanel);
 
-        _interactions = new[]
-        {
-            new Interaction("Shop", DoorX, () => Session.ChangeScene(GameSession.ShopScene, GameSession.FromStorage)),
-            new Interaction("Deliveries", DeliveriesX, () => _storagePanel.Open(Session.Workshop)),
-            new Interaction("Stairs up (home)", StairsX, () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromStorage))
-        };
-
-        _dialogueBox = new DialogueBox { AtTop = true };
-        _hud.AddChild(_dialogueBox);
+        AddInteraction("Shop", DoorX, () => Session.ChangeScene(GameSession.ShopScene, GameSession.FromStorage));
+        AddInteraction("Deliveries", DeliveriesX, () => _storagePanel.Open(Session.Workshop));
+        AddInteraction("Stairs up (home)", StairsX, () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromStorage));
 
         if (LongTable.CanFindTin(Session.SeenDialogues))
         {
-            _interactions = [.. _interactions, new Interaction("Something behind the shelf", ShelfX, LookBehindShelf)];
+            AddInteraction("Something behind the shelf", ShelfX, LookBehindShelf);
             Session.Sounds.Play("click");
         }
 
-        // Coming down from the apartment puts you at the stairs.
-        var startX = Session.ArrivalPoint == GameSession.FromApartment ? StairsX : DoorX;
-        _player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
-        AddChild(_player);
-        AddChild(new RoomMood());
+        if (HasForgottenBox)
+            AddInteraction("Old wooden box", BoxX, OpenForgottenBox);
     }
 
     public override void _Process(double delta)
     {
-        if (_storagePanel.Visible || _dialogueBox.Visible)
-        {
-            _player.StandStill();
-            _player.SetPrompt("");
-        }
-        else
-        {
-            var direction = Input.GetAxis("move_left", "move_right");
-            _player.Walk(direction, (float)delta, PlayerMinX, PlayerMaxX);
-
-            var nearest = Interaction.Nearest(_interactions, _player.Position.X);
-            _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
-        }
-
+        base._Process(delta);
         RefreshBoxes();
-        _hud.Refresh(BuildHint());
-    }
-
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (Session.IsTransitioning)
-            return;
-
-        if (@event.IsActionPressed("interact"))
-        {
-            if (_storagePanel.Visible)
-                _storagePanel.Visible = false;
-            else
-                Interaction.Nearest(_interactions, _player.Position.X)?.Run();
-
-            GetViewport().SetInputAsHandled();
-        }
-        else if (_storagePanel.Visible && @event.IsActionPressed("cancel"))
-        {
-            _storagePanel.Visible = false;
-            GetViewport().SetInputAsHandled();
-        }
     }
 
     private void LookBehindShelf()
     {
-        if (Session.Dialogues.FindById(LongTable.TinDialogue, Session.SeenDialogues) is { } dialogue)
-            _dialogueBox.Open(dialogue);
-        else
-            Session.Message = "Only dust and a towel left.";
+        if (!TryOpen(LongTable.TinDialogue))
+            Session.Say("Only dust and a towel left.");
     }
 
-    private void BuildRoom()
+    // --- The forgotten box ---
+
+    private void OpenForgottenBox()
     {
-        if (!ArtStyle.TryAddPicture(this, "rooms/storage", new Vector2(0, 80)))
-            DrawRoom();
+        var seen = Session.SeenDialogues;
+
+        if (!seen.Contains(ForgottenBox.FoundDialogue))
+            TryOpen(ForgottenBox.FoundDialogue, TakeForgottenPhone);
+        else if (Session.Workshop.ForgottenJob is { } job)
+            Session.Say(job.IsDone
+                ? $"{job.CustomerName}'s phone works. {ForgottenBox.DescribeOwner(job.CustomerName, Session.Day)}"
+                : $"One at a time. {job.CustomerName}'s phone is on your bench.");
+        else if (ForgottenBox.CanTake(Session.Workshop, seen))
+            TakeForgottenPhone();
+        else if (ForgottenBox.IsNewlyEmpty(seen))
+            TryOpen(ForgottenBox.EmptyDialogue, () => ForgottenBox.Finish(Session.Workshop));
+        else
+            Session.Say("An empty box. It has never looked better.");
+    }
+
+    private void TakeForgottenPhone()
+    {
+        var job = ForgottenBox.Take(Session.Workshop, Session.SeenDialogues);
+        Session.Sounds.Play("pick_up");
+        TryOpen(ForgottenBox.TicketDialogue(job.CustomerName));
+    }
+
+    // --- Building the scene ---
+
+    protected override void BuildRoom()
+    {
+        ArtStyle.AddRoom(this, "rooms/storage");
+
+        if (HasForgottenBox)
+            DrawForgottenBox();
 
         _boxLayer = new Node2D();
         AddChild(_boxLayer);
     }
 
-    private void DrawRoom()
+    // In front of what already stands on the top shelf.
+    private void DrawForgottenBox()
     {
-        var room = new PixelCanvas();
-        AddChild(room);
-
-        room.Wall(0, 80, 1152, 440, "#94826c", "#68402b");
-        room.BarePatch(220, 130, 110, 80).BarePatch(860, 170, 90, 90);
-        room.Floor(0, 520, 1152, 40, "#875535");
-        room.Door(105, 340, 80, 180, "#a66e43");
-
-        foreach (var x in new[] { 290, 420, 550 })
-        {
-            room.Box(x, 256, 8, 264, "#797979").Box(x + 92, 256, 8, 264, "#797979");
-            for (var y = 312; y <= 504; y += 64)
-            {
-                room.Box(x, y, 100, 10, "#9c9fa0");
-                room.Carton(x + 12, y - 32, 36, 32).Box(x + 52, y - 24, 32, 24, y % 128 == 56 ? "#3b6e9e" : "#797979");
-            }
-        }
-
-        room.Rect(676, 500, 168, 8, "#a07a50").Rect(684, 508, 16, 12, "#7a5a38")      // pallet
-            .Rect(752, 508, 16, 12, "#7a5a38").Rect(820, 508, 16, 12, "#7a5a38");
-
-        // Stairs up to the apartment: a few steps going up to the right.
-        for (var i = 0; i < 7; i++)
-        {
-            var (x, y) = (932 + i * 32, 488 - i * 32);
-            room.Rect(x, y, 1152 - x, 32, "#875535").Rect(x, y, 4, 32, "#68402b")
-                .Rect(x - 4, y, 40, 8, "#a67c52").Rect(x, y + 8, 36, 4, "#68402b");
-        }
-
-        room.Lamp(480, 96, 520).Lamp(760, 96, 520);
+        var box = new PixelCanvas { Position = new Vector2(558, 274) };
+        AddChild(box);
+        box.Wood(0, 0, 84, 38, "#7a4a4a").Rect(6, 18, 72, 2, "#3a241a");
+        box.Box(28, 10, 28, 18, "#e8dcc8").Rect(33, 16, 18, 2, "#6e6559").Rect(33, 20, 12, 2, "#6e6559");
     }
 
     private void RefreshBoxes()
@@ -171,15 +127,18 @@ public partial class StorageView : Node2D
         }
     }
 
-    private string BuildHint()
+    protected override string Hint
     {
-        var day = Session.Day;
-        var boxes = Session.Workshop.Storage.Count;
+        get
+        {
+            var day = Session.Day;
 
-        return day.IsOver ? "The day is over. Take the stairs up to go home."
-            : LongTable.CanFindTin(Session.SeenDialogues) ? "Something fell down behind the shelves when you closed the door."
-            : boxes > 0 ? "Press E at the deliveries to unpack."
-            : day.NextCustomer is not null ? "Customers are waiting in the shop!"
-            : "Nothing to unpack. Head to the shop.";
+            return LongTable.CanFindTin(Session.SeenDialogues) ? "Something fell down behind the shelves when you closed the door."
+                : ForgottenBox.CanFind(Session.DayNumber, Session.SeenDialogues) ? "There's an old box on the top shelf. Has it always been there?"
+                : day.IsOver ? "The day is over. Take the stairs up to go home."
+                : Session.Workshop.Storage.Count > 0 ? "Press E at the deliveries to unpack."
+                : day.NextCustomer is not null ? "Customers are waiting in the shop!"
+                : "Nothing to unpack. Head to the shop.";
+        }
     }
 }

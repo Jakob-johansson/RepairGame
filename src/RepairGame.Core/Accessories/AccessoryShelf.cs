@@ -40,6 +40,14 @@ public class AccessoryShelf
 
     internal void Order(Accessory type, int quantity) => _ordered[type] = GetOrdered(type) + quantity;
 
+    internal void CancelOrdered(Accessory type)
+    {
+        if (GetOrdered(type) == 0)
+            throw new InvalidOperationException($"No {type} is on its way.");
+
+        _ordered[type]--;
+    }
+
     /// <summary>Accessories go straight onto the hooks. Only parts come in boxes.</summary>
     internal void Deliver()
     {

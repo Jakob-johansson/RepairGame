@@ -5,33 +5,57 @@ public class Component
     public ComponentType Type { get; }
     public bool IsBroken { get; private set; }
     public bool IsDirty { get; private set; }
+    public bool IsCorroded { get; private set; }
+
+    /// <summary>It doesn't work, whether it needs a new part or only a brush.</summary>
+    public bool IsFaulty => IsBroken || IsCorroded;
+
     public bool IsTested { get; private set; }
     public bool IsReplaced { get; private set; }
 
-    public Component(ComponentType type, bool isBroken = false, bool isDirty = false)
+    /// <summary>The meter has shown a number for it. What the number means is up to the player.</summary>
+    public bool IsMeasured { get; internal set; }
+
+    /// <summary>A broken screen where the glass has cracked. Everybody can see it, without the meter.</summary>
+    public bool IsCracked { get; internal set; }
+
+    public Component(ComponentType type, bool isBroken = false, bool isDirty = false, bool isCorroded = false)
     {
         Type = type;
         IsBroken = isBroken;
         IsDirty = isDirty;
+        IsCorroded = isCorroded;
     }
 
     /// <summary>Recreates a component from a save.</summary>
     internal static Component Restore(
-        ComponentType type, bool isBroken, bool isDirty, bool isTested, bool isReplaced) =>
-        new(type, isBroken, isDirty) { IsTested = isTested, IsReplaced = isReplaced };
+        ComponentType type, bool isBroken, bool isDirty, bool isTested, bool isReplaced, bool isMeasured = false,
+        bool isCorroded = false, bool isCracked = false) =>
+        new(type, isBroken, isDirty, isCorroded)
+            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked };
 
     public bool Test()
     {
         IsTested = true;
-        return !IsBroken;
+        return !IsFaulty;
     }
 
     internal void Clean() => IsDirty = false;
 
+    /// <summary>What the meter said before doesn't count any more.</summary>
+    internal void CleanContacts()
+    {
+        IsCorroded = false;
+        IsTested = false;
+        IsMeasured = false;
+    }
+
     internal void Break()
     {
         IsBroken = true;
+        IsCracked = Type == ComponentType.Screen;
         IsTested = false;
+        IsMeasured = false;
         IsReplaced = false;
     }
 
@@ -41,7 +65,9 @@ public class Component
             throw new InvalidOperationException($"{Type} has already been replaced.");
 
         IsBroken = false;
+        IsCracked = false;
         IsDirty = false;
+        IsCorroded = false;
         IsTested = true;
         IsReplaced = true;
     }

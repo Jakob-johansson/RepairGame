@@ -69,18 +69,37 @@ public partial class BenchView : Node2D
 	private const float ToolZoom = 1.5f;
 	private const float ToolScale = PixelScale * ToolZoom;
 
+	/// <summary>The multimeter has more details than the others, and is shown smaller so all tools fit next to each other.</summary>
+	private static float ScaleOf(Tool tool) => tool == Tool.Multimeter ? PixelScale : ToolScale;
+
 	// Positions are in desk pixels. Placeholder sizes are the sprite sizes before zoom.
 	private static readonly ToolSpot[] Tools =
 	{
-		new(Tool.HeatGun, "Heat", new Rect2(28, 448, 96, 40), new Color("#8d3b2f"), "res://assets/sprites/tools/heat_gun.png"),
+		new(Tool.HeatGun, "Heat", new Rect2(790, 280, 96, 40), new Color("#8d3b2f"), "res://assets/sprites/tools/heat_gun.png"),
 		new(Tool.PryTool, "Pry", new Rect2(728, 290, 32, 40), new Color("#7891aa"), "res://assets/sprites/tools/pry_pick.png"),
 		new(Tool.Screwdriver, "Screw", new Rect2(735, 45, 24, 110), new Color("#c0392b"), "res://assets/sprites/tools/screwdriver.png"),
 		new(Tool.Spudger, "Spudger", new Rect2(778, 45, 16, 110), new Color("#2c2c2c"), "res://assets/sprites/tools/spudger.png"),
 		new(Tool.Tweezers, "Tweezer", new Rect2(885, 40, 24, 130), new Color("#b8bcc2"), "res://assets/sprites/tools/tweezers.png"),
-		new(Tool.Multimeter, "Meter", new Rect2(785, 270, 100, 160), new Color("#e8962e"), "res://assets/sprites/tools/multimeter.png"),
+		new(Tool.Multimeter, "Meter", new Rect2(836, 350, 100, 160), new Color("#e8962e"), "res://assets/sprites/tools/multimeter.png"),
 		new(Tool.Adhesive, "Glue", new Rect2(812, 60, 36, 70), new Color("#d9d4c5"), "res://assets/sprites/tools/glue.png"),
 		new(Tool.Brush, "Brush", new Rect2(735, 225, 76, 22), new Color("#a0703c"), "res://assets/sprites/tools/brush.png")
 	};
+
+	// The places of the tools: the roll to the right, with the multimeter below it.
+	private static readonly Dictionary<Tool, Vector2> PlacesInRoll = new()
+	{
+		[Tool.HeatGun] = new Vector2(918, 315),
+		[Tool.PryTool] = new Vector2(1066, 192),
+		[Tool.Screwdriver] = new Vector2(888, 64),
+		[Tool.Spudger] = new Vector2(951, 64),
+		[Tool.Tweezers] = new Vector2(1000, 64),
+		[Tool.Multimeter] = new Vector2(1020, 422),
+		[Tool.Adhesive] = new Vector2(1064, 62),
+		[Tool.Brush] = new Vector2(938, 270)
+	};
+
+	private static Vector2 PlaceOf(ToolSpot spot) =>
+		PlacesInRoll[spot.Tool];
 
 	// A picked-up tool is lifted this much, with a shadow under it.
 	private static Vector2 LiftOffset => Desk(0, -5);
@@ -182,7 +201,7 @@ public partial class BenchView : Node2D
 
 	private static string PhonePath(DeviceModel model, string sharedPath, string name)
 	{
-		var own = ArtStyle.PathFor($"{PhoneFolder}{model.Id}/{name}.png");
+		var own = $"{PhoneFolder}{model.Id}/{name}.png";
 		return ResourceLoader.Exists(own) ? own : sharedPath;
 	}
 
@@ -211,6 +230,7 @@ public partial class BenchView : Node2D
 	private ColorRect _portraitPlaceholder = null!;
 	private Label _portraitInitial = null!;
 	private Label _meterDisplay = null!;
+	private Sprite2D _toolRoll = null!;
 	private Button _prevJobButton = null!;
 	private Button _nextJobButton = null!;
 	private Label _resultLabel = null!;
@@ -238,22 +258,27 @@ public partial class BenchView : Node2D
 		BuildLabels();
 		BuildShelf();
 		BuildTray();
+		BuildHands();
 
-		_hud = new GameHud();
+		// They would lie on top of the tools. Whoever wants to read them again has the phone.
+		Session.DismissNotices();
+
+		_hud = new GameHud { IsAtBench = true };
 		AddChild(_hud);
 
 		BuildJournal();
 
 		var selected = Session.SelectedBenchJob is { } previous && jobs.Contains(previous)
 			? previous
-			: Session.Day.QuickFixJob
+			: jobs.FirstOrDefault(j => j == Session.Day.QuickFixJob)
 			  ?? jobs.FirstOrDefault(j => !j.Device.IsWorking)
 			  ?? jobs[0];
 
 		SelectJob(selected);
 
-		if (IsTutorialJob(selected)
-			&& Session.Dialogues.FindById("tutorial_bench", Session.SeenDialogues) is { } introduction)
+		var introductionId = UsesHands ? "tutorial_hands" : "tutorial_bench";
+		if ((UsesHands || IsTutorialJob(selected))
+			&& Session.Dialogues.FindById(introductionId, Session.SeenDialogues) is { } introduction)
 		{
 			var dialogueBox = new DialogueBox();
 			_hud.AddChild(dialogueBox);
@@ -265,7 +290,11 @@ public partial class BenchView : Node2D
 	{
 		// The hint is shown under the mat here, so the HUD's hint line stays empty.
 		_hud?.Refresh("");
-		_hintLabel.Text = BuildHint();
+		if (_hud is null)
+			return;
+
+		_hintLabel.Text = UsesHands ? BuildHandsHint() : BuildHint();
+		ProcessHands((float)delta);
 	}
 
 	// The notes can be opened on top of the bench, and are shown on the ticket and the shelf.
@@ -307,6 +336,13 @@ public partial class BenchView : Node2D
 			return;
 		}
 
+		if (!_isAtShelf && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.H })
+		{
+			SwitchWay();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+
 		if (!_isAtShelf
 			&& @event is InputEventKey { Pressed: true, Echo: false } key
 			&& key.Keycode >= Key.Key1
@@ -322,7 +358,12 @@ public partial class BenchView : Node2D
 	private void BuildDesk()
 	{
 		if (ResourceLoader.Exists(DeskPath))
-			AddChild(CreatePixelSprite(ArtStyle.PathFor(DeskPath), Vector2.Zero));
+		{
+			// Fills the window at any size. It has the same big pixels as the rooms.
+			var desk = CreatePixelSprite(DeskPath, Vector2.Zero);
+			desk.Size = new Vector2(1152, 648);
+			AddChild(desk);
+		}
 		else
 			AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(1152, 648), new Color("#7a5a3c")));
 
@@ -332,11 +373,20 @@ public partial class BenchView : Node2D
 				AddChild(CreatePixelSprite(path, Desk(position.X, position.Y)));
 		}
 
+		foreach (var (name, place) in new[]
+		         {
+			         ("bench/mug", new Vector2(872, 426)), ("bench/screw_tin", new Vector2(946, 460))
+		         })
+			ArtStyle.AddPicture(this, name, new Rect2(place, new Vector2(48, 48)));
+
+		_toolRoll = new Sprite2D { Position = new Vector2(870, 54), Centered = false, Scale = Vector2.One * PixelCanvas.Pixel, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
+		AddChild(_toolRoll);
+
 		// Soft shadow so the mat looks like it lies on the desk.
 		AddChild(UiFactory.CreateRect(MatOrigin + Desk(5, 6), MatSize, new Color(0, 0, 0, 0.3f)));
 
 		if (ResourceLoader.Exists(MatPath))
-			AddChild(CreatePixelSprite(ArtStyle.PathFor(MatPath), MatOrigin));
+			AddChild(CreatePixelSprite(MatPath, MatOrigin));
 		else
 			AddChild(UiFactory.CreateRect(MatOrigin, MatSize, new Color("#2f5d8a")));
 	}
@@ -497,13 +547,13 @@ public partial class BenchView : Node2D
 		{
 			var spot = Tools[i];
 			var tool = spot.Tool;
-			var spritePath = ArtStyle.PathFor(spot.SpritePath);
+			var spritePath = spot.SpritePath;
 			var hasSprite = ResourceLoader.Exists(spritePath);
 
-			var position = Desk(spot.Area.Position.X, spot.Area.Position.Y);
+			var position = PlaceOf(spot);
 			var size = hasSprite
-				? GD.Load<Texture2D>(spritePath).GetSize() * ToolScale
-				: spot.Area.Size * ToolScale;
+				? GD.Load<Texture2D>(spritePath).GetSize() * ScaleOf(tool)
+				: spot.Area.Size * ScaleOf(tool);
 
 			// The shadow has the tool's own shape. Small while it lies on the desk, bigger when lifted.
 			Control shadow = hasSprite
@@ -547,7 +597,7 @@ public partial class BenchView : Node2D
 					TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
 					MouseFilter = Control.MouseFilterEnum.Ignore
 				});
-				ApplyHitMask(area, spritePath, Vector2.Zero, ToolScale);
+				ApplyHitMask(area, spritePath, Vector2.Zero, ScaleOf(tool));
 			}
 			else
 			{
@@ -561,8 +611,8 @@ public partial class BenchView : Node2D
 			{
 				_meterDisplay = UiFactory.CreateLabel("--", 15);
 				_meterDisplay.AddThemeColorOverride("font_color", new Color("#1d2b1f"));
-				_meterDisplay.Position = MeterDisplayArea.Position * ToolScale;
-				_meterDisplay.Size = MeterDisplayArea.Size * ToolScale;
+				_meterDisplay.Position = MeterDisplayArea.Position * ScaleOf(tool);
+				_meterDisplay.Size = MeterDisplayArea.Size * ScaleOf(tool);
 				_meterDisplay.HorizontalAlignment = HorizontalAlignment.Center;
 				_meterDisplay.VerticalAlignment = VerticalAlignment.Center;
 				_meterDisplay.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -591,10 +641,14 @@ public partial class BenchView : Node2D
 		{
 			Text = "Journal (J)",
 			FocusMode = Control.FocusModeEnum.None,
-			Position = new Vector2(1014, 8)
+			Position = new Vector2(1017, 8)
 		};
 		button.Pressed += ToggleJournal;
 		_hud!.AddChild(button);
+
+		RemoveChild(_wayButton);
+		_wayButton.Position = new Vector2(877, 8);
+		_hud.AddChild(_wayButton);
 
 		_journalPanel = new JournalPanel();
 		_hud.AddChild(_journalPanel);
@@ -610,16 +664,24 @@ public partial class BenchView : Node2D
 
 	private void BuildLabels()
 	{
-		// Starts left of the mat, so long messages stop before the multimeter.
-		const float LabelX = 222f;
+		// Long messages stop before the multimeter.
+		var labelX = 30f;
 		var below = MatOrigin.Y + MatSize.Y + 6;
+		var note = new Panel { Position = new Vector2(labelX - 10, below + 1), Size = new Vector2(934, 58), MouseFilter = Control.MouseFilterEnum.Ignore };
+		var box = new StyleBoxFlat { BgColor = new Color("#23283fe6"), BorderColor = new Color("#a8743f") };
+		box.SetBorderWidthAll(2);
+		box.SetCornerRadiusAll(4);
+		note.AddThemeStyleboxOverride("panel", box);
+		AddChild(note);
+		below += 4;
+
 
 		_resultLabel = UiFactory.CreateLabel(fontSize: 15);
-		_resultLabel.Position = new Vector2(LabelX, below);
+		_resultLabel.Position = new Vector2(labelX, below);
 		AddChild(_resultLabel);
 
 		_hintLabel = UiFactory.CreateLabel(fontSize: 14);
-		_hintLabel.Position = new Vector2(LabelX, below + 24);
+		_hintLabel.Position = new Vector2(labelX, below + 24);
 		_hintLabel.Modulate = new Color("#f0dcc0");
 		AddChild(_hintLabel);
 	}
@@ -630,11 +692,15 @@ public partial class BenchView : Node2D
 	{
 		Session.SelectedBenchJob = job;
 		_bench = Session.Day.OpenBench(job);
+		_repair = Session.Day.OpenHandsOn(job);
+		LetGo();
+		StartGestures();
 
 		ShowResult(new RepairResult(RepairOutcome.Done,
 			IsOwnPhone(job)
 				? $"Your own {job.Device.Model.Name}. Find out what's wrong with the meter (6)."
-				: $"{job.CustomerName}'s {job.Device.Model.Name}. Pick a tool (1-8) and click."));
+				: IsOrder(job) ? $"A {job.Device.Model.Name} from the big order. Take them one at a time."
+				: $"{job.CustomerName}'s {job.Device.Model.Name}. {(UsesHands ? "Pick up a tool and use it." : "Pick a tool (1-8) and click.")}"));
 
 		if (_meterDisplay is not null)
 			_meterDisplay.Text = "--";
@@ -653,6 +719,12 @@ public partial class BenchView : Node2D
 
 	private void SelectTool(Tool tool)
 	{
+		if (UsesHands)
+		{
+			SelectHandTool(tool);
+			return;
+		}
+
 		_selectedTool = tool;
 		Session.Sounds.Play("pick_up");
 
@@ -726,6 +798,7 @@ public partial class BenchView : Node2D
 		RefreshDevice();
 		RefreshTicket();
 		RefreshShelf();
+		RefreshHands();
 		if (withTray)
 		{
 			RefreshTray();
@@ -768,11 +841,11 @@ public partial class BenchView : Node2D
 
 		foreach (var type in Device.Model.Components)
 		{
-			if (SlotRects.TryGetValue(type, out var rect))
+			if (!IsInHand(type) && SlotRects.TryGetValue(type, out var rect))
 				AddComponentSlot(type, rect);
 		}
 
-		if (assembly.IsShieldOn)
+		if (assembly.IsShieldOn || IsFittingShield)
 		{
 			var shieldPath = PhonePath(ShieldPath, "shield");
 			var hasShieldSprite = ResourceLoader.Exists(shieldPath);
@@ -790,6 +863,7 @@ public partial class BenchView : Node2D
 		foreach (var type in Device.Model.Components)
 		{
 			if (Device.Assembly.IsInstalled(type)
+				|| IsInHand(type)
 				|| !ParkingSpots.TryGetValue(type, out var spot)
 				|| !TryGetSprite(type, out var path))
 				continue;
@@ -847,6 +921,8 @@ public partial class BenchView : Node2D
 		if (hasScreenSprite)
 			AddSprite(screenArea, screenPath!);
 
+		AddCracks(screenArea);
+
 		if (assembly.IsHeated)
 		{
 			screenArea.Modulate = new Color(1f, 0.8f, 0.65f); // warm orange glow
@@ -897,6 +973,11 @@ public partial class BenchView : Node2D
 		if (isOwnPicture)
 			rect = DrawnRect(spritePath!);
 
+		// Repairing by hand, the old screen lies beside its place so it can be dragged back.
+		var isResting = UsesHands && type == ComponentType.Screen && !installed;
+		if (isResting)
+			rect = RestingRect(type);
+
 		var slot = AddClickable(rect, color, label, type);
 		slot.TooltipText = $"{type} {status}".Trim();
 
@@ -904,13 +985,16 @@ public partial class BenchView : Node2D
 		{
 			var fullCanvas = isOwnPicture || FullCanvasSprites.Contains(type);
 
-			if (installed)
+			if (installed || isResting)
 				AddSprite(slot, spritePath!, fullCanvas);
 			else if (type == ComponentType.Screen)
 				ShowTakenOut(slot, () => AddSprite(slot, spritePath!)); // too big for its own spot on the mat
 			else if (fullCanvas)
 				ApplyHitMask(slot, spritePath!); // empty slot still only reacts to its own shape
 		}
+
+		if (type == ComponentType.Screen && (installed || isResting))
+			AddCracks(slot);
 
 		if (installed && !connected)
 			slot.Modulate = new Color(1, 1, 1, 0.6f);
@@ -933,6 +1017,19 @@ public partial class BenchView : Node2D
 	/// Puts a sprite behind the slot's label. A full-canvas sprite covers the
 	/// whole phone and makes clicks pixel-perfect; otherwise it is scaled to fit the slot.
 	/// </summary>
+	/// <summary>Cracks in the glass of a screen that has been dropped. The glass is smaller than the picture of the screen.</summary>
+	private void AddCracks(Control screen)
+	{
+		if (!Device.GetComponent(ComponentType.Screen).IsCracked)
+			return;
+
+		screen.AddChild(ScreenCracks.On(screen, Device.Model.Category switch
+		{
+			DeviceCategory.Phone => new Rect2(0.1f, 0.11f, 0.8f, 0.76f),
+			_ => new Rect2(0.06f, 0.07f, 0.88f, 0.86f)
+		}));
+	}
+
 	private static void AddSprite(PixelHitArea slot, string path, bool fullCanvas = false)
 	{
 		slot.Color = Colors.Transparent;
@@ -966,6 +1063,13 @@ public partial class BenchView : Node2D
 	/// <summary>Makes an area react only to clicks on visible pixels. maskOffset is where the sprite's top-left sits.</summary>
 	private static void ApplyHitMask(PixelHitArea area, string path, Vector2 maskOffset, float scale = PixelScale)
 	{
+		area.HitMask = GetHitMask(path);
+		area.MaskOffset = maskOffset;
+		area.MaskScale = scale;
+	}
+
+	private static Bitmap GetHitMask(string path)
+	{
 		if (!HitMasks.TryGetValue(path, out var mask))
 		{
 			mask = new Bitmap();
@@ -973,9 +1077,7 @@ public partial class BenchView : Node2D
 			HitMasks[path] = mask;
 		}
 
-		area.HitMask = mask;
-		area.MaskOffset = maskOffset;
-		area.MaskScale = scale;
+		return mask;
 	}
 
 	private PixelHitArea AddClickable(Rect2 rect, Color color, string text, ComponentType? target)
@@ -1024,31 +1126,55 @@ public partial class BenchView : Node2D
 
 		var statusLines = Device.Components.Select(c =>
 		{
-			var (text, color) = GetStatus(c);
+			var (text, color) = UsesHands && c is { IsMeasured: true, IsTested: false }
+				? (Diagnosis.Measure(job, c.Type), "#3a2c22")
+				: GetStatus(c);
 			return $"{UiFactory.ShortName(c.Type)}: [color={color}]{text}[/color] {DescribeStock(c)}";
 		});
 
 		// Laptops have more parts than the paper has room for, so their lines are closer together.
-		_ticketBody.AddThemeConstantOverride("line_separation", Device.Components.Count > 5 ? -4 : 0);
+		// About how many lines there are, with LettersPerLine on each. The paper has room for a few more when they are closer.
+		var complaint = Shorten(job.ShortComplaint, (TicketLines - Device.Components.Count) * LettersPerLine);
+		_ticketBody.TooltipText = job.Complaint;
+		var isLong = Device.Components.Count + complaint.Length / LettersPerLine > 5;
+		_ticketBody.AddThemeConstantOverride("line_separation", isLong ? -4 : 0);
 
 		_ticketBody.Text =
-			$"\"{job.ShortComplaint}\"{(job.HasSecondComplaint ? " +1 more" : "")}\n" +
-			$"{(IsOwnPhone(job) ? "Sells for" : "Pays")} {job.Price} kr" + (Device.IsWorking ? "  [color=#4a7c44]DONE[/color]" : "") + "\n" +
+			$"\"{complaint}\"{(job.HasSecondComplaint ? " +1 more" : "")}\n" +
+			$"{(IsOwnPhone(job) ? $"Sells for {job.Price} kr" : IsForgotten(job) ? "On the house" : $"Pays {job.Price} kr")}" + (Device.IsWorking ? "  [color=#4a7c44]DONE[/color]" : "") + "\n" +
 			"[color=#6e6559]Part: status (stock)[/color]\n" +
 			string.Join("\n", statusLines);
 	}
 
-	/// <summary>How many there are on the shelf. When a broken part is missing, one click writes it down.</summary>
+	private const int LettersPerLine = 20;
+
+	/// <summary>How many lines the complaint and the parts can have together.</summary>
+	private const int TicketLines = 8;
+
+	/// <summary>Stops after a whole word. The rest is shown when the mouse is held over the ticket.</summary>
+	private static string Shorten(string text, int length) =>
+		text.Length <= length ? text : text[..text.LastIndexOf(' ', length)].TrimEnd('.', ',') + "...";
+
+	/// <summary>How many there are on the shelf, and how many more are ordered. When a broken part is missing, one click writes it down.</summary>
 	private string DescribeStock(Component component)
 	{
 		var part = PartKey.For(Device.Model, component.Type);
-		if (!component.IsBroken || !component.IsTested || _bench.GetStock(component.Type) > 0)
-			return $"[color=#6e6559]({_bench.GetStock(component.Type)})[/color]";
+
+		var stock = _bench.GetStock(component.Type);
+		var ordered = Session.Workshop.GetOrdered(part);
+		var onItsWay = ordered > 0 ? "ordered" : Session.Workshop.GetInBoxes(part) > 0 ? "in a box" : "";
+
+		// The player decides if a measured part is bad, so any of them can be written down.
+		var canNote = UsesHands
+			? component is { IsMeasured: true, IsTested: false } && stock == 0 && onItsWay == "" && Session.Workshop.Notes.GetCount(part) == 0
+			: component is { IsBroken: true, IsTested: true } && stock == 0 && Session.Day.PartsToNote.ContainsKey(part);
 
 		return _bench.HasFetched(component.Type) ? "[color=#2f6f9f]tray[/color]"
-			: Session.Day.PartsToNote.ContainsKey(part) ? $"[color=#2f6f9f][url={component.Type}]+note[/url][/color]"
+			: canNote || Session.Day.PartsToNote.ContainsKey(part) && stock == 0 ? $"[color=#2f6f9f][url={component.Type}]+note[/url][/color]"
+			: stock > 0 ? $"[color=#6e6559]({stock}{(ordered > 0 ? $"+{ordered}" : "")})[/color]"
+			: onItsWay != "" ? $"[color=#2f6f9f]{onItsWay}[/color]"
 			: Session.Workshop.Notes.GetCount(part) > 0 ? "[color=#6e6559]noted[/color]"
-			: "[color=#6e6559]coming[/color]";
+			: "[color=#6e6559](0)[/color]";
 	}
 
 	private void OnNoteClicked(Variant type)
@@ -1078,6 +1204,12 @@ public partial class BenchView : Node2D
 
 		return (type, component.IsBroken) switch
 		{
+			_ when component.IsCorroded => type switch
+			{
+				ComponentType.Battery => "3.5V",
+				ComponentType.ChargingPort => "4.5V",
+				_ => "LOW"
+			},
 			(ComponentType.Battery, false) => "3.8V",
 			(ComponentType.Battery, true) => "0.2V",
 			(ComponentType.ChargingPort, false) => "5.0V",
@@ -1096,6 +1228,12 @@ public partial class BenchView : Node2D
 		if (IsOwnPhone(job))
 			return "No hurry";
 
+		if (IsForgotten(job))
+			return "Has waited for years";
+
+		if (IsOrder(job))
+			return $"By {Calendar.Describe(Session.Workshop.ActiveOrder!.DueDay, Session.DayNumber)}";
+
 		var droppedOff = Session.Workshop.RepairShelf.First(d => d.Job == job);
 		var time = GameTime.Format(droppedOff.PickupMinute);
 
@@ -1105,9 +1243,25 @@ public partial class BenchView : Node2D
 	private static (string Text, string Color) GetStatus(Component component) =>
 		component.IsReplaced && !component.IsBroken ? ("New", "#2f6f9f") :
 		!component.IsTested ? ("?", "#6e6559") :
-		component.IsBroken ? ("Bad", "#b8453a") : ("OK", "#4a7c44");
+		component.IsBroken ? ("Bad", "#b8453a") :
+		component.IsCorroded ? ("Brush", "#2f7f70") : ("OK", "#4a7c44");
 
 	private static bool IsOwnPhone(RepairJob job) => Session.Workshop.OwnPhones.Any(p => p.Job == job);
+
+	/// <summary>The one from the box in the storage room.</summary>
+	private static bool IsForgotten(RepairJob job) => Session.Workshop.ForgottenJob == job;
+
+	/// <summary>One of the devices in the big order from the notice board.</summary>
+	private static bool IsOrder(RepairJob job) => Session.Workshop.ActiveOrder is { } active && active.Jobs.Contains(job);
+
+	private static string DescribeNextStop(RepairJob job) =>
+		job.IsQuickFix ? "Done! The customer is waiting at the counter."
+		: IsOrder(job) ? Session.Workshop.ActiveOrder!.IsDone ? "That was the last one! Hand them over at the notice board in town."
+			: $"Done! {Session.Workshop.ActiveOrder.DoneCount} of {Session.Workshop.ActiveOrder.Jobs.Count} in the order work now."
+		: Session.Workshop.OwnPhones.Any(p => p.Job == job && p.MemoryId is not null) ? "It starts! And somebody has left something on it. Look at it at the shelf in the shop."
+		: IsOwnPhone(job) ? "Done! Put it up for sale at the shelf in the shop."
+		: IsForgotten(job) ? $"Done! {ForgottenBox.DescribeOwner(job.CustomerName, Session.Day)}"
+		: "Done! It's ready for pickup.";
 
 	private static bool IsTutorialJob(RepairJob job) =>
 		job.CustomerName == IngaStory.CustomerName
@@ -1116,7 +1270,7 @@ public partial class BenchView : Node2D
 	private string BuildHint()
 	{
 		var assembly = Device.Assembly;
-		var nothingBroken = Device.Components.All(c => !c.IsBroken);
+		var nothingBroken = Device.Components.All(c => !c.IsFaulty);
 
 		// Inga's first repair is the tutorial, so every step is spelled out. Later repairs only get a nudge.
 		if (IsTutorialJob(_bench.Job))
@@ -1132,11 +1286,11 @@ public partial class BenchView : Node2D
 				: _bench.GetStock(missing.Type) > 0 ? $"Fetch a new {missing.Type} from the shelf (A)."
 				: $"No {missing.Type} on the shelf. Put it in your notes (N) and order it.";
 
+		if (FindGreenPart() is { } green)
+			return $"The {green.Type} got wet. It isn't broken, only brush off the green crust (8).";
+
 		return Device.IsWorking
-				? _bench.Job.IsQuickFix
-					? "Done! The customer is waiting at the counter."
-					: IsOwnPhone(_bench.Job) ? "Done! Put it up for sale at the shelf in the shop."
-					: "Done! It's ready for pickup."
+				? DescribeNextStop(_bench.Job)
 			: Device.Model.IsScrewed
 				? _bench.Job.IsQuickFix && assembly.IsClosed ? "Dust in the fan? Brush the vents (8). No need to open it."
 				: assembly.IsClosed ? "No glue here. Unscrew the cover (3). Esc: back to the shop."

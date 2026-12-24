@@ -5,6 +5,8 @@ using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Story;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Saving;
 
@@ -35,7 +37,7 @@ public static class SaveGameMapper
                 p, workshop.Relationships.GetFriendship(p), workshop.Relationships.GetLastPickupDay(p)))
             .ToList(),
         workshop.OwnPhones
-            .Select(p => new SavedOwnPhone(p.Job.Complaint, p.BoughtFor, p.IsInWindow, ToSaved(p.Device), p.Asking))
+            .Select(p => new SavedOwnPhone(p.Job.Complaint, p.BoughtFor, p.IsInWindow, ToSaved(p.Device), p.Asking, p.MemoryId))
             .ToList(),
         workshop.RentDebt,
         workshop.ActiveErrand?.Id,
@@ -56,7 +58,24 @@ public static class SaveGameMapper
         NotedParts: workshop.Notes.Parts.Select(p => new SavedPart(p.Key.ModelId, p.Key.Component, p.Value)).ToList(),
         Notes: workshop.Notes.Texts.ToList(),
         Tray: workshop.Tray.Select(p => new SavedPart(p.ModelId, p.Component, 1)).ToList(),
-        ScrapParts: workshop.ScrapParts);
+        ScrapParts: workshop.ScrapParts,
+        Experience: workshop.Experience.Select(e => new SavedExperience(e.Key, e.Value)).ToList(),
+        AppExperience: workshop.AppExperience.Select(e => new SavedAppExperience(e.Key, e.Value)).ToList(),
+        Furniture: workshop.Home.Owned.ToList(),
+        ForgottenPhone: workshop.ForgottenJob is { } job ? new SavedForgottenPhone(job.CustomerName, ToSaved(job.Device)) : null,
+        Customers: workshop.Customers.Cards.ToList(),
+        Diary: workshop.Diary.Entries.ToList(),
+        Keepsakes: workshop.Keepsakes.ToList(),
+        FoundMemories: workshop.FoundMemories.ToList(),
+        PresentsGiven: workshop.PresentsGiven.ToList(),
+        LastYouthDay: workshop.LastYouthDay,
+        YouthEvenings: workshop.YouthEvenings,
+        ActiveOrder: workshop.ActiveOrder is { } order
+            ? new SavedActiveOrder(order.Order.Id, order.DueDay, order.Jobs[0].Price, order.Jobs.Select(j => ToSaved(j.Device)).ToList())
+            : null,
+        LastOrderDay: workshop.LastOrderDay,
+        CompletedOrders: workshop.CompletedOrders.ToList(),
+        CleanedParts: workshop.Cleaned.ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -83,7 +102,9 @@ public static class SaveGameMapper
             var firstFault = saved.FirstFault
                 ?? device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty || c.IsReplaced)?.Type;
             var job = RepairJob.Restore(
-                saved.CustomerName, saved.Complaint, device, saved.Price, saved.IsRescue, isQuickFix: false, firstFault);
+                saved.CustomerName, saved.Complaint, device, saved.Price, saved.IsRescue, isQuickFix: false, firstFault, saved.IsTricky);
+            job.WastedParts = saved.WastedParts;
+            job.Accidents = saved.Accidents;
             var droppedOff = workshop.DropOff(job, saved.PickupDay, saved.PickupMinute);
 
             for (var i = 0; i < saved.MissedPickups; i++)
@@ -101,6 +122,7 @@ public static class SaveGameMapper
             var phone = workshop.AddOwnPhone(FromSaved(saved.Device), saved.Clue, saved.BoughtFor);
             phone.IsInWindow = saved.IsInWindow;
             phone.Asking = saved.Asking;
+            phone.MemoryId = saved.MemoryId;
         }
 
         workshop.RentDebt = save.RentDebt;
@@ -129,6 +151,32 @@ public static class SaveGameMapper
 
         workshop.RestoreTray((save.Tray ?? []).Select(p => new PartKey(p.ModelId, p.Component)));
         workshop.ScrapParts = save.ScrapParts;
+        workshop.RestoreExperience(save.Experience ?? []);
+        workshop.RestoreAppExperience(save.AppExperience ?? []);
+
+        foreach (var furniture in save.Furniture ?? [])
+            workshop.Home.Add(furniture);
+        if (save.ForgottenPhone is { } forgotten)
+            workshop.ForgottenJob = ForgottenBox.CreateJob(forgotten.Owner, FromSaved(forgotten.Device));
+
+        foreach (var card in save.Customers ?? [])
+            workshop.Customers.Restore(card);
+        workshop.Diary.Restore(save.Diary ?? []);
+        foreach (var id in save.Keepsakes ?? [])
+            workshop.AddKeepsake(id);
+        foreach (var id in save.FoundMemories ?? [])
+            workshop.AddFoundMemory(id);
+        foreach (var id in save.PresentsGiven ?? [])
+            workshop.AddPresent(id);
+        foreach (var type in save.CleanedParts ?? [])
+            workshop.RecordCleaned(type);
+        workshop.LastYouthDay = save.LastYouthDay;
+        workshop.YouthEvenings = save.YouthEvenings;
+        workshop.LastOrderDay = save.LastOrderDay;
+        workshop.RestoreCompletedOrders(save.CompletedOrders ?? []);
+        if (save.ActiveOrder is { } active && WeeklyOrders.Find(active.Id) is { } order)
+            workshop.ActiveOrder = new ActiveOrder(order, active.DueDay,
+                active.Devices.Select((device, i) => WeeklyOrders.CreateJob(order, i, active.PricePerDevice, FromSaved(device))).ToList());
 
         workshop.RestoreErrands(save.ActiveErrand, save.CompletedErrands ?? []);
 
@@ -150,12 +198,15 @@ public static class SaveGameMapper
         droppedOff.MissedPickups,
         ToSaved(droppedOff.Job.Device),
         droppedOff.Job.IsRescue,
-        droppedOff.Job.FirstFault);
+        droppedOff.Job.FirstFault,
+        droppedOff.Job.WastedParts,
+        droppedOff.Job.Accidents,
+        droppedOff.Job.IsTricky);
 
     internal static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,
         device.Components
-            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced))
+            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked))
             .ToList(),
         device.Assembly.IsHeated,
         device.Assembly.IsOpen,
@@ -168,7 +219,7 @@ public static class SaveGameMapper
         var device = new Device(
             DeviceCatalog.Get(saved.ModelId),
             saved.Components.Select(c =>
-                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced)));
+                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked)));
 
         // Opening clears the heat, so the order matters here.
         if (saved.IsOpen)

@@ -1,12 +1,11 @@
 using System;
 using Godot;
 
-/// <summary>Sound, look and window. Used by both the menu in the game and the title screen.</summary>
+/// <summary>Sound and window. Used by both the menu in the game and the title screen.</summary>
 public partial class SettingsPanel : VBoxContainer
 {
     private Button _soundButton = null!;
     private Label _volumeLabel = null!;
-    private Button _lookButton = null!;
     private Button _windowButton = null!;
 
     private static GameSession Session => GameSession.Instance;
@@ -28,10 +27,8 @@ public partial class SettingsPanel : VBoxContainer
         volume.AddChild(MenuButton("+", () => ChangeVolume(1), 48));
 
         _soundButton = MenuButton("", () => GameSettings.SetMuted(!GameSettings.IsMuted));
-        _lookButton = MenuButton("", Session.SwitchLook);
         _windowButton = MenuButton("", () => GameSettings.SetFullscreen(!GameSettings.IsFullscreen));
         AddChild(_soundButton);
-        AddChild(_lookButton);
         AddChild(_windowButton);
         AddChild(MenuButton("Back", () => Closed?.Invoke()));
         Refresh();
@@ -41,7 +38,6 @@ public partial class SettingsPanel : VBoxContainer
     {
         _volumeLabel.Text = $"Volume: {GameSettings.Volume}";
         _soundButton.Text = GameSettings.IsMuted ? "Sound: off (M)" : "Sound: on (M)";
-        _lookButton.Text = GameSettings.IsModernLook ? "Look: evening (F2)" : "Look: classic (F2)";
         _windowButton.Text = GameSettings.IsFullscreen ? "Window: full screen (F11)" : "Window: normal (F11)";
     }
 

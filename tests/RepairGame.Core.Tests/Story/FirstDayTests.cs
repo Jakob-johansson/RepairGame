@@ -74,6 +74,16 @@ public class FirstDayTests
         Assert.Null(Goal(CreateDay(dayNumber: 2), pagesRead: 0));
     }
 
+    /// <summary>By hand there is no spudger and no tweezers, and the meter only shows numbers.</summary>
+    [Fact]
+    public void JournalFile_OnlyMentionsWhatTheChosenWayUses()
+    {
+        string[] oldWayOnly = ["spudger", "tweezers", "OPEN", "SHORT", "ERR"];
+
+        foreach (var page in JournalPage.ListFromJson(File.ReadAllText("journal.json")))
+            Assert.All(oldWayOnly, word => Assert.DoesNotContain(word, page.TextFor(isHandsOn: true)));
+    }
+
     [Fact]
     public void JournalFile_HasAPageForEveryComponent()
     {

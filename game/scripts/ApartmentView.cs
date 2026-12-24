@@ -1,5 +1,6 @@
 using System.Linq;
 using Godot;
+using RepairGame.Core.Home;
 using RepairGame.Core.Story;
 
 /// <summary>
@@ -7,17 +8,17 @@ using RepairGame.Core.Story;
 /// sleep in the bed, read Dad's notebook, order parts from the computer,
 /// and take the stairs down to the storage room.
 /// </summary>
-public partial class ApartmentView : Node2D
+public partial class ApartmentView : RoomView
 {
-	private const float FloorY = 520f;
-	private const float PlayerMinX = 120f;
-	private const float PlayerMaxX = 1040f;
 	private const float DoorX = 145f;
 	private const float NotebookX = 420f;
 	private const float ComputerX = 640f;
 	private const float BedX = 920f;
 	private const float CatX = 760f;
 	private const float EnvelopeX = 505f;
+	private const float PhoneX = 572f;
+	private const string RingingPhone = "Ringing phone";
+	private const float SecondsBetweenRings = 4f;
 
 	// Dad's notes. One new page unlocks each day.
 	private static readonly string[] NotebookPages =
@@ -43,111 +44,120 @@ public partial class ApartmentView : Node2D
         "But check the cash box anyway."
 	};
 
-	private PlayerCharacter _player = null!;
-	private GameHud _hud = null!;
 	private OrderPanel _orderPanel = null!;
+	private DaySummaryPanel _summaryPanel = null!;
 	private JournalPanel _journalPanel = null!;
-	private DialogueBox _dialogueBox = null!;
+	private YearEndPanel _yearEndPanel = null!;
 	private PanelContainer _notebookPanel = null!;
 	private Label _notebookTitle = null!;
 	private Label _notebookText = null!;
 	private Button _prevPageButton = null!;
 	private Button _nextPageButton = null!;
 	private RoomWindow _window = null!;
-	private Interaction[] _interactions = null!;
+	private HomeFurniture _furniture = null!;
+	private Node2D _phone = null!;
+	private bool _isRinging;
+	private float _ringTime;
 	private int _page;
-
-	private static GameSession Session => GameSession.Instance;
 
 	private static int UnlockedPages => Mathf.Min(Session.DayNumber, NotebookPages.Length);
 
-	private bool IsPanelOpen => _orderPanel.Visible || _notebookPanel.Visible
-		|| _journalPanel.Visible || _dialogueBox.Visible;
+	protected override float MinX => 120f;
+	protected override float MaxX => 1040f;
+
+	// Coming up the stairs puts you at the door; a new game or a new morning starts at the bed.
+	protected override float StartX =>
+		Session.ArrivalPoint is GameSession.FromStorage or GameSession.FromShop ? DoorX : BedX;
 
 	public override void _Ready()
 	{
-		BuildRoom();
+		base._Ready();
 
-		_hud = new GameHud();
-		AddChild(_hud);
-
-		_orderPanel = new OrderPanel
-		{
-			Position = new Vector2(236, 60),
-			CustomMinimumSize = new Vector2(680, 0)
-		};
-		_orderPanel.OrderPlaced += message => Session.Message = message;
-		_hud.AddChild(_orderPanel);
-
-		BuildNotebookPanel();
-
-		_journalPanel = new JournalPanel();
-		_hud.AddChild(_journalPanel);
-
-		_dialogueBox = new DialogueBox { AtTop = true };
-		_hud.AddChild(_dialogueBox);
-
-		_interactions = new[]
-		{
-			new Interaction("Stairs down", DoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromApartment)),
-			new Interaction("Dad's notebook", NotebookX, OpenNotebook),
-			new Interaction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day)),
-			new Interaction("Bed", BedX, GoToBed)
-		};
-		if (Session.SeenDialogues.Contains(LongTable.TinDialogue))
-			_interactions = [.. _interactions, new Interaction("The envelope", EnvelopeX, LookAtEnvelope)];
-		if (Session.Workshop.Biscuit.HasMovedIn)
-			_interactions = [.. _interactions, new Interaction("Biscuit", CatX - 40, PetCat)];
-
-		// Coming up the stairs puts you at the door; a new game or a new morning starts at the bed.
-		var startX = Session.ArrivalPoint is GameSession.FromStorage or GameSession.FromShop ? DoorX : BedX;
-		_player = new PlayerCharacter { Position = new Vector2(startX, FloorY) };
-		AddChild(_player);
-		AddChild(new RoomMood());
-
-		if (Session.DayNumber == 1 && Session.Dialogues.FindById("tutorial_intro", Session.SeenDialogues) is { } intro)
-			_dialogueBox.Open(intro);
+		if (Session.DayNumber == 1)
+			TryOpen("tutorial_intro");
 	}
 
 	public override void _Process(double delta)
 	{
-		if (IsPanelOpen || Session.IsTransitioning)
-		{
-			_player.StandStill();
-			_player.SetPrompt("");
-		}
-		else
-		{
-			var direction = Input.GetAxis("move_left", "move_right");
-			_player.Walk(direction, (float)delta, PlayerMinX, PlayerMaxX);
-
-			var nearest = Interaction.Nearest(_interactions, _player.Position.X);
-			_player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
-		}
-
+		base._Process(delta);
 		_window.IsNight = Session.Day.IsOver;
-		_hud.Refresh(BuildHint());
+		RingPhone((float)delta);
 	}
 
-	public override void _UnhandledInput(InputEvent @event)
+	protected override void BuildInteractions()
 	{
-		if (Session.IsTransitioning)
+		_orderPanel = AddPanel(new OrderPanel { IsAtHome = true });
+		_orderPanel.OrderPlaced += message => Session.Message = message;
+		_orderPanel.FurnitureBought += type =>
+		{
+			_furniture.Refresh();
+			AddFurnitureSpot(type);
+		};
+
+		BuildNotebookPanel();
+		_journalPanel = AddPanel(new JournalPanel());
+		_summaryPanel = AddPanel(new DaySummaryPanel());
+		_summaryPanel.SleepPressed += FallAsleep;
+		_yearEndPanel = AddPanel(new YearEndPanel());
+		AddKeepsakes();
+
+		AddInteraction("Stairs down", DoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromApartment));
+		AddInteraction("Dad's notebook", NotebookX, OpenNotebook);
+		AddInteraction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day));
+		AddInteraction("Bed", BedX, GoToBed);
+
+		if (Session.SeenDialogues.Contains(LongTable.TinDialogue))
+			AddInteraction("The envelope", EnvelopeX, LookAtEnvelope);
+		if (Session.Workshop.Biscuit.HasMovedIn)
+			AddInteraction("Biscuit", CatX - 40, PetCat);
+		foreach (var type in Session.Workshop.Home.Owned)
+			AddFurnitureSpot(type);
+	}
+
+	// Lights and rugs look nice by themselves. The rest is worth stopping for.
+	private void AddFurnitureSpot(Furniture type)
+	{
+		var info = FurnitureCatalog.Get(type);
+		if (info.Thoughts.Count > 0)
+			AddInteraction(type == Furniture.Aquarium ? "Aquarium" : type == Furniture.Guitar ? "Guitar" : "Record player", HomeFurniture.StandAt(type),
+				() => Session.Say(info.Thoughts[Session.DayNumber % info.Thoughts.Count]));
+	}
+
+	// --- Dad's calls ---
+
+	// He rings until somebody answers, or until the player goes to sleep.
+	private void RingPhone(float delta)
+	{
+		if (Session.IsPhoneRinging != _isRinging)
+		{
+			_isRinging = Session.IsPhoneRinging;
+			_ringTime = 0;
+			_phone.Rotation = 0;
+
+			if (_isRinging)
+				AddInteraction(RingingPhone, PhoneX, AnswerPhone);
+			else
+				RemoveInteraction(RingingPhone);
+		}
+
+		if (!_isRinging || IsPanelOpen || Session.IsTransitioning)
 			return;
 
-		if (@event.IsActionPressed("interact"))
+		if (_ringTime <= 0)
 		{
-			if (IsPanelOpen)
-				ClosePanels();
-			else
-				Interaction.Nearest(_interactions, _player.Position.X)?.Run();
+			Session.Sounds.Play("bell");
+			_ringTime = SecondsBetweenRings;
+		}
 
-			GetViewport().SetInputAsHandled();
-		}
-		else if (IsPanelOpen && @event.IsActionPressed("cancel"))
-		{
-			ClosePanels();
-			GetViewport().SetInputAsHandled();
-		}
+		_ringTime -= delta;
+		var isShaking = _ringTime > SecondsBetweenRings - 0.8f;
+		_phone.Rotation = isShaking ? Mathf.Sin(_ringTime * 50) * 0.12f : 0;
+	}
+
+	private void AnswerPhone()
+	{
+		if (Session.AnswerPhone() is { } call)
+			Open(call);
 	}
 
 	// --- Actions ---
@@ -158,18 +168,18 @@ public partial class ApartmentView : Node2D
 
 		if (!cat.CanPet(Session.DayNumber))
 		{
-			Session.Message = "Biscuit opens one eye. That was enough for today.";
+			Session.Say("Biscuit opens one eye. That was enough for today.");
 			return;
 		}
 
 		cat.Pet(Session.DayNumber);
 		Session.Sounds.Play("purr");
-		Session.Message = "Biscuit purrs like a broken fan. For once it doesn't need cleaning.";
+		Session.Say("Biscuit purrs like a broken fan. For once it doesn't need cleaning.");
 	}
 
-	private static void LookAtEnvelope() => Session.Message = LongTable.IsDone(Session.SeenDialogues)
+	private static void LookAtEnvelope() => Session.Say(LongTable.IsDone(Session.SeenDialogues)
 		? "\"Thursday.\" He asked you to wait for him. So you wait."
-		: "The envelope from the cake tin. \"Thursday.\" The glue is old. It would be easy. You put it back.";
+		: "The envelope from the cake tin. \"Thursday.\" The glue is old. It would be easy. You put it back.");
 
 	private void GoToBed()
 	{
@@ -181,13 +191,36 @@ public partial class ApartmentView : Node2D
 
 		if (!Session.Day.IsOver)
 		{
-			Session.Message = Session.Day.HasOpened
+			Session.Say(Session.Day.IsClosed
+				? "Not yet. Somebody is still waiting in the shop."
+				: Session.Day.HasOpened
 				? "You're not tired yet. The shop downstairs is still open."
-				: "You just got up! The shop needs opening first.";
+				: "You just got up! The shop needs opening first.");
 			return;
 		}
 
-		Session.Sleep();
+		_summaryPanel.Open();
+	}
+
+	private void FallAsleep()
+	{
+		// Whoever stayed in on the last evening of the year still gets to read how it went.
+		if (YearEnd.IsTime(Session.Day, Session.SeenDialogues))
+			_yearEndPanel.Open(Session.Sleep);
+		else
+			Session.Sleep();
+	}
+
+	private void AddKeepsakes()
+	{
+		if (Session.Workshop.Keepsakes.Count == 0)
+			return;
+
+		var panel = AddPanel(new PanelContainer { Position = new Vector2(276, 90), Visible = false });
+		var scroll = UiFactory.CreateScrollText(600, 340, out var text);
+		text.Text = KeepsakeShelf.Describe();
+		UiFactory.CreatePanelContent(panel, "THINGS THAT CAN'T BE BOUGHT").AddChild(scroll);
+		AddInteraction("Shelf of small things", KeepsakeShelf.StandAt, () => panel.Visible = true);
 	}
 
 	private void OpenNotebook()
@@ -214,88 +247,56 @@ public partial class ApartmentView : Node2D
 		ShowPage();
 	}
 
-	private void ClosePanels()
+	protected override string Hint
 	{
-		_orderPanel.Visible = false;
-		_notebookPanel.Visible = false;
-	}
+		get
+		{
+			var day = Session.Day;
 
-	private string BuildHint()
-	{
-		var day = Session.Day;
-
-		return day.IsOver ? Session.Workshop.RepairShelf.Any(d => !d.Job.Device.IsWorking)
-				? "It's late. Sleep, or go down and work a little more at the bench."
-				: "It's late. Press E at the bed to sleep."
-			: Session.NotebookPagesRead < UnlockedPages ? "Dad's notebook has a page you haven't read."
-			: day.IsDayOff ? "Your day off! Go out, fix things in peace, or rest in bed until the evening."
-			: !day.HasOpened ? "Take the stairs down and open the shop when you're ready."
-			: day.NextCustomer is not null ? "Customers are waiting downstairs!"
-			: "Take the stairs down to the shop.";
+			return Session.IsPhoneRinging ? "The phone on the wall is ringing. It's Sunday, so you know who it is."
+				: day.IsOver ? Session.Workshop.RepairShelf.Any(d => !d.Job.Device.IsWorking)
+					? "It's late. Sleep, or go down and work a little more at the bench."
+					: "It's late. Press E at the bed to sleep."
+				: Session.NotebookPagesRead < UnlockedPages ? "Dad's notebook has a page you haven't read."
+				: day.IsDayOff ? "Your day off! Go out, fix things in peace, or rest in bed until the evening."
+				: !day.HasOpened ? "Take the stairs down and open the shop when you're ready."
+				: day.NextCustomer is not null ? "Customers are waiting downstairs!"
+				: "Take the stairs down to the shop.";
+		}
 	}
 
 	// --- Building the scene ---
 
-	private void BuildRoom()
+	protected override void BuildRoom()
 	{
-		var hasPicture = ArtStyle.TryAddPicture(this, "rooms/apartment", new Vector2(0, 80));
-		if (!hasPicture)
-			DrawRoom();
+		ArtStyle.AddRoom(this, "rooms/apartment");
 
 		_window = new RoomWindow(new Vector2(500, 180), new Vector2(200, 128));
 		AddChild(_window);
 
-		if (!hasPicture)
-		{
-			var lamps = new PixelCanvas();
-			AddChild(lamps);
-			lamps.Lamp(430, 96, 520).Lamp(890, 96, 520);
-		}
+		AddChild(new KeepsakeShelf());
+		_furniture = new HomeFurniture();
+		AddChild(_furniture);
+
+		// On the wall between the bookshelf and the desk, and it turns around its middle when it rings.
+		_phone = new Node2D { Position = new Vector2(PhoneX, 366) };
+		_phone.AddChild(new PixelCanvas()
+			.Box(-12, -18, 24, 36, "#a34a3a").Inset(-7, -2, 14, 14, "#e8dcc8").Rect(-2, 3, 4, 4, "#a34a3a")
+			.Box(-16, -22, 32, 10, "#7c3228"));
+		AddChild(_phone);
 
 		if (Session.Workshop.Biscuit.HasMovedIn)
 			AddChild(ParkView.CreateCat("biscuit_sleeping", new Vector2(CatX, FloorY + 8)));
 	}
 
-	private void DrawRoom()
-	{
-		var room = new PixelCanvas();
-		AddChild(room);
-
-		room.Wall(0, 80, 1152, 440, "#b79f80", "#875535");
-		room.Floor(0, 520, 1152, 40, "#a66e43");
-		room.Door(105, 340, 80, 180, "#a66e43");
-
-		room.BarePatch(30, 150, 90, 70).BarePatch(1040, 220, 96, 72);
-		room.Picture(270, 210, 80, 60);
-		room.Picture(790, 220, 64, 48);
-		room.Plant(300, 520);
-
-		// The little shelf with Dad's notebook on top.
-		room.Wood(368, 440, 116, 80, "#a66e43").Inset(378, 452, 96, 28, "#4a3025").Inset(378, 486, 96, 28, "#4a3025");
-		foreach (var (x, color) in new[] { (384, "#a00a0a"), (394, "#196f0d"), (404, "#a67c09"), (420, "#3b6e9e"), (430, "#6d4a72") })
-			room.Box(x, 456, 10, 24, color);
-		room.Box(400, 424, 48, 16, "#c9a66b").Rect(408, 428, 32, 4, "#f0e2c2");
-
-		// The computer desk.
-		room.Wood(596, 468, 100, 52, "#875535").Wood(588, 460, 116, 12, "#a66e43");
-		room.Computer(618, 406).Box(680, 444, 14, 16, "#e8dcc8");
-
-		// The bed.
-		room.Wood(1012, 396, 20, 124, "#875535").Wood(824, 440, 16, 80, "#875535");
-		room.Wood(836, 476, 180, 32, "#a66e43").Box(836, 452, 180, 28, "#e8dcc8");
-		room.Box(836, 448, 124, 40, "#305e8a").Rect(852, 460, 8, 8, "#6296c4").Rect(884, 468, 8, 8, "#6296c4").Rect(916, 460, 8, 8, "#6296c4");
-		room.Box(964, 436, 48, 24, "#f5ecdc");
-	}
-
 	private void BuildNotebookPanel()
 	{
-		_notebookPanel = new PanelContainer
+		_notebookPanel = AddPanel(new PanelContainer
 		{
 			Position = new Vector2(316, 110),
 			CustomMinimumSize = new Vector2(520, 0),
 			Visible = false
-		};
-		_hud.AddChild(_notebookPanel);
+		});
 
 		var margin = new MarginContainer();
 		foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })

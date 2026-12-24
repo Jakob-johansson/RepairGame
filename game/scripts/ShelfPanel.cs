@@ -4,6 +4,7 @@ using RepairGame.Core.Accessories;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Story;
 
 /// <summary>The parts in stock, and the player's own phones on their way to the window.</summary>
 public partial class ShelfPanel : PanelContainer
@@ -14,7 +15,8 @@ public partial class ShelfPanel : PanelContainer
 
     public override void _Ready()
     {
-        var content = UiFactory.CreatePanelContent(this, "PARTS SHELF");
+        Skins.MakePaper(this);
+        var content = UiFactory.CreatePanelContent(this, "Stock list");
 
         _stockLabel = UiFactory.CreateLabel();
         content.AddChild(_stockLabel);
@@ -48,9 +50,18 @@ public partial class ShelfPanel : PanelContainer
     {
         UiFactory.Clear(_phones);
 
+        // A phone with something left on it needs the whole panel, one at a time.
+        var found = _workshop.OwnPhones.FirstOrDefault(_workshop.CanGiveBack);
+        _stockLabel.Visible = found is null;
         _phones.Visible = _workshop.OwnPhones.Count > 0;
         if (!_phones.Visible)
             return;
+
+        if (found is not null)
+        {
+            AddMemory(found, PhoneMemories.Find(found.MemoryId)!);
+            return;
+        }
 
         var inWindow = _workshop.OwnPhones.Count(p => p.IsInWindow);
         _phones.AddChild(new HSeparator());
@@ -74,6 +85,41 @@ public partial class ShelfPanel : PanelContainer
         var broken = _workshop.OwnPhones.Count(p => !p.Device.IsWorking);
         if (broken > 0)
             _phones.AddChild(UiFactory.CreateLabel($"{broken} waiting to be repaired at the bench."));
+    }
+
+    // Somebody's life is still on it, so it can't just be sold.
+    private void AddMemory(OwnPhone phone, PhoneMemory memory)
+    {
+        var text = UiFactory.CreateLabel($"There is something left on the {phone.Device.Model.Name}:\n{memory.Found}");
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.CustomMinimumSize = new Vector2(560, 0);
+        text.AddThemeColorOverride("font_color", Skins.PaperRed);
+        _phones.AddChild(text);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 16);
+        _phones.AddChild(row);
+        AddButton(row, $"Give it back to {memory.Owner}", () =>
+        {
+            GameSession.Instance.Message = _workshop.GiveBack(phone);
+            GameSession.Instance.Sounds.Play("right");
+        });
+        AddButton(row, "Erase it, and sell the phone", () =>
+        {
+            _workshop.EraseMemory(phone);
+            GameSession.Instance.Message = "\"All content has been removed.\" It's just a phone now.";
+        });
+    }
+
+    private void AddButton(HBoxContainer row, string text, System.Action run)
+    {
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
+        button.Pressed += () =>
+        {
+            run();
+            RefreshPhones();
+        };
+        row.AddChild(button);
     }
 
     private void AddPhone(OwnPhone phone)

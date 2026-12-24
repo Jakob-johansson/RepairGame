@@ -31,6 +31,7 @@ public static class Upsell
             ComponentType.Battery => "I'm on the bus all day, far from any socket.",
             ComponentType.Camera => "I may have dropped it. Twice. Before lunch.",
             ComponentType.Keyboard or ComponentType.Fan => "It rides around loose in my bag all day.",
+            null when job.AppHelp is not null => "It slips out of my hands all the time.",
             _ => "It fell down the stairs. All of them."
         };
 

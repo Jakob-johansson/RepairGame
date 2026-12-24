@@ -48,6 +48,13 @@ public class RepairBench
     {
         var part = Device.GetComponent(component);
 
+        if (part.IsCorroded && Assembly is { IsOpen: true, IsShieldOn: false })
+        {
+            part.CleanContacts();
+            _workshop.RecordCleaned(component);
+            return Done($"The green crust comes off. Now the contacts on the {component} shine.");
+        }
+
         if (!part.IsDirty)
             return NotPossible($"There is nothing to clean in the {component}.");
 
@@ -117,7 +124,7 @@ public class RepairBench
     {
         if (Device.Model.Components.Contains(ComponentType.Screen) && _random.NextDouble() < CrackChance)
         {
-            Device.GetComponent(ComponentType.Screen).Break();
+            Job.Break(ComponentType.Screen);
             return Damaged("Crack! Prying with a metal screwdriver cracked the screen.");
         }
 
@@ -188,7 +195,7 @@ public class RepairBench
 
         if (canFryMotherboard && _random.NextDouble() < ShortCircuitChance)
         {
-            Device.GetComponent(ComponentType.Motherboard).Break();
+            Job.Break(ComponentType.Motherboard);
             return Damaged("Sparks! The battery was still connected and the motherboard is fried.");
         }
 
@@ -218,7 +225,7 @@ public class RepairBench
         var part = Device.GetComponent(component);
 
         // Parts that are fine go back in, so a new one is never wasted on them.
-        var isFine = part.IsReplaced || part is { IsTested: true, IsBroken: false };
+        var isFine = part.IsReplaced || part is { IsTested: true, IsFaulty: false };
 
         if (!isFine && _workshop.CanReplace(Job, component))
         {
@@ -239,7 +246,9 @@ public class RepairBench
     private RepairResult Test(ComponentType component)
     {
         var works = Device.TestComponent(component);
-        return Done(works ? $"The {component} works." : $"The {component} is broken!");
+        return Done(works ? $"The {component} works."
+            : Device.GetComponent(component).IsCorroded ? $"The {component} has green crust from water. Brush it off!"
+            : $"The {component} is broken!");
     }
 
     // --- Results ---

@@ -14,6 +14,9 @@ public class OwnPhone
     public int BoughtFor { get; }
     public bool IsInWindow { get; internal set; }
 
+    /// <summary>What somebody left on it, see <see cref="Story.PhoneMemories"/>, or null.</summary>
+    public string? MemoryId { get; internal set; }
+
     public Device Device => Job.Device;
     public AskingPrice Asking { get; internal set; }
     public int SalePrice => PriceAt(Asking);

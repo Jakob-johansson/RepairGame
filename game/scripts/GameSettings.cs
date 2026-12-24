@@ -10,8 +10,6 @@ public static class GameSettings
 
     private static readonly ConfigFile File = new();
 
-    public static bool IsModernLook { get; private set; } = true;
-
     /// <summary>0 to 10.</summary>
     public static int Volume { get; private set; } = 7;
 
@@ -19,13 +17,15 @@ public static class GameSettings
 
     public static bool IsFullscreen { get; private set; }
 
+    /// <summary>Devices are repaired by hand. Otherwise the old way, one click for each step.</summary>
+    public static bool IsHandsOn { get; private set; } = true;
+
     public static void Load()
     {
         if (File.Load(Path) == Error.Ok)
         {
-            // The look had a section of its own before there were other settings.
-            IsModernLook = File.GetValue("look", "modern", true).AsBool();
             Volume = Mathf.Clamp(File.GetValue(Section, "volume", Volume).AsInt32(), 0, MaxVolume);
+            IsHandsOn = File.GetValue(Section, "hands_on", true).AsBool();
             IsMuted = File.GetValue(Section, "muted", false).AsBool();
             IsFullscreen = File.GetValue(Section, "fullscreen", false).AsBool();
         }
@@ -35,36 +35,36 @@ public static class GameSettings
             ApplyWindow();
     }
 
-    public static void SetModernLook(bool isModern)
+    public static void SetHandsOn(bool isHandsOn)
     {
-        IsModernLook = isModern;
-        Save("look", "modern", isModern);
+        IsHandsOn = isHandsOn;
+        Save("hands_on", isHandsOn);
     }
 
     public static void SetVolume(int volume)
     {
         Volume = Mathf.Clamp(volume, 0, MaxVolume);
-        Save(Section, "volume", Volume);
+        Save("volume", Volume);
         ApplySound();
     }
 
     public static void SetMuted(bool isMuted)
     {
         IsMuted = isMuted;
-        Save(Section, "muted", isMuted);
+        Save("muted", isMuted);
         ApplySound();
     }
 
     public static void SetFullscreen(bool isFullscreen)
     {
         IsFullscreen = isFullscreen;
-        Save(Section, "fullscreen", isFullscreen);
+        Save("fullscreen", isFullscreen);
         ApplyWindow();
     }
 
-    private static void Save(string section, string key, Variant value)
+    private static void Save(string key, Variant value)
     {
-        File.SetValue(section, key, value);
+        File.SetValue(Section, key, value);
         File.Save(Path);
     }
 

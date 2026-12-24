@@ -8,6 +8,7 @@ public class PriceList
     private readonly Dictionary<PriceTier, double> _tierMultipliers;
 
     public int QuickFixPrice { get; }
+    public const int AppHelpPrice = 129;
 
     public PriceList(
         Dictionary<ComponentType, (int PartCost, int RepairPrice)> basePrices,
@@ -25,7 +26,7 @@ public class PriceList
             [ComponentType.Battery] = (150, 399),
             [ComponentType.Screen] = (400, 899),
             [ComponentType.ChargingPort] = (100, 349),
-            [ComponentType.Motherboard] = (900, 1799),
+            [ComponentType.Motherboard] = (900, 1599),
             [ComponentType.Camera] = (250, 599),
             [ComponentType.Keyboard] = (200, 549),
             [ComponentType.Fan] = (120, 429)
@@ -47,7 +48,7 @@ public class PriceList
     public static double SizeMultiplier(DeviceCategory category) => category switch
     {
         DeviceCategory.Tablet => 1.2,
-        DeviceCategory.Laptop => 1.5,
+        DeviceCategory.Laptop => 1.3,
         _ => 1.0
     };
 

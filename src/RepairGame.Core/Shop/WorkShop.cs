@@ -1,10 +1,13 @@
+using RepairGame.Core.Apps;
 using RepairGame.Core.Accessories;
 using RepairGame.Core.Bookings;
 using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
+using RepairGame.Core.Home;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Refurbishing;
+using RepairGame.Core.Saving;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;
@@ -33,13 +36,55 @@ public class Workshop
     public ShopNotes Notes { get; } = new();
     public AccessoryShelf Accessories { get; internal set; } = AccessoryShelf.StartingStock();
 
+    /// <summary>What the player has bought for the flat upstairs.</summary>
+    public HomeInterior Home { get; } = new();
+
+    /// <summary>The phone from the forgotten box that the player is working on, or null. See <see cref="ForgottenBox"/>.</summary>
+    public RepairJob? ForgottenJob { get; internal set; }
+
+    public CustomerBook Customers { get; } = new();
+    public Diary Diary { get; } = new();
+
+    // --- Keepsakes, presents and evenings ---
+
+    private readonly List<string> _keepsakes = new();
+    private readonly HashSet<string> _foundMemories = new();
+    private readonly HashSet<string> _presentsGiven = new();
+
+    /// <summary>Ids of the things on the shelf in the flat, in the order they came.</summary>
+    public IReadOnlyList<string> Keepsakes => _keepsakes;
+
+    /// <summary>The memories on old phones that have been given back or erased.</summary>
+    public IReadOnlySet<string> FoundMemories => _foundMemories;
+    public IReadOnlySet<string> PresentsGiven => _presentsGiven;
+
+    /// <summary>The last evening with the youth workshop, or 0, and how many there have been.</summary>
+    public int LastYouthDay { get; internal set; }
+    public int YouthEvenings { get; internal set; }
+
+    internal void AddKeepsake(string id)
+    {
+        if (!_keepsakes.Contains(id))
+            _keepsakes.Add(id);
+    }
+
+    internal void AddPresent(string id) => _presentsGiven.Add(id);
+    internal void AddFoundMemory(string id) => _foundMemories.Add(id);
+
     /// <summary>A thermos from the cafe, for the customers on the next day the shop opens.</summary>
     public bool HasCoffee { get; internal set; }
 
     /// <summary>The day the player has invited people for, or 0. See <see cref="LongTable"/>.</summary>
     public int LongTableDay { get; internal set; }
+
     public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
     public IReadOnlyList<PartOrder> Storage => _storage;
+
+    /// <summary>How many are ordered and arrive tomorrow.</summary>
+    public int GetOrdered(PartKey part) => _pendingOrders.Where(o => o.Part == part).Sum(o => o.Quantity);
+
+    /// <summary>How many have arrived, but are still in a box in the storage room.</summary>
+    public int GetInBoxes(PartKey part) => _storage.Where(o => o.Part == part).Sum(o => o.Quantity);
     public IReadOnlyList<DroppedOffJob> RepairShelf => _repairShelf;
 
     /// <summary>Phones bought to repair and sell, both broken ones and those for sale.</summary>
@@ -109,6 +154,32 @@ public class Workshop
         return order;
     }
 
+    public int GetOrderedCost(PartKey part) => _pendingOrders.Where(o => o.Part == part).Sum(o => o.Cost);
+
+    /// <summary>
+    /// Takes one part out of what arrives tomorrow. The money back is what was paid minus what the rest of the order costs,
+    /// so a big order that gets small loses its discount.
+    /// </summary>
+    /// <returns>The money that came back.</returns>
+    internal int CancelOrderedPart(PartKey part)
+    {
+        // From the smallest order first, so a discount is kept as long as possible.
+        var order = _pendingOrders.Where(o => o.Part == part).MinBy(o => o.Quantity)
+            ?? throw new InvalidOperationException($"No {part.DisplayName} is on its way.");
+
+        var left = order.Quantity - 1;
+        var refund = left == 0 ? order.Cost : Math.Max(0, order.Cost - GetOrderCost(part, left));
+        var index = _pendingOrders.IndexOf(order);
+        if (left == 0)
+            _pendingOrders.RemoveAt(index);
+        else
+            _pendingOrders[index] = order with { Quantity = left, Cost = order.Cost - refund };
+
+        if (refund > 0)
+            Wallet.Earn(refund);
+        return refund;
+    }
+
     // --- Accessories ---
 
     public int GetAccessoryCost(Accessory type, int quantity) => AccessoryCatalog.Get(type).Cost * quantity;
@@ -125,6 +196,15 @@ public class Workshop
         Wallet.Spend(cost);
         Accessories.Order(type, quantity);
         return cost;
+    }
+
+    /// <returns>The money that came back.</returns>
+    internal int CancelOrderedAccessory(Accessory type)
+    {
+        Accessories.CancelOrdered(type);
+        var refund = GetAccessoryCost(type, 1);
+        Wallet.Earn(refund);
+        return refund;
     }
 
     internal int SellAccessory(Accessory type)
@@ -175,7 +255,6 @@ public class Workshop
         foreach (var box in _storage.ToList())
             UnpackBox(box);
     }
-
 
     // --- Repairs ---
 
@@ -232,8 +311,67 @@ public class Workshop
         if (!_tray.Remove(PartKey.For(job.Device.Model, type)))
             throw new InvalidOperationException($"There is no new {type} on the tray.");
 
+        Replace(job, type);
+    }
+
+    /// <summary>Without going past the tray.</summary>
+    internal void ReplaceFromStock(RepairJob job, ComponentType type)
+    {
+        Inventory.Take(PartKey.For(job.Device.Model, type));
+        Replace(job, type);
+    }
+
+    private void Replace(RepairJob job, ComponentType type)
+    {
+        // Swapping a part that worked teaches nobody anything.
+        if (job.Device.GetComponent(type).IsBroken)
+            _experience[type] = GetExperience(type) + 1;
+        else
+            job.WastedParts++;
+
         job.Device.ReplaceComponent(type);
         ScrapParts++;
+    }
+
+    private readonly Dictionary<ComponentType, int> _experience = new();
+
+    /// <summary>How many broken parts of this kind the player has swapped.</summary>
+    public int GetExperience(ComponentType type) => _experience.GetValueOrDefault(type);
+
+    internal IReadOnlyDictionary<ComponentType, int> Experience => _experience;
+
+    internal void RestoreExperience(IEnumerable<SavedExperience> saved)
+    {
+        foreach (var (type, repairs) in saved)
+            _experience[type] = repairs;
+    }
+
+    private readonly HashSet<ComponentType> _cleaned = new();
+
+    /// <summary>The player has seen green contacts on this kind of part, and knows what to do.</summary>
+    public bool HasCleaned(ComponentType type) => _cleaned.Contains(type);
+    internal IReadOnlySet<ComponentType> Cleaned => _cleaned;
+    internal void RecordCleaned(ComponentType type) => _cleaned.Add(type);
+
+    /// <summary>How many times the player has to solve a problem before they see right away which app it is.</summary>
+    public const int AppHelpToLearn = 3;
+
+    private readonly Dictionary<AppProblem, int> _appExperience = new();
+
+    public int GetAppExperience(AppProblem problem) => _appExperience.GetValueOrDefault(problem);
+
+    /// <summary>Thanks to experience, or the scanner.</summary>
+    public bool SpotsAppProblem(AppProblem problem) =>
+        GetAppExperience(problem) >= AppHelpToLearn || Upgrades.Has(UpgradeType.AppScanner);
+
+    internal IReadOnlyDictionary<AppProblem, int> AppExperience => _appExperience;
+
+    internal void RecordAppHelp(AppProblem problem) => _appExperience[problem] = GetAppExperience(problem) + 1;
+
+    internal void RestoreAppExperience(IEnumerable<SavedAppExperience> saved)
+    {
+        foreach (var (problem, times) in saved)
+            _appExperience[problem] = times;
     }
 
     public void CompleteJob(RepairJob job)
@@ -347,6 +485,82 @@ public class Workshop
         HasCoffee = true;
     }
 
+    // --- The flat ---
+
+    public bool CanBuyFurniture(Furniture type) => !Home.Has(type) && Wallet.CanAfford(FurnitureCatalog.Get(type).Cost);
+
+    public void BuyFurniture(Furniture type)
+    {
+        if (!CanBuyFurniture(type))
+            throw new InvalidOperationException("It's already there, or not enough money for it.");
+
+        Wallet.Spend(FurnitureCatalog.Get(type).Cost);
+        Home.Add(type);
+    }
+
+    // --- What was left on old phones ---
+
+    public bool CanGiveBack(OwnPhone phone) =>
+        _ownPhones.Contains(phone) && phone is { MemoryId: not null, IsInWindow: false, Device.IsWorking: true };
+
+    /// <summary>The owner gets the phone and everything on it. It's worth more to them than to anybody else.</summary>
+    /// <returns>What they say.</returns>
+    public string GiveBack(OwnPhone phone)
+    {
+        var memory = TakeMemory(phone);
+        _ownPhones.Remove(phone);
+        Reputation.RecordGoodDeed(PhoneMemories.ReputationBonus);
+        Diary.Remember($"Found something on an old phone, and gave it back to {memory.Owner}.");
+        if (memory.Keepsake is { } keepsake)
+            AddKeepsake(keepsake);
+        return memory.Thanks;
+    }
+
+    /// <summary>Empties the phone, so it can be sold like any other.</summary>
+    public void EraseMemory(OwnPhone phone) => TakeMemory(phone);
+
+    private PhoneMemory TakeMemory(OwnPhone phone)
+    {
+        if (!CanGiveBack(phone))
+            throw new InvalidOperationException("There is nothing on that phone, or it doesn't start.");
+
+        var memory = PhoneMemories.Find(phone.MemoryId)!;
+        phone.MemoryId = null;
+        _foundMemories.Add(memory.Id);
+        return memory;
+    }
+
+    // --- The big orders ---
+
+    private readonly HashSet<string> _completedOrders = new();
+
+    public ActiveOrder? ActiveOrder { get; internal set; }
+
+    /// <summary>The day an order was last handed over or collected, or 0.</summary>
+    public int LastOrderDay { get; internal set; }
+    public IReadOnlySet<string> CompletedOrders => _completedOrders;
+
+    internal int PayForOrder(WeeklyOrder order) => WeeklyOrders.PayFor(order, _priceList, PriceMultiplier);
+
+    internal ActiveOrder StartOrder(WeeklyOrder order, int day, Random random) =>
+        ActiveOrder = WeeklyOrders.Create(order, day, _priceList, PriceMultiplier, random);
+
+    internal int FinishOrder(int day, bool isComplete = true)
+    {
+        var active = ActiveOrder!;
+        var pay = active.Jobs.Where(j => j.IsDone).Sum(j => j.Price);
+        if (pay > 0)
+            Wallet.Earn(pay);
+        if (isComplete)
+            _completedOrders.Add(active.Order.Id);
+
+        ActiveOrder = null;
+        LastOrderDay = day;
+        return pay;
+    }
+
+    internal void RestoreCompletedOrders(IEnumerable<string> ids) => _completedOrders.UnionWith(ids);
+
     // --- Rent ---
 
     /// <summary>Takes the rent if there is enough money for all of it. Otherwise it's owed, with a fee.</summary>
@@ -398,6 +612,7 @@ public class Workshop
 
         Wallet.Spend(upgrade.Cost);
         Upgrades.Add(type);
+        Diary.Remember($"Bought: {upgrade.Name}.");
 
         if (type == UpgradeType.TabletKit)
             Inventory.AddStarterParts(DeviceCatalog.PomeloSlate);

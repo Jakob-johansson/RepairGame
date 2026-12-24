@@ -55,7 +55,7 @@ public partial class LongTableView : PlaceView
                 if (Session.Dialogues.FindById(LongTable.EveningDialogue(guest), Session.SeenDialogues) is { } dialogue)
                     Open(dialogue);
                 else
-                    Session.Message = $"{guest} is busy, and holds up something that didn't work an hour ago.";
+                    Session.Say($"{guest} is busy, and holds up something that didn't work an hour ago.");
             });
         }
     }
@@ -65,13 +65,13 @@ public partial class LongTableView : PlaceView
         var seen = Session.SeenDialogues;
 
         if (!LongTable.HasGreetedEverybody(seen))
-            Session.Message = "\"Say hello to everybody first, dear. They came for you.\"";
+            Session.Say("\"Say hello to everybody first, dear. They came for you.\"");
         else if (Session.Dialogues.FindById(LongTable.ToastDialogue, seen) is { } toast)
             Open(toast, AnswerPhone);
         else if (!LongTable.IsDone(seen))
             AnswerPhone();
         else
-            Session.Message = "\"Listen,\" says Inga. \"He's humming.\"";
+            Session.Say("\"Listen,\" says Inga. \"He's humming.\"");
     }
 
     private void AnswerPhone()
@@ -83,18 +83,19 @@ public partial class LongTableView : PlaceView
 
     private static void FinishEvening()
     {
+        Session.RememberTalkingToDad();
         var thanks = LongTable.Finish(Session.Workshop, Session.SeenDialogues);
         Session.Sounds.Play("purr");
-        Session.Message = $"The phone lies on the table all evening. Somebody has left a jar with {thanks.Tips} kr in it."
+        Session.Announce($"The phone lies on the table all evening. Somebody has left a jar with {thanks.Tips} kr in it."
             + (thanks.Coffee ? " Emelie leaves a thermos for tomorrow." : "")
-            + (thanks.Parts ? " Nilla forgets three batteries. On purpose." : "");
+            + (thanks.Parts ? " Nilla forgets three batteries. On purpose." : ""));
     }
 
     private static void GoHome()
     {
         if (!LongTable.IsDone(Session.SeenDialogues))
         {
-            Session.Message = "Not now. The shop is full of people!";
+            Session.Say("Not now. The shop is full of people!");
             return;
         }
 

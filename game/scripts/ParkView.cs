@@ -16,7 +16,7 @@ public partial class ParkView : PlaceView
     private Node2D? _cat;
     private Node2D _sitting = null!;
 
-    protected override string Picture => TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day";
+    protected override string Picture => SeasonLook.PictureName(TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day");
     protected override string Hint => _cat is null ? "The path along the lake. Take your time." : "Somebody small is sitting by the bench.";
     protected override TownPlace Place => TownPlace.Park;
     protected override float DoorX => 110f;
@@ -48,8 +48,7 @@ public partial class ParkView : PlaceView
     {
         AddInteraction("Main Street", DoorX, () => GoToTown(GameSession.FromPark));
         AddInteraction("Bench", BenchX, SitDown);
-        AddInteraction("Sign", 800, () => Session.Message =
-            "\"Please don't feed the ducks. They have started to bring friends.\"");
+        AddInteraction("Sign", 800, () => Session.Say("\"Please don't feed the ducks. They have started to bring friends.\""));
 
         if (Walker is { } walker)
             AddInteraction(walker, WalkerX - 30, () => TalkOr(walker, $"{walker} is looking at the water. You look too."));
@@ -61,7 +60,7 @@ public partial class ParkView : PlaceView
     private void SitDown()
     {
         _sitting.Visible = true;
-        Session.Message = Park.ThoughtOnTheBench(Session.DayNumber);
+        Session.Say(Park.ThoughtOnTheBench(Session.DayNumber));
     }
 
     // Seen from behind, looking out over the water: head and shoulders, with the bench in front.
@@ -70,12 +69,12 @@ public partial class ParkView : PlaceView
         _sitting = new Node2D { Visible = false };
         AddChild(_sitting);
 
-        if (CharacterArt.ForTown(CharacterLook.Player, Facing.Up)[0] is AtlasTexture { Region: var region } back)
+        if (CharacterArt.Frames(CharacterArt.Player, Facing.Up)[0] is AtlasTexture { Region: var region } back)
             _sitting.AddChild(ArtStyle.CreatePicture(
                 new AtlasTexture { Atlas = back.Atlas, Region = region with { Size = new Vector2(region.Size.X, 47) } },
                 new Vector2(BenchX - region.Size.X, 372)));
 
-        if (ArtStyle.FindInAnyStyle(Picture) is not { } picture)
+        if (ArtStyle.Find(Picture) is not { } picture)
             return;
 
         foreach (var part in BenchParts)
@@ -89,7 +88,7 @@ public partial class ParkView : PlaceView
         var cat = new Node2D { Position = position };
         cat.AddChild(new PixelCanvas().Ellipse(0, -1, 18, 4, new Color(0, 0, 0, 0.28f)));
 
-        if (ArtStyle.FindInAnyStyle($"characters/{name}") is { } texture)
+        if (ArtStyle.Find($"characters/{name}") is { } texture)
         {
             var corner = new Vector2(-texture.GetWidth(), -texture.GetHeight() * PixelCanvas.Pixel);
             cat.AddChild(ArtStyle.CreatePicture(texture, corner));
@@ -108,17 +107,17 @@ public partial class ParkView : PlaceView
 
         if (!cat.CanPet(Session.DayNumber))
         {
-            Session.Message = "He has had enough for today. He looks away, but he doesn't leave.";
+            Session.Say("He has had enough for today. He looks away, but he doesn't leave.");
             return;
         }
 
         cat.Pet(Session.DayNumber);
         Session.Sounds.Play("purr");
-        Session.Message = cat.Visits switch
+        Session.Say(cat.Visits switch
         {
             1 => "A white cat with grey patches. The collar says \"Biscuit\". He lets you pet him, exactly twice.",
             2 => "Biscuit remembers you! He leans on your leg and leaves half of his fur there.",
             _ => "Biscuit gets up, stretches, and starts walking towards the shop. It seems you have a cat now."
-        };
+        });
     }
 }

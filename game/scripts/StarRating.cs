@@ -27,7 +27,7 @@ public partial class StarRating : TextureProgressBar
     {
         MinValue = Reputation.Min;
         MaxValue = Reputation.Max;
-        TextureUnder = CreateStars(ArtStyle.Pick("#5a4030", "#3a3560"));
+        TextureUnder = CreateStars("#3a3560");
         TextureProgress = CreateStars("#f0b848");
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
     }
