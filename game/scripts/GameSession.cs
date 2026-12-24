@@ -24,6 +24,7 @@ public partial class GameSession : Node
 
     public const string CafeScene = "res://scenes/cafe_view.tscn";
     public const string BarScene = "res://scenes/bar_view.tscn";
+    public const string LongTableScene = "res://scenes/long_table_view.tscn";
     public const string ParkScene = "res://scenes/park_view.tscn";
 
     private const string DialoguePath = "res://assets/dialogue/dialogue.json";
@@ -290,6 +291,9 @@ public partial class GameSession : Node
             : Weather.IsRainy(DayNumber) ? $"Good morning! It's raining, so it will be a slow day. {DescribeDeliveries()}"
             : $"Good morning! {DescribeDeliveries()}";
 
+        if (LongTable.IsPlannedFor(Workshop, DayNumber, SeenDialogues))
+            Message = "Good morning! Tonight is the night. After closing, people are coming to the shop.";
+
         var requests = Workshop.Bookings.Requests.Count();
         if (requests > 0)
             Message += requests == 1 ? " Somebody wants to book a time. See the computer." : $" {requests} people want to book a time. See the computer.";
@@ -298,7 +302,7 @@ public partial class GameSession : Node
     /// <summary>What someone in town wants to say, or null if they have already talked to the player today.</summary>
     public Dialogue? FindTownDialogue(string person, TownPlace? place = null) =>
         _talkedToToday.Add(person)
-            ? Dialogues.FindForCustomer(
+            ? Dialogues.FindSpecial(person, SeenDialogues) ?? Dialogues.FindForCustomer(
                 person, DialogueMoment.Town, SeenDialogues, Workshop.Relationships.GetFriendship(person), DayNumber, place)
             : null;
 

@@ -1055,5 +1055,383 @@
         ]
       }
     ]
+  },
+  {
+    "Id": "tin_found",
+    "Note": "You leave the envelope closed. Inga should see her tin.",
+    "Lines": [
+      { "Speaker": "Cake tin", "Text": "Behind the shelf, wrapped in a towel: an old cake tin. It says 'INGA' on the lid, underlined twice." },
+      { "Speaker": "Cake tin", "Text": "No cake. A folded drawing, and a sealed envelope with one word on it: 'Thursday'." },
+      { "Speaker": "Dad's note", "Text": "THE LONG TABLE, third try. One table, right across the shop. Twelve chairs. Good light. After closing." },
+      { "Speaker": "Dad's note", "Text": "People bring what's broken, and we mend it together. No bill. Buns, if E's mother is baking." },
+      { "Speaker": "Dad's note", "Text": "Ask I. about the chairs. Ask R. for the radio, he will say no. Ask S. too. He never gets asked." }
+    ]
+  },
+  {
+    "Id": "inga_tin",
+    "Customer": "Grandma Inga",
+    "When": "Special",
+    "Requires": "tin_found",
+    "Note": "Ask people in town about the long table. Four are enough. Each has an answer of their own.",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "That's my tin! Eleven years I've blamed poor Sune for that tin!" },
+      { "Speaker": "Grandma Inga", "Text": "And it was with your father the whole time. Oh, I'll never hear the end of this." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "The long table... He asked if I still had the chairs from the dance hall. I said yes. Then he never spoke of it again.",
+        "Choices": [
+          { "Text": "Do you still have the chairs?", "Reply": "Twelve of them, dear. I've been dusting them for eleven years. I didn't know what for.", "Friendship": 2 },
+          { "Text": "Why did he stop?", "Reply": "I don't know. One Thursday he came home early, and the light was off for a week.", "Friendship": 1 },
+          { "Text": "Then let's do it for him.", "Reply": "Not for him, dear. With him. He just doesn't know it yet.", "Friendship": 2 }
+        ]
+      },
+      { "Speaker": "Grandma Inga", "Text": "Ask around in town. When four have said yes, put up a note on the board. I'll bring the chairs." }
+    ]
+  },
+  {
+    "Id": "sune_tin",
+    "Customer": "Sune",
+    "When": "Special",
+    "Requires": "tin_found",
+    "Lines": [
+      { "Speaker": "Sune", "Text": "Is that... THE tin? Where did you... In your STORAGE ROOM?" },
+      {
+        "Speaker": "Sune",
+        "Text": "I told her! I told her I gave it to your father! Eleven years of cold looks! Over a TIN!",
+        "Choices": [
+          { "Text": "I'm so sorry, Sune.", "Reply": "No, no. I'm innocent. I've never been innocent before. Let me enjoy it.", "Friendship": 2 },
+          { "Text": "She says sorry too.", "Reply": "In words? Out loud? ...Could you ask her to write it down?", "Friendship": 2 },
+          { "Text": "You did buy her a new one.", "Reply": "And now she'll have two! What does she need two for?", "Friendship": 1 }
+        ]
+      },
+      { "Speaker": "Sune", "Text": "What was in it? No. Wait. Don't tell me. If there's an envelope, I haven't seen it, and you haven't either." }
+    ]
+  },
+  {
+    "Id": "table_sune",
+    "Customer": "Sune",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      {
+        "Speaker": "Sune",
+        "Text": "A table? With people? And they WANT me to come? Is it a trap?",
+        "Choices": [
+          { "Text": "Your name is in Dad's plan.", "Reply": "...He wrote that? 'He never gets asked.' Hm. It's dusty in here. My eyes.", "Friendship": 2 },
+          { "Text": "There will be buns.", "Reply": "Then I'll come for the buns. If anybody asks. For the buns.", "Friendship": 2 }
+        ]
+      },
+      { "Speaker": "Sune", "Text": "I'll bring cables. Nobody knows more about cables than a man who can't say where he got them." }
+    ]
+  },
+  {
+    "Id": "table_nilla",
+    "Customer": "Nilla",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Nilla", "Text": "So THAT'S what he was measuring! With his feet! He was seeing if a table would fit!" },
+      {
+        "Speaker": "Nilla",
+        "Text": "He smiled the whole afternoon, and I thought it was the shoes.",
+        "Choices": [
+          { "Text": "Will you come?", "Reply": "Try to stop me. I'll bring the box in the middle. Nobody has ever been allowed to touch it.", "Friendship": 2 },
+          { "Text": "Can we borrow some tools?", "Reply": "You can borrow all of them. I'll count them. Before AND after.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_emelie",
+    "Customer": "Emelie",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "'If E's mother is baking.' That's me! No, that's my mother. I'm the E!" },
+      {
+        "Speaker": "Emelie",
+        "Text": "She never told me she knew your dad. She just said this street needed a cafe again.",
+        "Choices": [
+          { "Text": "Would you bake for it?", "Reply": "Would I! I'll use her recipe. And I'll call her. She'll pretend not to cry.", "Friendship": 2 },
+          { "Text": "Is that why you came here?", "Reply": "I thought I picked this place myself. Now I'm not so sure. It's kind of nice.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_ralf",
+    "Customer": "Ralf",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "The radio? No." },
+      {
+        "Speaker": "Ralf",
+        "Text": "...Your dad wrote that I'd say no? He KNEW I'd say no?",
+        "Choices": [
+          { "Text": "He underlined it.", "Reply": "That old... Fine. I'm bringing it. Just to prove him wrong. It stays on the whole way.", "Friendship": 2 },
+          { "Text": "Was he wrong?", "Reply": "No. But he will be. Tell him that. I'll carry it myself, plugged in, if I have to.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_agneta",
+    "Customer": "Agneta",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "I saw your light last night, and thought: something is going on. I'm always right about lights." },
+      {
+        "Speaker": "Agneta",
+        "Text": "A long table? Oh! May I invite people? I'm very good at it. I just say it to one person, and then I wait.",
+        "Choices": [
+          { "Text": "Please do!", "Reply": "It's done, dear. I told the mailman while you were blinking.", "Friendship": 2 },
+          { "Text": "Let's keep it small.", "Reply": "Small! Yes. Small. ...How small is thirty?", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_lisa",
+    "Customer": "Lisa",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "Free, after closing, and somebody else is baking? What's the catch?" },
+      {
+        "Speaker": "Lisa",
+        "Text": "My son will want to come. He has a robot with one arm. It used to have two. We don't talk about it.",
+        "Choices": [
+          { "Text": "He gets the best chair.", "Reply": "He'll tell everyone he works for you. Get used to it.", "Friendship": 2 },
+          { "Text": "Bring the arm too.", "Reply": "It's in my coat. It has been in my coat since March.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_mehmet",
+    "Customer": "Mehmet",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "She had a lamp. By the piano. I haven't turned it on since. I think it's the cable. I think." },
+      {
+        "Speaker": "Mehmet",
+        "Text": "Is that the kind of thing you bring to a table like that?",
+        "Choices": [
+          { "Text": "That's exactly the kind.", "Reply": "Then I'll bring it. Don't fix it for me. Show me how.", "Friendship": 2 },
+          { "Text": "Bring whatever you like.", "Reply": "Then I'll bring the lamp. And some olives.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_kevin",
+    "Customer": "Kevin",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "Wait, so everybody brings something broken? I've trained my whole LIFE for this." },
+      {
+        "Speaker": "Kevin",
+        "Text": "Do I have to pick one thing? How big is the table?",
+        "Choices": [
+          { "Text": "One thing, Kevin.", "Reply": "Okay. Okay. One bag.", "Friendship": 2 },
+          { "Text": "Bring your strong arms too.", "Reply": "For the chairs? Twelve? At once? Is that a bet?", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "table_viggo",
+    "Customer": "Viggo",
+    "When": "Special",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "Mending things together? For free? With no clock?" },
+      {
+        "Speaker": "Viggo",
+        "Text": "If head office finds out... You know what, I'll wear a different jacket. Do you think I could learn how it's done? Properly?",
+        "Choices": [
+          { "Text": "Sit next to me.", "Reply": "I'll be there at nine minutes past. Sorry. Habit.", "Friendship": 2 },
+          { "Text": "Leave the trumpet at home.", "Reply": "I'll leave it in the lake.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "evening_emelie",
+    "Customer": "Emelie",
+    "When": "LongTable",
+    "Requires": "table_emelie",
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "Forty buns, and there are nine left. I've only been here ten minutes! My mother is on the phone and she's NOT crying, she says." }
+    ]
+  },
+  {
+    "Id": "evening_ralf",
+    "Customer": "Ralf",
+    "When": "LongTable",
+    "Requires": "table_ralf",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "Carried it the whole way. It didn't skip a note. And listen, it sounds better in here. Don't tell the bar." }
+    ]
+  },
+  {
+    "Id": "evening_nilla",
+    "Customer": "Nilla",
+    "When": "LongTable",
+    "Requires": "table_nilla",
+    "Lines": [
+      { "Speaker": "Nilla", "Text": "Somebody opened the box in the middle. Somebody small. He's sorted all the springs by 'bounciness'. I'm going to hire him." }
+    ]
+  },
+  {
+    "Id": "evening_sune",
+    "Customer": "Sune",
+    "When": "LongTable",
+    "Requires": "table_sune",
+    "Lines": [
+      {
+        "Speaker": "Sune",
+        "Text": "Three people have said hello to me. One of them twice. Is this what it's like out here? The whole time?",
+        "Choices": [
+          { "Text": "More or less.", "Reply": "Hm. It's loud. I don't hate it.", "Friendship": 1 },
+          { "Text": "Inga saved you a chair.", "Reply": "Next to HER? ...With the good cushion? She gave me the good cushion.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "evening_agneta",
+    "Customer": "Agneta",
+    "When": "LongTable",
+    "Requires": "table_agneta",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "I've held a screwdriver, dear! I tightened a pair of glasses! Birgit won't believe me. Take a picture. Take two." }
+    ]
+  },
+  {
+    "Id": "evening_lisa",
+    "Customer": "Lisa",
+    "When": "LongTable",
+    "Requires": "table_lisa",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "Look at him. He's been sitting still for twenty minutes. The robot has THREE arms now. Nobody knows where the last one came from." }
+    ]
+  },
+  {
+    "Id": "evening_mehmet",
+    "Customer": "Mehmet",
+    "When": "LongTable",
+    "Requires": "table_mehmet",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "It was the cable." },
+      {
+        "Speaker": "Mehmet",
+        "Text": "I changed it myself. Well, almost. I don't remember whose hands were where. Come and see.",
+        "Choices": [
+          { "Text": "Turn it on.", "Reply": "...There. She always said it was too yellow. It's exactly right.", "Friendship": 2 },
+          { "Text": "Take your time.", "Reply": "I have. Eleven... no. Six years. That's enough. Watch.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "evening_kevin",
+    "Customer": "Kevin",
+    "When": "LongTable",
+    "Requires": "table_kevin",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "I fixed a toaster! A TOASTER! I've only ever gone the other way with those!" }
+    ]
+  },
+  {
+    "Id": "evening_viggo",
+    "Customer": "Viggo",
+    "When": "LongTable",
+    "Requires": "table_viggo",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "A lamp took us forty minutes. Forty! And nobody blew a trumpet. We just sat there and talked, and then it was light." }
+    ]
+  },
+  {
+    "Id": "evening_inga",
+    "Customer": "Grandma Inga",
+    "When": "LongTable",
+    "Requires": "inga_tin",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Come here, dear. Stand still for a moment. Look." },
+      {
+        "Speaker": "Grandma Inga",
+        "Text": "Every chair. When did you last see every window on this street dark, because everybody was in the same room?",
+        "Choices": [
+          { "Text": "I wish Dad could see it.", "Reply": "So do I. He'd stand by the door, and say he was only checking the lamps.", "Friendship": 1 },
+          { "Text": "It was his idea.", "Reply": "It was his drawing. The rest was you.", "Friendship": 1 }
+        ]
+      },
+      { "Speaker": "Grandma Inga", "Text": "...Is that the shop's phone? At this hour? Well, go on. Answer it!" }
+    ]
+  },
+  {
+    "Id": "evening_call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "Hello, it's me. I just wanted to hear how the... What's all that noise?" },
+      {
+        "Speaker": "Dad",
+        "Text": "Is that Ralf's radio? That radio has never left the bar. What are you... How many are you in there?",
+        "Choices": [
+          { "Text": "All of them, Dad. It's the long table.", "Reply": "...", "Friendship": 0 },
+          { "Text": "I found the tin.", "Reply": "...", "Friendship": 0 }
+        ]
+      },
+      { "Speaker": "Dad", "Text": "..." },
+      { "Speaker": "Dad", "Text": "Third try. The first two times I drew the door on the wrong side." },
+      {
+        "Speaker": "Dad",
+        "Text": "I had it all ready, you know. Then something happened, and I didn't feel I had the right to ask people in anymore.",
+        "Choices": [
+          { "Text": "They all came, Dad.", "Reply": "Even Sune? ...Even Sune. Well. Look at that.", "Friendship": 0 },
+          { "Text": "What happened?", "Reply": "Not on the phone. I'll tell you. I will. I've been practising for eleven years.", "Friendship": 0 }
+        ]
+      },
+      { "Speaker": "Dad", "Text": "The envelope. Is it still closed? Good. Leave it. I'd like to be there when you open that one." },
+      { "Speaker": "Dad", "Text": "Don't hang up. You don't have to say anything. Just put the phone on the table. I want to listen for a while." }
+    ]
+  },
+  {
+    "Id": "bar_phone",
+    "Note": "Agneta should probably hear about this.",
+    "Lines": [
+      { "Speaker": "Unknown number", "Text": "Hello? HELLO? Finally! I've been calling every Tuesday since spring! Who is this? You're not my sister." },
+      {
+        "Speaker": "Unknown number",
+        "Text": "This is Birgit. I'm looking for Agneta. On Tuesdays she's never at home, so I try her old number. Where am I?",
+        "Choices": [
+          { "Text": "In a bar.", "Reply": "A BAR! On a Tuesday! She told me she was at choir practice!", "Friendship": 0 },
+          { "Text": "She must have lost this phone.", "Reply": "Lost it! She told me she'd thrown it in a lake, out of principle!", "Friendship": 0 }
+        ]
+      },
+      { "Speaker": "Birgit", "Text": "Well. Tell her I called. And tell her I know that there is no choir." }
+    ]
+  },
+  {
+    "Id": "agneta_phone",
+    "Customer": "Agneta",
+    "When": "Special",
+    "Requires": "bar_phone",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "My old phone? At the BAR? And you've talked to Birgit? What did she say? What did YOU say?" },
+      {
+        "Speaker": "Agneta",
+        "Text": "It's not what you think. On Tuesdays Emelie makes soup. Good soup. I can't tell Birgit that. She sends me her recipe every month.",
+        "Choices": [
+          { "Text": "Your secret is safe with me.", "Reply": "You're a good person. Now I just have to learn a song, in case she asks.", "Friendship": 2 },
+          { "Text": "She knows there's no choir.", "Reply": "She KNOWS? Then she has known since spring, and let me hum on the phone! Oh, she's wicked. I love her.", "Friendship": 2 },
+          { "Text": "Maybe start a choir?", "Reply": "With whom? Me and Mehmet? ...Mehmet does have a nice voice.", "Friendship": 2 }
+        ]
+      }
+    ]
   }
 ]

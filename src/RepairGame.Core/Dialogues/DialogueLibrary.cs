@@ -49,7 +49,7 @@ public class DialogueLibrary
         string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0, int variation = 0,
         TownPlace? place = null)
     {
-        var story = All.FirstOrDefault(d => d.Customer == customer && !d.Repeat && !seenIds.Contains(d.Id));
+        var story = All.FirstOrDefault(d => d.Customer == customer && !d.Repeat && IsEveryday(d) && !seenIds.Contains(d.Id));
 
         if (story?.When == moment && friendship >= story.MinFriendship && IsUnlocked(story, seenIds) && FitsPlace(story, place))
             return story;
@@ -64,6 +64,24 @@ public class DialogueLibrary
 
         return smallTalk.Count > 0 ? smallTalk[variation % smallTalk.Count] : null;
     }
+
+    /// <summary>
+    /// Something out of the ordinary, or null. It doesn't wait for the person's own story, and doesn't hold it up either.
+    /// But nobody brings up such things before they have introduced themselves.
+    /// </summary>
+    public Dialogue? FindSpecial(string customer, IReadOnlySet<string> seenIds)
+    {
+        var introduction = All.FirstOrDefault(d =>
+            d is { When: DialogueMoment.Town, Repeat: false, Requires: null } && d.Customer == customer);
+
+        return introduction is not null && !seenIds.Contains(introduction.Id)
+            ? null
+            : All.FirstOrDefault(d => d.Customer == customer && d.When == DialogueMoment.Special
+                && !seenIds.Contains(d.Id) && IsUnlocked(d, seenIds));
+    }
+
+    private static bool IsEveryday(Dialogue dialogue) =>
+        dialogue.When is not (DialogueMoment.Special or DialogueMoment.LongTable);
 
     private static bool FitsPlace(Dialogue dialogue, TownPlace? place) =>
         dialogue.Place is null || dialogue.Place == place;

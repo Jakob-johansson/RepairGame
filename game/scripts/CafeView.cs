@@ -29,7 +29,7 @@ public partial class CafeView : PlaceView
 
         AddInteraction("Leave", DoorX, () => GoToTown(GameSession.FromCafe));
         if (Cafe.Guest(Session.Day) is { } guest)
-            AddInteraction(guest, GuestX + 40, () => Talk(guest, () => Session.Message = $"{guest} is busy with a bun."));
+            AddInteraction(guest, GuestX + 40, () => TalkOr(guest, $"{guest} is busy with a bun."));
         AddInteraction(Cafe.OwnerName, 625, () => Talk(Cafe.OwnerName, _coffeePanel.Open));
     }
 }

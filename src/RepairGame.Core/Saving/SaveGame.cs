@@ -39,7 +39,8 @@ public record SaveGame(
     int CatPettedOnDay = 0,
     SavedDay? Day = null,
     string? Scene = null,
-    string? ArrivalPoint = null)
+    string? ArrivalPoint = null,
+    int LongTableDay = 0)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;

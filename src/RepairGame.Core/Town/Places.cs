@@ -29,6 +29,14 @@ public static class Bar
 
     public static bool IsOpen(WorkDay day) => day.DayNumber >= OpensOnDay && TownHours.IsEvening(day);
 
+    public const string PhoneDialogue = "bar_phone";
+    private const int PhoneRingsFromDay = 9;
+
+    /// <summary>The phone somebody left behind. It rings every Tuesday, until somebody answers.</summary>
+    public static bool IsPhoneRinging(WorkDay day, IReadOnlySet<string> seenDialogues) =>
+        IsOpen(day) && day.DayNumber >= PhoneRingsFromDay
+        && Calendar.WeekdayOf(day.DayNumber) == DayOfWeek.Tuesday && !seenDialogues.Contains(PhoneDialogue);
+
     public static bool IsQuizNight(WorkDay day) =>
         IsOpen(day) && Calendar.WeekdayOf(day.DayNumber) == DayOfWeek.Friday;
 

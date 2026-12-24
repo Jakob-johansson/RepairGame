@@ -30,6 +30,8 @@ public class Reputation
     /// <summary>On top of the bonus for a happy customer. People talk about who did it right.</summary>
     public void RecordRescue() => Change(RescueBonus);
 
+    public void RecordLongTable(int bonus) => Change(RequireNonNegative(bonus));
+
     public void RecordTurnedAway() => Change(-TurnedAwayPenalty);
     public void RecordMissedPickup() => Change(-MissedPickupPenalty);
     public void RecordAngryCustomer() => Change(-AngryCustomerPenalty);

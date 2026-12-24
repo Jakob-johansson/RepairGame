@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using RepairGame.Core.Dialogues;
 using RepairGame.Core.Town;
 
 /// <summary>
@@ -41,11 +42,7 @@ public abstract partial class PlaceView : Node2D
 
     public override void _Ready()
     {
-        if (ArtStyle.FindInAnyStyle(Picture) is { } picture)
-            AddChild(ArtStyle.CreatePicture(picture, PictureCorner));
-        else
-            AddChild(new PixelCanvas().Wall(0, 80, 1152, 440, "#94826c", "#68402b").Floor(0, 520, 1152, 40, "#875535"));
-
+        BuildBackground();
         BuildPlace();
 
         _player = new PlayerCharacter { Position = new Vector2(DoorX, FloorY) };
@@ -104,6 +101,16 @@ public abstract partial class PlaceView : Node2D
 
     // --- For the places ---
 
+    protected virtual void BuildBackground()
+    {
+        if (ArtStyle.FindInAnyStyle(Picture) is { } picture)
+            AddChild(ArtStyle.CreatePicture(picture, PictureCorner));
+        else
+            AddChild(new PixelCanvas().Wall(0, 80, 1152, 440, "#94826c", "#68402b").Floor(0, 520, 1152, 40, "#875535"));
+    }
+
+    protected void Open(Dialogue dialogue, Action? after = null) => _dialogueBox.Open(dialogue, after);
+
     protected void AddInteraction(string name, float x, Action run) => _interactions.Add(new Interaction(name, x, run));
 
     protected T AddPanel<T>(T panel) where T : Control
@@ -140,5 +147,14 @@ public abstract partial class PlaceView : Node2D
             _dialogueBox.Open(dialogue, after);
         else
             after();
+    }
+
+    /// <summary>Starts today's conversation. The message is only for when there is nothing left to talk about.</summary>
+    protected void TalkOr(string person, string silentMessage)
+    {
+        if (Session.FindTownDialogue(person, Place) is { } dialogue)
+            _dialogueBox.Open(dialogue);
+        else
+            Session.Message = silentMessage;
     }
 }

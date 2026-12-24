@@ -5,6 +5,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
 public partial class ShopView : Node2D
@@ -20,6 +21,7 @@ public partial class ShopView : Node2D
     private const float StorageDoorX = 1070f;
     private const float BenchX = 960f;
     private const float DoorX = 95f;
+    private const float TableX = 610f;
 
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
@@ -144,6 +146,20 @@ public partial class ShopView : Node2D
             new Interaction("Bench", BenchX, OpenBench),
             new Interaction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop))
         };
+
+        if (IsLongTableDay)
+            _interactions = [.. _interactions, new Interaction("Push the counter aside", TableX, SetTable)];
+    }
+
+    private static bool IsLongTableDay =>
+        LongTable.IsPlannedFor(Session.Workshop, Session.DayNumber, Session.SeenDialogues);
+
+    private static void SetTable()
+    {
+        if (Session.Day.IsOver)
+            Session.ChangeScene(GameSession.LongTableScene, "");
+        else
+            Session.Message = "Tonight, after closing. There are customers to take care of first.";
     }
 
     // A customer with something new to say talks first. The counter opens when they are done.
@@ -218,10 +234,7 @@ public partial class ShopView : Node2D
     private void BuildRoom()
     {
         var stage = Session.Workshop.Upgrades.ShopStage;
-        var hasPicture = ArtStyle.TryAddPicture(this, $"rooms/shop_{stage}", new Vector2(0, 80));
-        if (!hasPicture)
-            DrawRoom(stage);
-
+        var hasPicture = AddRoom(this, stage);
         _window = new RoomWindow(new Vector2(200, 180), new Vector2(180, 128));
         AddChild(_window);
         _windowPhones = new Node2D();
@@ -229,6 +242,9 @@ public partial class ShopView : Node2D
 
         if (!hasPicture || !ArtStyle.TryAddPicture(this, $"rooms/counter_{stage}", new Vector2(498, 396)))
             DrawFront();
+
+        if (LongTable.IsDone(Session.SeenDialogues))
+            AddPhotograph();
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
@@ -238,10 +254,21 @@ public partial class ShopView : Node2D
         AddChild(new RoomMood());
     }
 
-    private void DrawRoom(int stage)
+    /// <summary>The room without the window and the counter.</summary>
+    /// <returns>True if there was a picture of it.</returns>
+    public static bool AddRoom(Node parent, int stage)
+    {
+        if (ArtStyle.TryAddPicture(parent, $"rooms/shop_{stage}", new Vector2(0, 80)))
+            return true;
+
+        DrawRoom(parent, stage);
+        return false;
+    }
+
+    private static void DrawRoom(Node parent, int stage)
     {
         var room = new PixelCanvas();
-        AddChild(room);
+        parent.AddChild(room);
 
         // Every step of the renovation changes the walls and the floor.
         var (plaster, panels, floor) = stage switch
@@ -315,7 +342,7 @@ public partial class ShopView : Node2D
 
         room.Wood(1026, 326, 96, 194, "#a66e43").Rect(1036, 336, 76, 184, "#261a0e");       // storage doorway
         room.Carton(1052, 444, 44, 38).Carton(1042, 480, 66, 40).Rect(1036, 336, 76, 184, new Color(0.1f, 0.06f, 0.03f, 0.35f));
-        AddRoomLabel("Storage", new Vector2(1032, 292));
+        AddRoomLabel(parent, "Storage", new Vector2(1032, 292));
     }
 
     // The lamps and the counter, in front of the window.
@@ -332,6 +359,21 @@ public partial class ShopView : Node2D
             front.Rect(x, 424, 4, 4, "#5d5d5d").Rect(x, 430, 4, 4, "#5d5d5d");
         front.Ellipse(552, 432, 10, 8, new Color("#a67c09")).Rect(546, 428, 6, 2, "#f0d890").Rect(540, 434, 24, 4, "#373636"); // bell
         front.Rect(592, 432, 32, 4, "#e8dcc8").Rect(594, 430, 30, 2, "#ffffff");                                       // papers
+    }
+
+    // Somebody took a picture that evening. There is one head for everybody who came.
+    private void AddPhotograph()
+    {
+        var guests = LongTable.Guests(Session.SeenDialogues);
+        var photo = new PixelCanvas();
+        AddChild(photo);
+        photo.Wood(424, 268, 84, 50, "#bb8350").Rect(432, 276, 68, 34, "#e0a458").Rect(432, 276, 68, 12, "#c07a4a");
+        for (var i = 0; i < guests.Count; i++)
+        {
+            var hair = new[] { "#b0653a", "#373636", "#a0432f", "#4a3a2a", "#e6bd5a" }[i % 5];
+            photo.Rect(434 + i * 7, 290 - i % 2 * 2, 6, 4, hair).Rect(434 + i * 7, 294 - i % 2 * 2, 6, 6, "#e8b890");
+        }
+        photo.Rect(432, 300, 68, 4, "#7a4e30");
     }
 
     // The phones for sale stand on the window sill.
@@ -361,12 +403,12 @@ public partial class ShopView : Node2D
             DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(420 + (i - 3) * 38, 430, 20, 38));
     }
 
-    private void AddRoomLabel(string text, Vector2 position)
+    private static void AddRoomLabel(Node parent, string text, Vector2 position)
     {
         var label = UiFactory.CreateLabel(text, 14);
         label.Position = position;
         UiFactory.AddOutline(label);
-        AddChild(label);
+        parent.AddChild(label);
     }
 
     private void BuildHud()
@@ -562,6 +604,7 @@ public partial class ShopView : Node2D
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : readyPhone is not null ? $"Your {readyPhone.Device.Model.Name} works! Put it up for sale at the shelf."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
+            : day.IsClosed && IsLongTableDay ? "People are gathering outside. Push the counter aside and let them in."
             : day.IsClosed ? "The shop is closed. Go out through the front door, or home through the storage room."
             : !day.HasOpened ? "Press E at the counter to open the shop, or take a walk through the front door."
             : "Waiting for customers...";

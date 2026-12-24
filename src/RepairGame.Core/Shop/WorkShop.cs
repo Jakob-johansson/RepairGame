@@ -32,6 +32,9 @@ public class Workshop
 
     /// <summary>A thermos from the cafe, for the customers on the next day the shop opens.</summary>
     public bool HasCoffee { get; internal set; }
+
+    /// <summary>The day the player has invited people for, or 0. See <see cref="LongTable"/>.</summary>
+    public int LongTableDay { get; internal set; }
     public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
     public IReadOnlyList<PartOrder> Storage => _storage;
     public IReadOnlyList<DroppedOffJob> RepairShelf => _repairShelf;
