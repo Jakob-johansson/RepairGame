@@ -1,11 +1,12 @@
 namespace RepairGame.Core.Dialogues;
 
-/// <summary>Where and when someone starts talking: at the counter, or when the player meets them in town.</summary>
+/// <summary>Where and when someone starts talking: at the counter, when the player meets them in town, or when they come for an errand.</summary>
 public enum DialogueMoment
 {
     NewJob,
     PickupReady,
-    Town
+    Town,
+    Errand
 }
 
 /// <param name="Id">Stable id, stored in saves. Never rename it once the game is out.</param>

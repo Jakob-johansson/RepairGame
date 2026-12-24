@@ -1,4 +1,5 @@
 using Godot;
+using RepairGame.Core.Days;
 
 public partial class CustomerNpc : Node2D
 {
@@ -9,14 +10,13 @@ public partial class CustomerNpc : Node2D
     private CharacterSprite _sprite = null!;
     private ColorRect _patienceBar = null!;
     private ColorRect _patienceFill = null!;
-    private Label _moodLabel = null!;
+    private SpeechBubble _bubble = null!;
     private float _targetX;
     private bool _isLeaving;
 
     public string CustomerName { get; set; } = "";
 
-    /// <summary>Shown after the name, for example "(pickup)".</summary>
-    public string Note { get; set; } = "";
+    public CustomerWish Wish { get; set; }
 
     public override void _Ready()
     {
@@ -25,7 +25,7 @@ public partial class CustomerNpc : Node2D
         _sprite = new CharacterSprite(CharacterLook.For(CustomerName), inTown: false);
         AddChild(_sprite);
 
-        _patienceBar = CreateRect(new Vector2(-BarWidth / 2, -112), new Vector2(BarWidth, 6), new Color(0, 0, 0, 0.6f));
+        _patienceBar = CreateRect(new Vector2(-BarWidth / 2, ArtStyle.Pick(-112, -138)), new Vector2(BarWidth, 6), new Color(0, 0, 0, 0.6f));
         AddChild(_patienceBar);
 
         _patienceFill = CreateRect(Vector2.Zero, new Vector2(BarWidth, 6), Colors.Green);
@@ -33,8 +33,8 @@ public partial class CustomerNpc : Node2D
 
         var nameLabel = new Label
         {
-            Text = $"{CustomerName} {Note}".Trim(),
-            Position = new Vector2(-100, -144),
+            Text = CustomerName,
+            Position = new Vector2(-100, ArtStyle.Pick(-144, -172)),
             Size = new Vector2(200, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
@@ -42,15 +42,15 @@ public partial class CustomerNpc : Node2D
         UiFactory.AddOutline(nameLabel);
         AddChild(nameLabel);
 
-        _moodLabel = new Label { Position = new Vector2(28, -112), Visible = false };
-        _moodLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(20));
-        AddChild(_moodLabel);
+        _bubble = new SpeechBubble { Position = new Vector2(0, ArtStyle.Pick(-142, -168)) };
+        _bubble.Show(Wish);
+        AddChild(_bubble);
     }
 
     public override void _Process(double delta)
     {
         var x = Mathf.MoveToward(Position.X, _targetX, WalkSpeed * (float)delta);
-        _sprite.Animate(new Vector2(x - Position.X, 0), delta);
+        _sprite.Animate(new Vector2(x - Position.X, 0));
         Position = new Vector2(x, Position.Y);
 
         if (_isLeaving && Mathf.IsEqualApprox(x, _targetX))
@@ -79,15 +79,13 @@ public partial class CustomerNpc : Node2D
     public void Leave(bool happy)
     {
         _patienceBar.Visible = false;
-        _moodLabel.Text = happy ? ":)" : ":(";
-        _moodLabel.Modulate = happy ? Colors.LightGreen : Colors.Salmon;
-        _moodLabel.Visible = true;
+        _bubble.ShowMood(happy);
         _targetX = ExitX;
         _isLeaving = true;
     }
 
     public bool ContainsPoint(Vector2 point) =>
-        new Rect2(Position + new Vector2(-20, -90), new Vector2(40, 90)).HasPoint(point);
+        new Rect2(Position + new Vector2(-20, -100), new Vector2(40, 100)).HasPoint(point);
 
     private static ColorRect CreateRect(Vector2 position, Vector2 size, Color color) => new()
     {

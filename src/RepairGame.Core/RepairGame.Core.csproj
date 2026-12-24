@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- Lets the tests set up a situation directly, like a booking or an empty hook. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RepairGame.Core.Tests" />
+  </ItemGroup>
+
 </Project>

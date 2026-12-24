@@ -62,7 +62,7 @@ public partial class DialogueBox : PanelContainer
         column.AddChild(header);
 
         _nameLabel = UiFactory.CreateLabel();
-        _nameLabel.AddThemeColorOverride("font_color", new Color("#e0a458"));
+        _nameLabel.AddThemeColorOverride("font_color", new Color(ArtStyle.Pick("#e0a458", "#ffffff")));
         header.AddThemeConstantOverride("separation", 16);
         header.AddChild(_nameLabel);
 
@@ -79,6 +79,15 @@ public partial class DialogueBox : PanelContainer
         _textLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _textLabel.CustomMinimumSize = new Vector2(0, 81);
 
+        // In the evening style the name is a purple tag, and the text is dark on light paper.
+        if (ArtStyle.IsModern)
+        {
+            _nameLabel.AddThemeStyleboxOverride("normal", CreatePaper("#6b3fa0", 10, 0));
+            _textLabel.AddThemeStyleboxOverride("normal", CreatePaper("#e9e0f2", 14, 8));
+            _textLabel.AddThemeColorOverride("font_color", new Color("#2a2440"));
+            _textLabel.CustomMinimumSize = new Vector2(0, 97);
+        }
+
         // Line breaks are decided from the full text, so words don't jump down while they are typed out.
         _textLabel.VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsAfterShaping;
         column.AddChild(_textLabel);
@@ -86,6 +95,14 @@ public partial class DialogueBox : PanelContainer
         _choices = new VBoxContainer { Visible = false };
         _choices.AddThemeConstantOverride("separation", 6);
         column.AddChild(_choices);
+    }
+
+    private static StyleBoxFlat CreatePaper(string color, int marginX, int marginY)
+    {
+        var paper = new StyleBoxFlat { BgColor = new Color(color), ContentMarginLeft = marginX, ContentMarginRight = marginX };
+        paper.ContentMarginTop = paper.ContentMarginBottom = marginY;
+        paper.SetCornerRadiusAll(4);
+        return paper;
     }
 
     /// <summary>Starts a conversation. <paramref name="onFinished"/> runs when it ends or is skipped.</summary>
@@ -198,6 +215,7 @@ public partial class DialogueBox : PanelContainer
 
     private void ShowLine()
     {
+        Session.Sounds.Play("talk");
         var line = _runner!.CurrentLine;
 
         _nameLabel.Text = line.Speaker;

@@ -1,4 +1,5 @@
 using Godot;
+using RepairGame.Core.Devices;
 
 public static class UiFactory
 {
@@ -25,6 +26,25 @@ public static class UiFactory
         Size = size,
         Color = color,
         MouseFilter = Control.MouseFilterEnum.Ignore
+    };
+
+    /// <summary>Removes everything from a list before it's filled again.</summary>
+    public static void Clear(Node parent)
+    {
+        foreach (var child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
+    /// <summary>Names that fit where there is little space.</summary>
+    public static string ShortName(ComponentType type) => type switch
+    {
+        ComponentType.ChargingPort => "Port",
+        ComponentType.Motherboard => "Board",
+        ComponentType.Keyboard => "Keys",
+        _ => type.ToString()
     };
 
     public static int ToPixelFontSize(int requested) => requested >= 24 ? 64 : 32;

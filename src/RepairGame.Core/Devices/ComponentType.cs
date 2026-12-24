@@ -6,5 +6,7 @@ public enum ComponentType
     Screen, 
     ChargingPort,
     Motherboard,
-    Camera
+    Camera,
+    Keyboard,
+    Fan
 }

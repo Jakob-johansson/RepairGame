@@ -103,6 +103,45 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 | Screen | Day 3, or 35 reputation |
 | Camera | 45 reputation |
 | Motherboard | The **Micro-soldering station** upgrade (3 000 kr, needs 40 reputation) |
+| Tablets (Pomelo Slate) | The **Tablet kit** upgrade (2 000 kr, needs 45 reputation) |
+| Laptops (Lumo Book), with keyboard and fan | The **Laptop bench** upgrade (4 000 kr, needs 55 reputation) |
+
+The **Booking page** upgrade (900 kr, 35 reputation) brings one or two requests every morning, for one of the next two days.
+At most three a day can be accepted, and they pay 10% more. Saying no is free.
+
+**Accessories** are ordered at the computer and hang on the hooks the next morning. The hint follows from the repair:
+
+| Repair | Suggest | Costs | Sells for |
+|---|---|---|---|
+| Battery | Power bank | 110 kr | 249 kr |
+| Screen, or a phone from the window | Screen guard | 25 kr | 79 kr |
+| Charging port | Cable | 35 kr | 99 kr |
+| Everything else | Case | 45 kr | 129 kr |
+
+The right thing sells 75% of the time, the wrong one 10%. Every customer is asked once, and a no costs nothing.
+
+**FixItFast** is built from day 8 and opens on day 10, at the end of Main Street:
+
+- Up to 40% longer between customers. The better the reputation, the smaller the loss, and at 100 there is none.
+- One customer in four has seen a price that is 25% lower. The player can match it, or explain why a proper repair costs more.
+  That works 35% of the time with no reputation, and 95% with a perfect one. Whoever isn't convinced leaves, but isn't angry.
+- On **Fast Thursdays** every second customer compares prices, and there are fewer of them.
+- Now and then somebody comes in with a device that FixItFast has made worse. It has two faults, but the customer only knows about one.
+  It pays 15% more and gives 3 extra reputation.
+- **Viggo** runs the place. Whoever gets to know him and repairs his old phone gets a truce: he sends customers over, and the days are no longer quieter.
+
+The shop itself grows in three steps, and each one changes how it looks inside and from the street:
+
+| Upgrade | Cost | Needs | Gives |
+|---|---|---|---|
+| Renovation | 2 500 kr | 50 reputation | New walls and floor, customers pay 10% more |
+| The shop next door | 7 000 kr | 65 reputation, Renovation | A display case for 2 more phones, 10% more customers. Rent +300 kr |
+| Grand reopening | 12 000 kr | 80 reputation, The shop next door | The final look and a new sign, customers pay 10% more and wait 20% longer. Rent +500 kr |
+
+A **market stall** (4 500 kr, 50 reputation) has room for 3 more phones and brings more buyers. Rent +200 kr.
+
+**Rent** starts at 500 kr and is paid on Sunday night. If the money isn't there, it becomes a debt with a 100 kr fee,
+and no upgrades can be bought until the landlord has been paid. There is no game over.
 
 ## Implemented
 
@@ -127,6 +166,27 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 - [x] Cozy UI theme (dark wood panels, warm buttons, pixel font)
 - [x] Main Street seen from above, with a notice board, Inga on her bench and Sune's umbrella shop in the alley
 - [x] Weekdays (day 1 is a Monday)
+- [x] Broken phones from Sune: buy with clues, repair at the bench, put in the shop window and sell at the counter
+- [x] Tablets and laptops, with their own look on the bench. Laptops are screwed together instead of glued
+- [x] Three stages of renovating and expanding the shop
+- [x] Weekly rent, with a debt instead of a game over
+- [x] The market square (from day 6): Nilla's parts shop, a flea market on Saturdays and a stall to rent
+- [x] Errands on the notice board: find a phone for Lisa, Mehmet, Kevin or Agneta
+- [x] Sound effects (M turns them off)
+- [x] Portraits, softer light in the rooms and a first polish of the bench art
+- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. F2 switches between the looks
+- [x] The cafe (from day 3): Emelie, and a thermos of coffee that makes customers more patient
+- [x] Ralf's bar (from day 5, evenings) with a pub quiz on Fridays
+- [x] The park (from day 2) with a bench by the water, and Biscuit the cat who moves in after three visits
+- [x] A walk where both legs and arms take turns, in step with how fast people move
+- [x] New tools on the bench, and every phone model looks different, both outside and inside
+- [x] Rain now and then: fewer customers, but more patient ones
+- [x] Three asking prices for phones in the window: cheap, fair or steep
+- [x] Customers with two faults at once (from day 5)
+- [x] Speech bubbles showing the symptom, and the reputation as stars
+- [x] Accessories at the counter: customers drop a hint while paying, and the player may suggest one thing
+- [x] FixItFast opens on day 10: customers compare prices, some come to have a bad repair fixed, and Viggo has a story of his own
+- [x] Online bookings: customers book a time and say what's wrong, so parts can be ordered in advance
 
 ## Roadmap (next steps)
 
@@ -166,18 +226,19 @@ If this thread feels good, the whole vision holds.
 
 The first place outside the shop. The street is done, and the café, market hall and park are there with closed doors. Reasons to go out:
 
-- **Sune** sells broken phones that change from day to day (next step), to repair and sell in the shop
-- **The notice board** gets small jobs, like finding a cheap phone for someone's son
+- **Sune** sells broken phones that change from evening to evening, to repair and sell in the shop (done)
+- **The notice board** has small jobs, like finding a cheap phone for someone's son (done)
+- **The market square** has a parts dealer and a flea market (done)
 - **Inga** and later others can be talked to once a day
 - The café, market hall and park open one at a time
 
 ### Later
 
-- **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell
-- **Online bookings:** customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
+- **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell (done)
+- **Online bookings:** (done, as the **Booking page** upgrade) customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
 - **NPC schedules** and more townspeople
 - **Dad's story** chapter by chapter
-- **FixItFast** and the competition chapter
+- **FixItFast** and the competition chapter (first part done: the shop, the prices and Viggo)
 - **Staff**
 
 ## Long-term vision
@@ -368,6 +429,11 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 ## Decisions
 
+- **Parts today cost more.** Nilla sells parts over the counter for 25% more than the computer. Planning ahead stays the cheap way, but a forgotten battery is no longer a lost day.
+- **FixItFast is a rival, not a villain.** The chain is cheaper and faster, the player is better. Viggo is a nice person with a bad job, and he isn't tied to Dad's secret.
+- **Rent is a nudge, not a threat.** It gives the week a goal. Missing it blocks upgrades but never ends the game.
+- **The hand-drawn originals are kept.** They live untouched in `docs/original-art/sprites`. `tools/polish_art.py` builds the sprites in the game from them, and `python tools/polish_art.py --restore` puts the originals back.
+- **Sune gives clues, not facts.** He says what he has noticed, some clues fit more than one fault, and friends get a second clue. He takes any phone back for half the price, so a bad buy hurts but never blocks.
 - **The town is open before and after work.** The clock stands still there, so no customers are missed. Sune is only in on Tuesday, Thursday and Saturday evenings, and his umbrellas are a front.
 - **Dad is retired, with a secret.** He is alive and has handed over the shop, but there is something he doesn't talk about. A red thread without making the game dark, and dad can visit the shop. First clue: he used to buy phones from Sune every Thursday, and then stopped.
 - **Friendship grows through dialogue choices.** Rude answers only delay the story, they never lock it.
@@ -386,10 +452,11 @@ Smaller ideas that are not scheduled yet.
 
 ### Repairs and diagnosis
 
-- [ ] Devices with more than one fault
+- [x] Devices with more than one fault
 - [ ] Used parts: cheaper, but sometimes faulty
 - [ ] Customers who lie about what happened ("I never dropped it in water…")
-- [ ] Tablets and laptops (with their own components like keyboard, hinge and fan), unlocked later
+- [x] Tablets and laptops (with their own components like keyboard and fan), unlocked later
+- [ ] A hinge that breaks on laptops
 - [ ] More tools: microscope for motherboard work, better heat gun
 - [ ] A service sign where the player chooses which services to offer
 
@@ -397,12 +464,12 @@ Smaller ideas that are not scheduled yet.
 
 - [ ] Employees with skills (fast but sloppy, slow but careful), wages and moods
 - [ ] Let staff handle routine jobs so the player can focus on the hard ones
-- [ ] Move to a bigger location: more customers, higher rent
+- [x] A bigger location: the shop next door, with more customers and higher rent
 
 ### Atmosphere
 
-- [ ] Problem icons in speech bubbles instead of text
-- [ ] Reputation shown as stars in the HUD
+- [x] Problem icons in speech bubbles instead of text
+- [x] Reputation shown as stars in the HUD
 - [ ] Dad visiting and commenting on how the shop is doing
 
 ## Art direction
@@ -414,3 +481,4 @@ The concept art is AI-generated and used only as reference and mood board. In-ga
 ## Credits
 
 - Font: Kenney Pixel by Kenney (kenney.nl), CC0
+- Sounds: made for the game with `tools/make_sounds.py`

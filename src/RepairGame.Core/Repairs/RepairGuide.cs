@@ -15,7 +15,7 @@ public static class RepairGuide
             return new RepairStep("Done! It's ready for pickup.");
 
         if (device.Components.FirstOrDefault(c => c.IsDirty) is { } dirty)
-            return new RepairStep($"Brush the lint out of the {Name(dirty.Type)}.", Tool.Brush, dirty.Type);
+            return new RepairStep(dirty.Type == ComponentType.Fan ? "Brush the dust out of the fan." : $"Brush the lint out of the {Name(dirty.Type)}.", Tool.Brush, dirty.Type);
 
         var assembly = device.Assembly;
         var broken = device.Components.Where(c => c.IsBroken).ToList();
@@ -23,10 +23,13 @@ public static class RepairGuide
         if (broken.Count == 0)
             return Reassemble(device);
 
+        if (assembly.IsClosed && device.Model.IsScrewed)
+            return new RepairStep("Unscrew the cover. No heat needed.", Tool.Screwdriver);
+
         if (assembly.IsClosed)
             return assembly.IsHeated
-                ? new RepairStep("The glue is soft. Pry the phone open.", Tool.PryTool)
-                : new RepairStep("Heat the phone to soften the glue.", Tool.HeatGun);
+                ? new RepairStep("The glue is soft. Pry the case open.", Tool.PryTool)
+                : new RepairStep("Heat the edges to soften the glue.", Tool.HeatGun);
 
         if (assembly.IsShieldOn)
             return new RepairStep("Unscrew the shield to reach the parts.", Tool.Screwdriver);
@@ -69,8 +72,11 @@ public static class RepairGuide
                 return new RepairStep($"Plug in the {Name(type)}.", Tool.Spudger, type);
         }
 
+        if (device.Model.IsScrewed)
+            return new RepairStep("Screw the cover back on.", Tool.Screwdriver);
+
         return assembly.IsShieldOn
-            ? new RepairStep("Seal the phone with glue.", Tool.Adhesive)
+            ? new RepairStep("Seal it with glue.", Tool.Adhesive)
             : new RepairStep("Screw the shield back on.", Tool.Screwdriver);
     }
 

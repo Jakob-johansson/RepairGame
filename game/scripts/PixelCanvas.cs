@@ -246,6 +246,16 @@ public partial class PixelCanvas : Node2D
         return Ellipse(x + width - 20, y + 18, 5, 5, new Color("#f5dc8c"));
     }
 
+    /// <summary>A round wall clock. It always says closing time, which is what everybody hopes.</summary>
+    public PixelCanvas Clock(float centerX, float centerY, float radius) =>
+        Ellipse(centerX, centerY, radius, radius, new Color("#261a0e"))
+            .Ellipse(centerX, centerY, radius - 2, radius - 2, new Color("#a66e43"))
+            .Ellipse(centerX, centerY, radius - 7, radius - 7, new Color("#f0e8d6"))
+            .Rect(centerX - 1, centerY - radius + 10, 2, 4, "#5a4636").Rect(centerX - 1, centerY + radius - 14, 2, 4, "#5a4636")
+            .Rect(centerX - radius + 10, centerY - 1, 4, 2, "#5a4636").Rect(centerX + radius - 14, centerY - 1, 4, 2, "#5a4636")
+            .Rect(centerX - 1, centerY - radius + 15, 2, radius - 15, "#261a0e")
+            .Rect(centerX + 1, centerY + 1, 4, 4, "#261a0e").Rect(centerX + 5, centerY + 5, 4, 4, "#261a0e").Rect(centerX - 2, centerY - 2, 4, 4, "#a00a0a");
+
     public PixelCanvas Phone(float x, float y, float width, float height, string color, string screen)
     {
         Box(x, y, width, height, color);

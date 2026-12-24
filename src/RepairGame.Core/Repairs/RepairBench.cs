@@ -35,7 +35,7 @@ public class RepairBench
 
         return target is { } component
             ? UseOnComponent(tool, component)
-            : UseOnCase(tool);
+            : Device.Model.IsScrewed ? UseOnScrewedCase(tool) : UseOnCase(tool);
     }
 
     private RepairResult Clean(ComponentType component)
@@ -46,7 +46,9 @@ public class RepairBench
             return NotPossible($"There is nothing to clean in the {component}.");
 
         part.Clean();
-        return Done($"You brush the lint out of the {component}. Much better.");
+        return Done(component == ComponentType.Fan
+            ? "A cloud of dust flies out of the fan. Much quieter."
+            : $"You brush the lint out of the {component}. Much better.");
     }
 
     // --- The case ---
@@ -59,6 +61,30 @@ public class RepairBench
         Tool.Adhesive => Seal(),
         _ => WrongTool()
     };
+
+    // Laptops: no glue and no shield, only a cover with screws.
+    private RepairResult UseOnScrewedCase(Tool tool) => tool switch
+    {
+        Tool.Screwdriver => Assembly.IsOpen ? ScrewCoverOn() : ScrewCoverOff(),
+        Tool.HeatGun or Tool.PryTool or Tool.Adhesive =>
+            NotPossible("There's no glue here. Laptops are held together by screws."),
+        _ => WrongTool()
+    };
+
+    private RepairResult ScrewCoverOff()
+    {
+        Assembly.Open();
+        return Done("Eleven screws later, the laptop is open.");
+    }
+
+    private RepairResult ScrewCoverOn()
+    {
+        if (!Assembly.IsFullyAssembled)
+            return NotPossible("Everything must be installed and connected first.");
+
+        Assembly.Close();
+        return Done("All eleven screws are back. None left over!");
+    }
 
     private RepairResult Heat()
     {

@@ -31,5 +31,19 @@
     "Title": "Camera",
     "Component": "Camera",
     "Text": "Signs: blurry photos, or a black camera app.\n\nOnly the fancy phones have one worth fixing. It's small, so use the tweezers and a steady hand.\n\nBattery out first, then the camera. Take a test photo when you're done. I always took one of the cat."
+  },
+  {
+    "Title": "Tablets",
+    "Text": "A tablet is a phone that ate too much. Same glue, same shield, same order.\n\nThe battery is enormous, so unplug it first and mean it.\n\nCustomers always say they only use it for recipes. Clean the flour out of the port."
+  },
+  {
+    "Title": "Keyboard",
+    "Component": "Keyboard",
+    "Text": "Laptops have no glue. Put the heat gun away, unscrew the cover, and count the screws.\n\nSigns: dead keys, or one that never stops typing.\n\nBattery out first, then unplug the keyboard and lift it out. Somebody will say they never eat at the computer. The crumbs know."
+  },
+  {
+    "Title": "Fan",
+    "Component": "Fan",
+    "Text": "Signs: loud, hot, or both.\n\nMost of the time it's only dust. Brush the vents, no need to open it, and they can wait at the counter.\n\nIf the meter says ERR, the fan is worn out. Battery first, then swap it."
   }
 ]

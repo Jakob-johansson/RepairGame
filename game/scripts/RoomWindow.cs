@@ -1,10 +1,14 @@
 using Godot;
+using RepairGame.Core.Town;
 
 /// <summary>A window towards the street, with a sky that follows the time of day.</summary>
 public partial class RoomWindow : Node2D
 {
     private Vector2 _size = new(200, 128);
     private bool _isNight;
+
+    // Kept in a field, because a drawn texture has to stay in memory for as long as it's shown.
+    private Texture2D? _picture;
 
     public RoomWindow() { }
 
@@ -27,8 +31,24 @@ public partial class RoomWindow : Node2D
         }
     }
 
+    public override void _Ready()
+    {
+        if (Weather.IsRainy(GameSession.Instance.DayNumber))
+            AddChild(new Rain(new Rect2(Vector2.Zero, _size), 30));
+    }
+
     public override void _Draw()
     {
+        if (ArtStyle.Find(_isNight ? "rooms/window_night" : "rooms/window_day") is { } picture)
+        {
+            _picture = picture;
+
+            // The glass starts 24 pixels in from the corner of the picture.
+            TextureFilter = TextureFilterEnum.Nearest;
+            DrawTextureRect(picture, new Rect2((_size.X - 180) / 2 - 24, -24, picture.GetSize() * PixelCanvas.Pixel), false);
+            return;
+        }
+
         var wood = new Color("#875535");
         var sky = new Color(_isNight ? "#232a4a" : "#9cc7dc");
 

@@ -20,7 +20,16 @@ public static class DeviceCatalog
         new("qelvo-4-pro", "Qelvo 4 Pro", DeviceCategory.Phone, PriceTier.Flagship,
             BasicPhoneParts.Append(ComponentType.Camera).ToArray());
 
-    public static IReadOnlyList<DeviceModel> All { get; } = new[] { Qelvo3, PomeloX, Qelvo4Pro };
+    public static DeviceModel PomeloSlate { get; } =
+        new("pomelo-slate", "Pomelo Slate", DeviceCategory.Tablet, PriceTier.Mid, BasicPhoneParts);
+
+    public static DeviceModel LumoBook { get; } =
+        new("lumo-book", "Lumo Book", DeviceCategory.Laptop, PriceTier.Mid,
+            [.. BasicPhoneParts, ComponentType.Keyboard, ComponentType.Fan]);
+
+    public static IReadOnlyList<DeviceModel> Phones { get; } = [Qelvo3, PomeloX, Qelvo4Pro];
+
+    public static IReadOnlyList<DeviceModel> All { get; } = [.. Phones, PomeloSlate, LumoBook];
 
     public static DeviceModel Get(string id) => All.Single(m => m.Id == id);
 

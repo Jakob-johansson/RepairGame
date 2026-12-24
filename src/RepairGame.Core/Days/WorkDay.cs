@@ -1,7 +1,11 @@
+using RepairGame.Core.Accessories;
+using RepairGame.Core.Bookings;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Repairs;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Days;
 
@@ -18,11 +22,22 @@ public class WorkDay
     private const int MinPatience = 60;
     private const int MaxPatience = 120;
 
+    // Most phones in the window are sold within a day or two.
+    private const double BuyerChance = 0.6;
+    private const double BuyerChanceWithStall = 0.8;
+    private const int FirstBuyerAt = OpeningTime + 30;
+    private const int LastBuyerAt = ClosingTime - 90;
+
     private readonly Workshop _workshop;
     private readonly RepairJobGenerator _generator;
     private readonly Random _random;
     private readonly List<WaitingCustomer> _queue = new();
+    private readonly List<(OwnPhone Phone, int Minute)> _expectedBuyers = new();
+    private readonly HashSet<RepairJob> _suggestedTo = new();
+    private List<PhoneOffer>? _suneOffers;
+    private List<PhoneOffer>? _fleaOffers;
     private int _nextArrivalAt;
+    private PubQuiz? _quiz;
 
     public int DayNumber { get; }
     public int CurrentTime { get; private set; } = OpeningTime;
@@ -35,12 +50,16 @@ public class WorkDay
     /// <summary>False in the morning. Time stands still and nobody comes in until the player opens up.</summary>
     public bool HasOpened { get; private set; }
 
+    /// <summary>There is a thermos on the counter today, so people don't mind waiting.</summary>
+    public bool ServesCoffee { get; private set; }
+
     public bool IsClosed => CurrentTime >= ClosingTime;
     public bool IsOver => IsClosed && QuickFixJob is null;
 
     public IReadOnlyList<RepairJob> BenchJobs =>
         (QuickFixJob is { } quickFix ? new[] { quickFix } : Array.Empty<RepairJob>())
             .Concat(_workshop.RepairShelf.Select(d => d.Job))
+            .Concat(_workshop.OwnPhones.Where(p => !p.IsInWindow).Select(p => p.Job))
             .ToList();
 
     public WorkDay(int dayNumber, Workshop workshop, RepairJobGenerator generator, Random random)
@@ -51,6 +70,11 @@ public class WorkDay
         _random = random;
         Report = new DayReport(dayNumber, workshop.Reputation);
         DeliveredThisMorning = workshop.DeliverPendingOrders();
+        workshop.Accessories.Deliver();
+
+        _workshop.Reputation.RecordCustomersSentHome(_workshop.Bookings.RemoveOld(dayNumber));
+        if (_workshop.Upgrades.Has(UpgradeType.BookingPage))
+            _workshop.Bookings.AddRequests(dayNumber, () => GenerateJob(Booking.PriceMultiplier), random);
     }
 
     /// <summary>Opens the shop and lets the first customers in.</summary>
@@ -61,11 +85,16 @@ public class WorkDay
             throw new InvalidOperationException("The shop has already opened today.");
 
         HasOpened = true;
+        ServesCoffee = _workshop.HasCoffee;
+        _workshop.HasCoffee = false;
 
         if (storyJob is not null)
             _queue.Add(new WaitingCustomer(storyJob, CurrentTime, ClosingTime - OpeningTime));
 
         SpawnDuePickups();
+        SpawnDueBookings();
+        SpawnErrandCustomer();
+        PlanBuyers();
 
         // A story customer gets the shop to themselves for a while.
         if (storyJob is null)
@@ -86,7 +115,7 @@ public class WorkDay
     // --- Counter: new customers ---
 
     public bool CanAcceptQuickFix =>
-        QuickFixJob is null && NextCustomer is { IsPickup: false } customer && customer.Job.IsQuickFix;
+        QuickFixJob is null && NextCustomer is { HasNewJob: true } customer && customer.Job.IsQuickFix;
 
     public void AcceptQuickFix()
     {
@@ -112,8 +141,9 @@ public class WorkDay
     };
 
     public bool CanAcceptDropOff(PickupPromise promise) =>
-        NextCustomer is { IsPickup: false } customer
+        NextCustomer is { HasNewJob: true } customer
         && !customer.Job.IsQuickFix
+        && customer.RivalPrice is null
         && IsPromiseAvailable(promise);
 
     public DroppedOffJob AcceptDropOff(PickupPromise promise)
@@ -128,7 +158,7 @@ public class WorkDay
         return _workshop.DropOff(job, day, minute);
     }
 
-    public bool CanTurnAwayNextCustomer => NextCustomer is { IsPickup: false };
+    public bool CanTurnAwayNextCustomer => NextCustomer is { HasNewJob: true };
 
     public void TurnAwayNextCustomer()
     {
@@ -138,6 +168,40 @@ public class WorkDay
         Dequeue();
         Report.RecordTurnedAway();
         _workshop.Reputation.RecordTurnedAway();
+    }
+
+    // --- Counter: customers who have been to FixItFast ---
+
+    /// <summary>The next customer wants to talk about the price before leaving anything.</summary>
+    public bool IsHaggling => NextCustomer is { HasNewJob: true, RivalPrice: not null };
+
+    /// <summary>Does the repair for what it costs at FixItFast.</summary>
+    public void MatchRivalPrice()
+    {
+        if (!IsHaggling)
+            throw new InvalidOperationException("The next customer isn't comparing prices.");
+
+        var customer = NextCustomer!;
+        customer.Job.LowerPrice(customer.RivalPrice!.Value);
+        customer.RivalPrice = null;
+    }
+
+    /// <summary>Explains why a proper repair costs more. A shop with a good reputation is easier to believe.</summary>
+    /// <returns>True if the customer stays and pays the full price. Otherwise they go to FixItFast.</returns>
+    public bool ConvinceCustomer()
+    {
+        if (!IsHaggling)
+            throw new InvalidOperationException("The next customer isn't comparing prices.");
+
+        if (_random.NextDouble() < FixItFast.ConvinceChance(_workshop.Reputation))
+        {
+            NextCustomer!.RivalPrice = null;
+            return true;
+        }
+
+        Dequeue();
+        Report.RecordLostToRival();
+        return false;
     }
 
     // --- Counter: quick fix in progress ---
@@ -180,6 +244,8 @@ public class WorkDay
         _workshop.Relationships.RecordPickup(pickup.Job.CustomerName, DayNumber);
         Report.RecordCompleted(pickup.Job.Price);
         _workshop.Reputation.RecordHappyCustomer();
+        if (pickup.Job.IsRescue)
+            _workshop.Reputation.RecordRescue();
     }
 
     public void ExplainNotReady()
@@ -201,6 +267,141 @@ public class WorkDay
             _workshop.CancelDropOff(pickup);
             _workshop.Reputation.RecordAngryCustomer();
         }
+    }
+
+    // --- Counter: phones from the window ---
+
+    public bool CanSellPhone => NextCustomer is { IsBuying: true };
+
+    public void SellPhone()
+    {
+        if (!CanSellPhone)
+            throw new InvalidOperationException("The next customer isn't buying anything.");
+
+        var customer = Dequeue();
+        _workshop.SellPhone(customer.Purchase!, customer.Job.Price);
+        Report.RecordPhoneSold(customer.Job.Price);
+
+        if (customer.Errand is not null)
+            _workshop.CompleteErrand();
+
+        _workshop.Reputation.RecordHappyCustomer();
+    }
+
+    // --- Counter: accessories ---
+
+    /// <summary>The customer who is about to pay and hasn't been offered anything yet, or null.</summary>
+    public RepairJob? AccessoryCustomer
+    {
+        get
+        {
+            var paying = CanCompleteQuickFix ? QuickFixJob
+                : CanHandBackPickup || CanSellPhone ? NextCustomer!.Job
+                : null;
+
+            return paying is not null && !_suggestedTo.Contains(paying) ? paying : null;
+        }
+    }
+
+    /// <summary>What the customer says while they look for their wallet, or null.</summary>
+    public string? AccessoryHint =>
+        AccessoryCustomer is { } job ? Upsell.HintFor(job, IsBuyingPhone(job)) : null;
+
+    public bool CanSuggest(Accessory accessory) => AccessoryCustomer is not null && _workshop.Accessories.Has(accessory);
+
+    /// <summary>Suggests something from the hooks. Every customer is only asked once.</summary>
+    /// <returns>True if they bought it.</returns>
+    public bool Suggest(Accessory accessory)
+    {
+        if (!CanSuggest(accessory))
+            throw new InvalidOperationException("Nobody to suggest that to, or none left.");
+
+        var job = AccessoryCustomer!;
+        _suggestedTo.Add(job);
+
+        if (_random.NextDouble() >= Upsell.ChanceFor(accessory, Upsell.BestFor(job, IsBuyingPhone(job))))
+            return false;
+
+        Report.RecordAccessorySold(_workshop.SellAccessory(accessory));
+        return true;
+    }
+
+    private bool IsBuyingPhone(RepairJob job) => NextCustomer is { IsBuying: true } next && next.Job == job;
+
+    public void OrderAccessories(Accessory accessory, int quantity) =>
+        Report.RecordAccessoriesOrdered(_workshop.OrderAccessories(accessory, quantity));
+
+    // --- Used phones and parts in town ---
+
+    /// <summary>The phones under Sune's counter tonight. Empty when he isn't in.</summary>
+    public IReadOnlyList<PhoneOffer> SuneOffers =>
+        SuneShop.IsOpen(this)
+            ? _suneOffers ??= new PhoneOfferGenerator(_random).GenerateEvening()
+            : [];
+
+    /// <summary>What's on the tables today. Empty when it isn't Saturday.</summary>
+    public IReadOnlyList<PhoneOffer> FleaMarketOffers =>
+        FleaMarket.IsOpen(this)
+            ? _fleaOffers ??= new PhoneOfferGenerator(_random).GenerateFleaMarket(RepairServices.OfferedModels(_workshop))
+            : [];
+
+    // --- Quiz night at the bar ---
+
+    /// <summary>Tonight's quiz, or null when there isn't one. It can only be played once.</summary>
+    public PubQuiz? Quiz => Bar.IsQuizNight(this) ? _quiz ??= new PubQuiz(DayNumber / 7) : null;
+
+    /// <summary>Answers the current question. The prize is paid after the last one.</summary>
+    public bool AnswerQuiz(int index)
+    {
+        if (Quiz is not { } quiz)
+            throw new InvalidOperationException("There is no quiz tonight.");
+
+        var isRight = quiz.Answer(index);
+        if (quiz is { IsOver: true, Prize: > 0 })
+            _workshop.Wallet.Earn(quiz.Prize);
+
+        return isRight;
+    }
+
+    // --- Buying phones ---
+
+    public bool CanBuyPhone(PhoneOffer offer) =>
+        (SuneOffers.Contains(offer) || FleaMarketOffers.Contains(offer)) && _workshop.Wallet.CanAfford(offer.Price);
+
+    public OwnPhone BuyPhone(PhoneOffer offer)
+    {
+        if (!CanBuyPhone(offer))
+            throw new InvalidOperationException("That phone can't be bought.");
+
+        _suneOffers?.Remove(offer);
+        _fleaOffers?.Remove(offer);
+        Report.RecordPhoneBought(offer.Price);
+        return _workshop.BuyPhone(offer);
+    }
+
+    public bool CanSellBack(OwnPhone phone) =>
+        SuneShop.IsOpen(this) && !phone.IsInWindow && _workshop.OwnPhones.Contains(phone);
+
+    public void SellBack(OwnPhone phone)
+    {
+        if (!CanSellBack(phone))
+            throw new InvalidOperationException("Sune can't take that phone back.");
+
+        _workshop.SellPhone(phone, phone.SellBackPrice);
+        Report.RecordPhoneReturned(phone.SellBackPrice);
+    }
+
+    public bool CanBuyFromDealer(PartKey part) =>
+        PartsDealer.IsOpen(this) && _workshop.Wallet.CanAfford(_workshop.GetDealerPrice(part));
+
+    /// <summary>Buys one part that goes straight onto the shelf.</summary>
+    public void BuyFromDealer(PartKey part)
+    {
+        if (!CanBuyFromDealer(part))
+            throw new InvalidOperationException("That part can't be bought right now.");
+
+        Report.RecordPartsOrdered(_workshop.GetDealerPrice(part));
+        _workshop.BuyFromDealer(part);
     }
 
     // --- Bench and parts ---
@@ -237,21 +438,54 @@ public class WorkDay
 
         RemoveImpatientCustomers();
         SpawnDuePickups();
+        SpawnDueBookings();
+        SpawnDueBuyers();
 
         if (CurrentTime >= _nextArrivalAt)
             SpawnCustomer();
     }
 
+    // Not before the player has had a few days to learn one repair at a time.
+    private const int TwoFaultsFromDay = 5;
+    private const double TwoFaultsChance = 0.15;
+
     private void SpawnCustomer()
     {
-        var job = _generator.Generate(_workshop.PriceMultiplier, RepairServices.Offered(DayNumber, _workshop));
-        _queue.Add(new WaitingCustomer(job, CurrentTime, RollPatience()));
+        var customer = new WaitingCustomer(GenerateRescue() ?? GenerateJob(), CurrentTime, RollPatience());
+        if (WantsToHaggle(customer.Job))
+            customer.RivalPrice = FixItFast.PriceFor(customer.Job.Price);
+
+        _queue.Add(customer);
         ScheduleNextArrival();
+    }
+
+    private RepairJob? GenerateRescue() =>
+        FixItFast.IsOpen(DayNumber) && _random.NextDouble() < FixItFast.RescueChance
+            ? _generator.GenerateRescue(_workshop.PriceMultiplier * FixItFast.RescueBonus,
+                RepairServices.Offered(DayNumber, _workshop), RepairServices.OfferedModels(_workshop))
+            : null;
+
+    // Nobody haggles about a quick fix, or goes back to the ones who broke it.
+    private bool WantsToHaggle(RepairJob job) =>
+        FixItFast.IsOpen(DayNumber) && !job.IsQuickFix && !job.IsRescue
+        && _random.NextDouble() < (FixItFast.HasSale(DayNumber) ? FixItFast.HaggleChanceOnSale : FixItFast.HaggleChance);
+
+    private RepairJob GenerateJob(double priceMultiplier = 1) =>
+        _generator.Generate(_workshop.PriceMultiplier * priceMultiplier, RepairServices.Offered(DayNumber, _workshop),
+            RepairServices.OfferedModels(_workshop),
+            DayNumber >= TwoFaultsFromDay ? TwoFaultsChance : 0);
+
+    private void SpawnDueBookings()
+    {
+        foreach (var booking in _workshop.Bookings.TakeDue(DayNumber, CurrentTime))
+            _queue.Add(new WaitingCustomer(booking.Job, CurrentTime, RollPatience()) { HasBooked = true });
     }
 
     private void ScheduleNextArrival()
     {
-        var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier;
+        var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier
+            * (Weather.IsRainy(DayNumber) ? Weather.ArrivalGapMultiplier : 1)
+            * FixItFast.ArrivalGapMultiplier(DayNumber, _workshop);
         _nextArrivalAt = CurrentTime + (int)Math.Round(gap);
     }
 
@@ -266,10 +500,40 @@ public class WorkDay
         }
     }
 
+    // Whoever wrote the note comes by as soon as the right phone is ready, and waits all day if needed.
+    private void SpawnErrandCustomer()
+    {
+        if (_workshop.ActiveErrand is not { } errand || _workshop.OwnPhones.FirstOrDefault(errand.Fits) is not { } phone)
+            return;
+
+        _queue.Add(new WaitingCustomer(errand, phone, CurrentTime, ClosingTime - OpeningTime));
+    }
+
+    // Decided in the morning, so a phone put in the window today is seen by customers tomorrow.
+    private void PlanBuyers()
+    {
+        var chance = _workshop.Upgrades.Has(UpgradeType.MarketStall) ? BuyerChanceWithStall : BuyerChance;
+
+        foreach (var phone in _workshop.OwnPhones.Where(p => p.IsInWindow && _queue.All(c => c.Purchase != p)))
+            if (_random.NextDouble() < phone.Asking.BuyerChance(chance))
+                _expectedBuyers.Add((phone, _random.Next(FirstBuyerAt, LastBuyerAt + 1)));
+    }
+
+    private void SpawnDueBuyers()
+    {
+        foreach (var buyer in _expectedBuyers.Where(b => CurrentTime >= b.Minute).ToList())
+        {
+            _expectedBuyers.Remove(buyer);
+            _queue.Add(new WaitingCustomer(_generator.PickCustomerName(), buyer.Phone, CurrentTime, RollPatience()));
+        }
+    }
+
     private int RollPatience()
     {
         var basePatience = _random.Next(MinPatience, MaxPatience + 1);
-        return (int)Math.Round(basePatience * _workshop.Upgrades.PatienceMultiplier);
+        return (int)Math.Round(basePatience * _workshop.Upgrades.PatienceMultiplier 
+            * (ServesCoffee ? Cafe.PatienceMultiplier : 1)
+            * (Weather.IsRainy(DayNumber) ? Weather.PatienceMultiplier : 1));
     }
 
     private void RemoveImpatientCustomers()

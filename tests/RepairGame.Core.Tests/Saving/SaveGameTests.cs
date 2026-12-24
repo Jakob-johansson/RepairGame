@@ -76,7 +76,9 @@ public class SaveGameTests
 
         Assert.Equal(2, save.CompletedDays);
         Assert.Null(save.SeenDialogues);
-        Assert.Empty(SaveGameMapper.RestoreWorkshop(save, PriceList.Default()).Relationships.People);
+        var restored = SaveGameMapper.RestoreWorkshop(save, PriceList.Default());
+        Assert.Empty(restored.Relationships.People);
+        Assert.Empty(restored.OwnPhones);
     }
 
     [Fact]

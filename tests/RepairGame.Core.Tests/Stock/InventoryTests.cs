@@ -82,7 +82,7 @@ public class InventoryTests
     {
         var inventory = Inventory.StartingStock();
 
-        Assert.All(DeviceCatalog.All, model =>
+        Assert.All(DeviceCatalog.Phones, model =>
         {
             Assert.True(inventory.Has(PartKey.For(model, ComponentType.Battery)));
             Assert.False(inventory.Has(PartKey.For(model, ComponentType.Motherboard)));

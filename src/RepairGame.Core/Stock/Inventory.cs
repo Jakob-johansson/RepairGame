@@ -12,16 +12,18 @@ public class Inventory
     {
         var inventory = new Inventory();
 
-        foreach (var model in DeviceCatalog.All)
-        {
-            foreach  (var type in new[] { ComponentType.Battery, ComponentType.ChargingPort })
-            {
-                if (model.Components.Contains(type))
-                    inventory.Add(PartKey.For(model, type), 1);
-            }
-        }
+        foreach (var model in DeviceCatalog.Phones)
+            inventory.AddStarterParts(model);
 
         return inventory;
+    }
+
+    /// <summary>One battery and one port, enough to say yes to the first customers.</summary>
+    internal void AddStarterParts(DeviceModel model)
+    {
+        foreach (var type in new[] { ComponentType.Battery, ComponentType.ChargingPort })
+            if (model.Components.Contains(type))
+                Add(PartKey.For(model, type), 1);
     }
 
     public int GetCount(PartKey part) => _stock.GetValueOrDefault(part);

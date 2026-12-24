@@ -2,10 +2,13 @@ using Godot;
 
 public partial class PlayerCharacter : Node2D
 {
-    private const float WalkSpeed = 220f;
+    private const float WalkSpeed = 170f;
 
     private readonly CharacterSprite _sprite = new(CharacterLook.Player, inTown: false);
+    private const float ReachSeconds = 0.3f;
+
     private Label _promptLabel = null!;
+    private float _reachLeft;
 
     public override void _Ready()
     {
@@ -13,7 +16,7 @@ public partial class PlayerCharacter : Node2D
 
         _promptLabel = new Label
         {
-            Position = new Vector2(-120, -138),
+            Position = new Vector2(-120, ArtStyle.Pick(-138, -156)),
             Size = new Vector2(240, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
@@ -26,10 +29,30 @@ public partial class PlayerCharacter : Node2D
     {
         var x = Mathf.Clamp(Position.X + direction * WalkSpeed * delta, minX, maxX);
         Position = new Vector2(x, Position.Y);
-        _sprite.Animate(new Vector2(direction, 0), delta);
+
+        if (direction != 0)
+            _reachLeft = 0;
+        if (_reachLeft <= 0)
+            _sprite.Animate(new Vector2(direction, 0));
     }
 
-    public void StandStill() => _sprite.Animate(Vector2.Zero, 0);
+    public void StandStill()
+    {
+        if (_reachLeft <= 0)
+            _sprite.Animate(Vector2.Zero);
+    }
+
+    public override void _Process(double delta) => _reachLeft -= (float)delta;
+
+    // Only looks at the key. The room still decides what happens.
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_promptLabel.Text == "" || !@event.IsActionPressed("interact"))
+            return;
+
+        _reachLeft = ReachSeconds;
+        _sprite.Reach();
+    }
 
     public void SetPrompt(string text) => _promptLabel.Text = text;
 }

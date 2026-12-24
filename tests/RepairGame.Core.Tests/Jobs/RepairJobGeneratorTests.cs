@@ -112,5 +112,23 @@ public class RepairJobGeneratorTests
 
         Assert.Equal(ComponentType.Battery, job.Device.Components.Single(c => c.IsBroken).Type);
     }
-}
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(42)]
+    [InlineData(1337)]
+    public void Generate_CanBreakTwoPartsForASharedPrice(int seed)
+    {
+        var prices = PriceList.Default();
+        var job = CreateGenerator(seed).Generate(twoFaultsChance: 1);
+        var broken = job.Device.Components.Where(c => c.IsBroken).Select(c => c.Type).ToList();
+
+        Assert.Equal(2, broken.Count);
+        Assert.True(job.HasSecondComplaint);
+        Assert.StartsWith(job.ShortComplaint, job.Complaint);
+        Assert.DoesNotContain(RepairJob.OneMoreThing, job.ShortComplaint);
+
+        var separately = broken.Sum(type => prices.GetRepairPrice(job.Device.Model, type));
+        Assert.Equal((int)Math.Round(separately * RepairJobGenerator.TwoFaultsDiscount), job.Price);
+    }
+}
