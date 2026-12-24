@@ -138,7 +138,7 @@ public partial class ApartmentView : Node2D
 
 			GetViewport().SetInputAsHandled();
 		}
-		else if (@event.IsActionPressed("cancel"))
+		else if (IsPanelOpen && @event.IsActionPressed("cancel"))
 		{
 			ClosePanels();
 			GetViewport().SetInputAsHandled();

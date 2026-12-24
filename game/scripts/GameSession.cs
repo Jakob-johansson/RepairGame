@@ -15,6 +15,7 @@ public partial class GameSession : Node
     public const string ShopScene = "res://scenes/shop_view.tscn";
     public const string StorageScene = "res://scenes/storage_view.tscn";
     public const string BenchScene = "res://scenes/bench_view.tscn";
+    public const string TitleScene = "res://scenes/title_view.tscn";
     public const string ApartmentScene = "res://scenes/apartment_view.tscn";
 
     public const string TownScene = "res://scenes/town_view.tscn";
@@ -53,6 +54,8 @@ public partial class GameSession : Node
     private RepairJobGenerator _generator = null!;
     private float _minuteAccumulator;
     private ColorRect _fade = null!;
+    private readonly PauseMenu _menu = new();
+    private string _continueScene = ApartmentScene;
     private int _lastBalance;
 
     public SoundPlayer Sounds { get; } = new();
@@ -87,12 +90,19 @@ public partial class GameSession : Node
     /// <summary>True while someone is talking, so nobody loses patience in the middle of a conversation.</summary>
     public bool IsClockPaused { get; set; }
 
+    /// <summary>Who the player is talking to right now, or null. If the game is closed now, they start over next time.</summary>
+    public string? TalkingTo { get; set; }
+
     public override void _EnterTree()
     {
         Instance = this;
 
         // Before the first scene is built, so it gets the right colours.
-        ArtStyle.Load();
+        GameSettings.Load();
+        ArtStyle.ApplyTheme();
+
+        // Closing the window saves first, see _Notification.
+        GetTree().AutoAcceptQuit = false;
     }
 
     public override void _Ready()
@@ -103,31 +113,119 @@ public partial class GameSession : Node
 
         BuildFade();
         AddChild(Sounds);
+        AddChild(_menu);
 
+        // The game is loaded before the title screen, which shows the day. Any scene can also be started on its own from Godot.
         var loadProblem = "";
-        if (!SaveFile.Exists || !TryLoad(out loadProblem))
-            Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
+        HasGame = SaveFile.Exists && TryLoad(out loadProblem);
+        LoadProblem = loadProblem;
 
+        if (!HasGame)
+            ResetGame();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest)
+            SaveAndQuit();
+    }
+
+    // --- Title screen and quitting ---
+
+    /// <summary>True when there is a game to continue.</summary>
+    public bool HasGame { get; private set; }
+
+    /// <summary>Why the save couldn't be read, or empty.</summary>
+    public string LoadProblem { get; private set; } = "";
+
+    private bool IsAtTitle => GetTree().CurrentScene is TitleView;
+
+    /// <summary>Goes back to where the player was.</summary>
+    public void Continue()
+    {
+        HasGame = true;
+        LoadProblem = "";
+        ChangeScene(_continueScene, ArrivalPoint);
+    }
+
+    public void StartNewGame()
+    {
+        if (IsTransitioning)
+            return;
+
+        try
+        {
+            SaveFile.SetAsideOld();
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Could not keep a copy of the old game: {e}");
+        }
+
+        ResetGame();
+        Continue();
+    }
+
+    public void GoToTitle()
+    {
+        _continueScene = GetTree().CurrentScene?.SceneFilePath ?? ApartmentScene;
+        ChangeScene(TitleScene, ArrivalPoint);
+    }
+
+    /// <summary>Saves and closes the game. If saving fails, the player decides what to do.</summary>
+    public void SaveAndQuit()
+    {
+        if (IsAtTitle || TrySave())
+            GetTree().Quit();
+        else
+            _menu.OpenWithSaveProblem();
+    }
+
+    private void ResetGame()
+    {
+        Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
+        DayNumber = 0;
+        NotebookPagesRead = 0;
+        SeenDialogues.Clear();
+        SelectedBenchJob = null;
+        LastTalkedTo = null;
         _lastBalance = Workshop.Wallet.Balance;
+        _continueScene = ApartmentScene;
         StartNextDay();
-
-        if (loadProblem != "")
-            Message = loadProblem;
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        if (TryShortcut(@event))
+            (GetTree().CurrentScene as TitleView)?.RefreshSettings();
+        else if (@event.IsActionPressed("cancel") && !IsAtTitle && !IsTransitioning)
+            _menu.Open();
+        else
             return;
+
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The keys that work everywhere: F2, F11 and M.</summary>
+    public bool TryShortcut(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+            return false;
 
         if (key.Keycode == Key.F2)
             SwitchLook();
         else if (key.Keycode == Key.M)
             SwitchSound();
+        else if (key.Keycode == Key.F11)
+            GameSettings.SetFullscreen(!GameSettings.IsFullscreen);
+        else
+            return false;
+
+        return true;
     }
 
     // The scene is built again in the other style. Nothing is lost, because the game itself lives here and not in the scene.
-    private void SwitchLook()
+    public void SwitchLook()
     {
         if (IsTransitioning || IsClockPaused)
             return;
@@ -139,8 +237,8 @@ public partial class GameSession : Node
 
     private void SwitchSound()
     {
-        Sounds.ToggleMute();
-        Message = Sounds.IsMuted ? "Sound off. Press M to turn it on again." : "Sound on.";
+        GameSettings.SetMuted(!GameSettings.IsMuted);
+        Message = GameSettings.IsMuted ? "Sound off. Press M to turn it on again." : "Sound on.";
     }
 
     // One place that hears all money, so a new way to earn or spend never needs its own sound.
@@ -158,7 +256,7 @@ public partial class GameSession : Node
         PlayMoneySound();
         Sounds.SetRain(Weather.IsRainy(DayNumber), GetTree().CurrentScene is StreetView or ParkView);
 
-        if (Day.IsOver || IsTransitioning || IsClockPaused)
+        if (Day.IsOver || IsAtTitle || IsTransitioning || IsClockPaused)
             return;
 
         var speed = OS.IsDebugBuild() && Input.IsActionPressed("fast_forward")
@@ -184,7 +282,7 @@ public partial class GameSession : Node
         _talkedToToday.Clear();
 
         Message = DayNumber == 1
-            ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc to close."
+            ? "Your first morning in the flat above Dad's shop. A/D to walk, E to interact, Esc for the menu."
             : DayNumber == MarketDistrict.OpensOnDay ? $"Good morning! The road to the market square is open. {DescribeDeliveries()}"
             : DayNumber == FixItFast.BuildsFromDay ? $"Good morning! Somebody is hammering at the end of the street. {DescribeDeliveries()}"
             : DayNumber == FixItFast.OpensOnDay ? $"Good morning! A trumpet woke you up. FixItFast opens today, at the end of the street. {DescribeDeliveries()}"
@@ -198,10 +296,10 @@ public partial class GameSession : Node
     }
 
     /// <summary>What someone in town wants to say, or null if they have already talked to the player today.</summary>
-    public Dialogue? FindTownDialogue(string person) =>
+    public Dialogue? FindTownDialogue(string person, TownPlace? place = null) =>
         _talkedToToday.Add(person)
             ? Dialogues.FindForCustomer(
-                person, DialogueMoment.Town, SeenDialogues, Workshop.Relationships.GetFriendship(person), DayNumber)
+                person, DialogueMoment.Town, SeenDialogues, Workshop.Relationships.GetFriendship(person), DayNumber, place)
             : null;
 
     /// <summary>Turns the sign on the door. From now on time passes and customers come in.</summary>
@@ -248,19 +346,25 @@ public partial class GameSession : Node
 
         var tween = CreateTween();
         tween.TweenProperty(_fade, "modulate:a", 1f, FadeSeconds);
-        tween.TweenCallback(Callable.From(() => { GetTree().ChangeSceneToFile(scenePath); }));
+        tween.TweenCallback(Callable.From(() =>
+        {
+            // Every door saves, so a crash or the stop button in Godot never costs more than a few minutes.
+            if (scenePath != TitleScene)
+                TrySaveIn(scenePath);
+
+            GetTree().ChangeSceneToFile(scenePath);
+        }));
         tween.TweenProperty(_fade, "modulate:a", 0f, FadeSeconds);
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
     }
 
-    // Saves before the new day starts. Loading then simply plays that morning again,
-    // with deliveries and customers, so the running day never has to be stored.
+    // Saves before the new day starts. Loading then simply plays that morning again, with deliveries and customers.
     private void SaveAndStartNextDay()
     {
         // The rent is taken before saving, so loading can't take it twice.
         var rent = Rent.IsRentDay(DayNumber) ? Workshop.CollectRent() : null;
 
-        var saved = TrySave();
+        var saved = TryWrite(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
         StartNextDay();
         Sounds.Play("morning");
 
@@ -273,11 +377,28 @@ public partial class GameSession : Node
             Message = "The game could not be saved! Your progress is only kept until you quit.";
     }
 
-    private bool TrySave()
+    /// <summary>Saves the game as it is right now, in the middle of the day.</summary>
+    public bool TrySave() => TrySaveIn(GetTree().CurrentScene?.SceneFilePath);
+
+    private bool TrySaveIn(string? scene)
+    {
+        // A conversation that isn't finished starts over, so nobody forgets to say something important.
+        var lastTalkedTo = TalkingTo is null ? LastTalkedTo : null;
+        var talkedTo = _talkedToToday.Where(p => p != TalkingTo);
+
+        return TryWrite(SaveGameMapper.Capture(Workshop, DayNumber - 1, NotebookPagesRead, SeenDialogues) with
+        {
+            Day = Day.Capture(lastTalkedTo, talkedTo),
+            Scene = scene,
+            ArrivalPoint = ArrivalPoint
+        });
+    }
+
+    private static bool TryWrite(SaveGame save)
     {
         try
         {
-            SaveFile.Write(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
+            SaveFile.Write(save);
             return true;
         }
         catch (System.Exception e)
@@ -298,6 +419,13 @@ public partial class GameSession : Node
             DayNumber = save.CompletedDays;
             NotebookPagesRead = save.NotebookPagesRead;
             SeenDialogues.UnionWith(save.SeenDialogues ?? []);
+            _lastBalance = Workshop.Wallet.Balance;
+
+            if (save.Day is { } day)
+                ContinueDay(save, day);
+            else
+                StartNextDay();
+
             return true;
         }
         catch (System.Exception e)
@@ -317,6 +445,30 @@ public partial class GameSession : Node
         }
 
         return false;
+    }
+
+    private void ContinueDay(SaveGame save, SavedDay day)
+    {
+        try
+        {
+            Day = new WorkDay(day, DayNumber + 1, Workshop, _generator, _random);
+        }
+        catch (System.Exception e)
+        {
+            // Better to lose half a day than the whole shop.
+            GD.PushError($"The saved day could not be read, so it starts over: {e}");
+            StartNextDay();
+            return;
+        }
+
+        DayNumber++;
+        _talkedToToday.UnionWith(day.TalkedToToday ?? []);
+        LastTalkedTo = day.LastTalkedTo is { } place && place < Day.Queue.Count ? Day.Queue[place] : null;
+        ArrivalPoint = save.ArrivalPoint ?? "";
+        Message = "Welcome back!";
+
+        if (save.Scene is { } scene && ResourceLoader.Exists(scene))
+            _continueScene = scene;
     }
 
     private static T LoadData<T>(string path, System.Func<string, T> read, T fallback)

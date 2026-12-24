@@ -105,7 +105,7 @@ public partial class ShopView : Node2D
 
             GetViewport().SetInputAsHandled();
         }
-        else if (@event.IsActionPressed("cancel"))
+        else if (IsStationPanelOpen && @event.IsActionPressed("cancel"))
         {
             CloseStationPanels();
             GetViewport().SetInputAsHandled();

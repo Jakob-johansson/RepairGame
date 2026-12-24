@@ -9,7 +9,7 @@ using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Days;
 
-public class WorkDay
+public partial class WorkDay
 {
     public const int OpeningTime = 9 * 60;
     public const int ClosingTime = 17 * 60;
@@ -348,7 +348,9 @@ public class WorkDay
     // --- Quiz night at the bar ---
 
     /// <summary>Tonight's quiz, or null when there isn't one. It can only be played once.</summary>
-    public PubQuiz? Quiz => Bar.IsQuizNight(this) ? _quiz ??= new PubQuiz(DayNumber / 7) : null;
+    public PubQuiz? Quiz => Bar.IsQuizNight(this) ? _quiz ??= new PubQuiz(QuizWeek) : null;
+
+    private int QuizWeek => DayNumber / 7;
 
     /// <summary>Answers the current question. The prize is paid after the last one.</summary>
     public bool AnswerQuiz(int index)

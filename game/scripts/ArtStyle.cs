@@ -9,7 +9,6 @@ public static class ArtStyle
 {
     private const string SpriteFolder = "res://assets/sprites/";
     private const string Folder = "res://assets/sprites/modern/";
-    private const string SettingsPath = "user://settings.cfg";
 
     private static readonly Dictionary<string, StyleBox> ClassicBoxes = new();
     private static readonly Dictionary<string, Color> ClassicColors = new();
@@ -35,7 +34,7 @@ public static class ArtStyle
         ("font_disabled_color", "Button", "#7c7696")
     ];
 
-    public static bool IsModern { get; private set; } = true;
+    public static bool IsModern => GameSettings.IsModernLook;
 
     /// <summary>Picks a colour, or anything else that differs between the two looks.</summary>
     public static T Pick<T>(T classic, T modern) => IsModern ? modern : classic;
@@ -77,29 +76,14 @@ public static class ArtStyle
         return true;
     }
 
-    /// <summary>Reads the player's choice from last time.</summary>
-    public static void Load()
-    {
-        var settings = new ConfigFile();
-        if (settings.Load(SettingsPath) == Error.Ok)
-            IsModern = settings.GetValue("look", "modern", true).AsBool();
-
-        ApplyTheme();
-    }
-
     public static void Toggle()
     {
-        IsModern = !IsModern;
+        GameSettings.SetModernLook(!IsModern);
         ApplyTheme();
-
-        var settings = new ConfigFile();
-        settings.Load(SettingsPath);
-        settings.SetValue("look", "modern", IsModern);
-        settings.Save(SettingsPath);
     }
 
-    // Changes the project theme in memory. The file ui/theme.tres still holds the classic look.
-    private static void ApplyTheme()
+    /// <summary>Changes the project theme in memory. The file ui/theme.tres still holds the classic look.</summary>
+    public static void ApplyTheme()
     {
         RenderingServer.SetDefaultClearColor(new Color(Pick("#2a1f1a", "#1a1730")));
 

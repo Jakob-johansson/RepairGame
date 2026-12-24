@@ -49,7 +49,8 @@ public static class SaveGameMapper
         workshop.Bookings.All
             .Select(b => new SavedBooking(
                 b.Job.CustomerName, b.Job.Complaint, b.Job.Price, b.Day, b.Minute, b.IsAccepted, ToSaved(b.Job.Device)))
-            .ToList());
+            .ToList(),
+        workshop.Biscuit.LastPettedDay);
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -70,7 +71,13 @@ public static class SaveGameMapper
 
         foreach (var saved in save.RepairShelf)
         {
-            var job = new RepairJob(saved.CustomerName, saved.Complaint, FromSaved(saved.Device), saved.Price, saved.IsRescue);
+            var device = FromSaved(saved.Device);
+
+            // Nothing on the shelf is a quick fix. Older saves don't know the first fault, so it's read from the device.
+            var firstFault = saved.FirstFault
+                ?? device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty || c.IsReplaced)?.Type;
+            var job = RepairJob.Restore(
+                saved.CustomerName, saved.Complaint, device, saved.Price, saved.IsRescue, isQuickFix: false, firstFault);
             var droppedOff = workshop.DropOff(job, saved.PickupDay, saved.PickupMinute);
 
             for (var i = 0; i < saved.MissedPickups; i++)
@@ -93,6 +100,7 @@ public static class SaveGameMapper
         workshop.RentDebt = save.RentDebt;
         workshop.HasCoffee = save.HasCoffee;
         workshop.Biscuit.Visits = save.CatVisits;
+        workshop.Biscuit.LastPettedDay = save.CatPettedOnDay;
 
         // Saves from before there were accessories get the ones Dad left.
         if (save.Accessories is { } accessories)
@@ -110,10 +118,10 @@ public static class SaveGameMapper
         return workshop;
     }
 
-    private static SavedOrder ToSaved(PartOrder order) =>
+    internal static SavedOrder ToSaved(PartOrder order) =>
         new(order.Part.ModelId, order.Part.Component, order.Quantity, order.Cost);
 
-    private static PartOrder FromSaved(SavedOrder order) =>
+    internal static PartOrder FromSaved(SavedOrder order) =>
         new(new PartKey(order.ModelId, order.Component), order.Quantity, order.Cost);
 
     private static SavedJob ToSaved(DroppedOffJob droppedOff) => new(
@@ -124,9 +132,10 @@ public static class SaveGameMapper
         droppedOff.PickupMinute,
         droppedOff.MissedPickups,
         ToSaved(droppedOff.Job.Device),
-        droppedOff.Job.IsRescue);
+        droppedOff.Job.IsRescue,
+        droppedOff.Job.FirstFault);
 
-    private static SavedDevice ToSaved(Device device) => new(
+    internal static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,
         device.Components
             .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced))
@@ -137,7 +146,7 @@ public static class SaveGameMapper
         device.Assembly.Disconnected.ToList(),
         device.Assembly.Removed.ToList());
 
-    private static Device FromSaved(SavedDevice saved)
+    internal static Device FromSaved(SavedDevice saved)
     {
         var device = new Device(
             DeviceCatalog.Get(saved.ModelId),

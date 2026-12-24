@@ -16,11 +16,11 @@ public class RepairJob
 
     public Device Device { get; }
     public int Price { get; private set; }
-    public bool IsQuickFix { get; }
+    public bool IsQuickFix { get; private init; }
     public bool IsCompleted { get; private set; }
 
     /// <summary>What was wrong when the customer came in, or null if nothing was. Remembered after the repair.</summary>
-    public ComponentType? FirstFault { get; }
+    public ComponentType? FirstFault { get; private init; }
 
     /// <summary>True when somebody else has already tried to repair it, and made it worse.</summary>
     public bool IsRescue { get; }
@@ -38,6 +38,14 @@ public class RepairJob
         // A job from a save may already be repaired, so replaced parts count too.
         FirstFault = device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty || c.IsReplaced)?.Type;
     }
+
+    /// <summary>
+    /// A job from a save. What it was from the start can't be read from the device any more,
+    /// because a port that has been cleaned looks like one that was never dirty.
+    /// </summary>
+    internal static RepairJob Restore(
+        string customerName, string complaint, Device device, int price, bool isRescue, bool isQuickFix, ComponentType? firstFault) =>
+        new(customerName, complaint, device, price, isRescue) { IsQuickFix = isQuickFix, FirstFault = firstFault };
 
     /// <summary>The player agreed to do it for less.</summary>
     internal void LowerPrice(int price) => Price = price;

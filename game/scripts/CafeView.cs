@@ -11,12 +11,14 @@ public partial class CafeView : PlaceView
 
     protected override string Picture => TownHours.IsEvening(Session.Day) ? "rooms/cafe_evening" : "rooms/cafe_day";
     protected override string Hint => "It smells of coffee and cardamom.";
+    protected override TownPlace Place => TownPlace.Cafe;
     protected override float DoorX => 146f;
     protected override float MaxX => 640f;
 
     protected override void BuildPlace()
     {
-        AddPerson(Cafe.Guest(Session.DayNumber), GuestX, facesLeft: true);
+        if (Cafe.Guest(Session.Day) is { } guest)
+            AddPerson(guest, GuestX, facesLeft: true);
         AddPerson(Cafe.OwnerName, EmelieX, FloorY - 48, facesLeft: true);
         AddFurniture("rooms/cafe_counter", new Vector2(640, 396));
     }
@@ -25,9 +27,9 @@ public partial class CafeView : PlaceView
     {
         _coffeePanel = AddPanel(new CoffeePanel { Position = new Vector2(236, 110) });
 
-        var guest = Cafe.Guest(Session.DayNumber);
         AddInteraction("Leave", DoorX, () => GoToTown(GameSession.FromCafe));
-        AddInteraction(guest, GuestX + 40, () => Talk(guest, () => Session.Message = $"{guest} is busy with a bun."));
+        if (Cafe.Guest(Session.Day) is { } guest)
+            AddInteraction(guest, GuestX + 40, () => Talk(guest, () => Session.Message = $"{guest} is busy with a bun."));
         AddInteraction(Cafe.OwnerName, 625, () => Talk(Cafe.OwnerName, _coffeePanel.Open));
     }
 }

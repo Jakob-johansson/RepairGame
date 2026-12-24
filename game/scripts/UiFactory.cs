@@ -56,6 +56,19 @@ public static class UiFactory
         label.AddThemeConstantOverride("outline_size", 8);
     }
 
+    /// <summary>A wide button for menus.</summary>
+    public static Button CreateMenuButton(string text, System.Action run, int width = 0)
+    {
+        var button = new Button
+        {
+            Text = text,
+            CustomMinimumSize = new Vector2(width, 44),
+            FocusMode = Control.FocusModeEnum.None
+        };
+        button.Pressed += run;
+        return button;
+    }
+
     public static Label CreateLabel(string text = "", int fontSize = 16)
     {
         var label = new Label { Text = text };

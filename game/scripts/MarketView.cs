@@ -111,6 +111,8 @@ public partial class MarketView : StreetView
         AddClosedPlace("Door", new Vector2(720, 428), "Somebody lives here. They have a very judgmental cat in the window.");
         AddClosedPlace("Door", new Vector2(1130, 428), "\"Office for rent. Third floor, no lift, great view of the toasters.\"");
 
+        AddTownsperson(TownPlace.Market, new Vector2(780, 500));
+
         if (!FleaMarket.IsOpen(Session.Day))
             return;
 

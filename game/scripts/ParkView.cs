@@ -7,6 +7,7 @@ public partial class ParkView : PlaceView
 {
     private const float BenchX = 576f;
     private const float CatX = 720f;
+    private const float WalkerX = 960f;
 
     // The boards and legs of the bench in the picture. They are drawn again in front of whoever sits there.
     private static readonly Rect2[] BenchParts =
@@ -17,16 +18,24 @@ public partial class ParkView : PlaceView
 
     protected override string Picture => TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day";
     protected override string Hint => _cat is null ? "The path along the lake. Take your time." : "Somebody small is sitting by the bench.";
+    protected override TownPlace Place => TownPlace.Park;
     protected override float DoorX => 110f;
     protected override float MinX => 60f;
     protected override float MaxX => 1090f;
     protected override bool IsIndoors => false;
+
+    // Somebody out for a walk, on the days they do that.
+    private static string? Walker =>
+        Townspeople.FindAt(TownPlace.Park, Session.DayNumber, TownHours.IsEvening(Session.Day));
 
     protected override Node2D Pose => _sitting;
 
     protected override void BuildPlace()
     {
         BuildSitting();
+
+        if (Walker is { } walker)
+            AddPerson(walker, WalkerX, facesLeft: true);
 
         if (!Session.Workshop.Biscuit.IsInPark(Session.Day))
             return;
@@ -41,6 +50,9 @@ public partial class ParkView : PlaceView
         AddInteraction("Bench", BenchX, SitDown);
         AddInteraction("Sign", 800, () => Session.Message =
             "\"Please don't feed the ducks. They have started to bring friends.\"");
+
+        if (Walker is { } walker)
+            AddInteraction(walker, WalkerX - 30, () => Talk(walker, () => Session.Message = $"{walker} is looking at the water. You look too."));
 
         if (_cat is not null)
             AddInteraction("The cat", CatX - 40, PetCat);

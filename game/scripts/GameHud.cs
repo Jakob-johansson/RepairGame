@@ -50,6 +50,9 @@ public partial class GameHud: CanvasLayer
         _messageLabel.CustomMinimumSize = new Vector2(1072, 0);
         _messageLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         AddChild(_messageLabel);
+
+        // Scenes that are built while the menu is open don't get their first frame until it closes.
+        Refresh("");
     }
 
     public void Refresh(string hint)

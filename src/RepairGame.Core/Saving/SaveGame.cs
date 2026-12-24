@@ -6,13 +6,15 @@ using RepairGame.Core.Shop;
 namespace RepairGame.Core.Saving;
 
 /// <summary>
-/// Everything that must survive between two days. The game saves while the player sleeps,
-/// so the queue, the clock and quick fixes at the counter never need to be stored.
+/// Everything that must survive when the game is closed. The workshop is always there.
+/// <see cref="Day"/> is only there when the save was made in the middle of a day, and not while the player slept.
 /// </summary>
 /// <param name="CompletedDays">The last finished day. The player wakes up on the day after.</param>
 /// <param name="SeenDialogues">Optional, so saves from before there were dialogues still load.</param>
 /// <param name="Relationships">Optional for the same reason.</param>
 /// <param name="OwnPhones">Optional for the same reason, like everything after it.</param>
+/// <param name="Day">The day after <paramref name="CompletedDays"/>, if it had already begun.</param>
+/// <param name="Scene">Where the player was, and <paramref name="ArrivalPoint"/> is the door they came in through.</param>
 public record SaveGame(
     int Version,
     int CompletedDays,
@@ -33,7 +35,11 @@ public record SaveGame(
     bool HasCoffee = false,
     int CatVisits = 0,
     IReadOnlyList<SavedAccessory>? Accessories = null,
-    IReadOnlyList<SavedBooking>? Bookings = null)
+    IReadOnlyList<SavedBooking>? Bookings = null,
+    int CatPettedOnDay = 0,
+    SavedDay? Day = null,
+    string? Scene = null,
+    string? ArrivalPoint = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
@@ -66,7 +72,8 @@ public record SavedJob(
     int PickupMinute,
     int MissedPickups,
     SavedDevice Device,
-    bool IsRescue = false);
+    bool IsRescue = false,
+    ComponentType? FirstFault = null);
 
 public record SavedDevice(
     string ModelId,

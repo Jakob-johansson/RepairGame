@@ -9,7 +9,8 @@ public class Biscuit
     public const int FirstSeenOnDay = 4;
     public const int VisitsBeforeMovingIn = 3;
 
-    private int _lastPettedDay;
+    /// <summary>The last day the player petted him, or 0.</summary>
+    public int LastPettedDay { get; internal set; }
 
     /// <summary>How many days the player has petted him.</summary>
     public int Visits { get; internal set; }
@@ -18,7 +19,7 @@ public class Biscuit
 
     public bool IsInPark(WorkDay day) => Park.IsOpen(day) && day.DayNumber >= FirstSeenOnDay && !HasMovedIn;
 
-    public bool CanPet(int dayNumber) => dayNumber != _lastPettedDay;
+    public bool CanPet(int dayNumber) => dayNumber != LastPettedDay;
 
     /// <summary>Once a day. More than that is his decision, not yours.</summary>
     public void Pet(int dayNumber)
@@ -26,7 +27,7 @@ public class Biscuit
         if (!CanPet(dayNumber))
             throw new InvalidOperationException("Biscuit has had enough for today.");
 
-        _lastPettedDay = dayNumber;
+        LastPettedDay = dayNumber;
         Visits++;
     }
 }

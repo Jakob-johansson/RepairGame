@@ -1,3 +1,4 @@
+using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 
 namespace RepairGame.Core.Days;
@@ -29,6 +30,30 @@ public class DayReport
         _reputation = reputation;
         StartingReputation = reputation.Value;
     }
+
+    /// <summary>Continues the report of a saved day.</summary>
+    internal DayReport(int dayNumber, Reputation reputation, SavedReport save)
+    {
+        DayNumber = dayNumber;
+        _reputation = reputation;
+        StartingReputation = save.StartingReputation;
+        Earned = save.Earned;
+        PartsCost = save.PartsCost;
+        PhonesCost = save.PhonesCost;
+        PhonesSold = save.PhonesSold;
+        AccessoriesCost = save.AccessoriesCost;
+        AccessoriesSold = save.AccessoriesSold;
+        CompletedJobs = save.CompletedJobs;
+        LostCustomers = save.LostCustomers;
+        TurnedAway = save.TurnedAway;
+        LostToRival = save.LostToRival;
+        DroppedOff = save.DroppedOff;
+        MissedPickups = save.MissedPickups;
+    }
+
+    internal SavedReport Capture() => new(
+        StartingReputation, Earned, PartsCost, PhonesCost, PhonesSold, AccessoriesCost, AccessoriesSold,
+        CompletedJobs, LostCustomers, TurnedAway, LostToRival, DroppedOff, MissedPickups);
 
     internal void RecordCompleted(int price)
     {
