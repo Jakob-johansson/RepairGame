@@ -4,7 +4,7 @@ using RepairGame.Core.Dialogues;
 
 /// <summary>
 /// The box at the bottom of the screen where people talk. E shows the whole line and then the next one,
-/// Esc skips the conversation. The clock stands still while it is open.
+/// Esc skips ahead to the next question or the end. Questions are answered with 1-3 or the mouse. The clock stands still while it is open.
 /// </summary>
 public partial class DialogueBox : PanelContainer
 {
@@ -21,6 +21,8 @@ public partial class DialogueBox : PanelContainer
     private Label _nameLabel = null!;
     private Label _promptLabel = null!;
     private Label _textLabel = null!;
+    private Label _relationLabel = null!;
+    private VBoxContainer _choices = null!;
 
     private static GameSession Session => GameSession.Instance;
 
@@ -28,8 +30,13 @@ public partial class DialogueBox : PanelContainer
 
     public override void _Ready()
     {
-        Position = new Vector2(176, 494);
         CustomMinimumSize = new Vector2(800, 0);
+
+        // The bottom edge stays put, so the box grows upwards when there are answers to pick from.
+        OffsetLeft = 176;
+        OffsetTop = 639;
+        OffsetBottom = 639;
+        GrowVertical = GrowDirection.Begin;
         Visible = false;
 
         var margin = new MarginContainer();
@@ -51,9 +58,14 @@ public partial class DialogueBox : PanelContainer
         column.AddChild(header);
 
         _nameLabel = UiFactory.CreateLabel();
-        _nameLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _nameLabel.AddThemeColorOverride("font_color", new Color("#e0a458"));
+        header.AddThemeConstantOverride("separation", 16);
         header.AddChild(_nameLabel);
+
+        _relationLabel = UiFactory.CreateLabel();
+        _relationLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _relationLabel.Modulate = new Color(1, 1, 1, 0.6f);
+        header.AddChild(_relationLabel);
 
         _promptLabel = UiFactory.CreateLabel();
         _promptLabel.Modulate = new Color(1, 1, 1, 0.6f);
@@ -66,6 +78,10 @@ public partial class DialogueBox : PanelContainer
         // Line breaks are decided from the full text, so words don't jump down while they are typed out.
         _textLabel.VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsAfterShaping;
         column.AddChild(_textLabel);
+
+        _choices = new VBoxContainer { Visible = false };
+        _choices.AddThemeConstantOverride("separation", 6);
+        column.AddChild(_choices);
     }
 
     /// <summary>Starts a conversation. <paramref name="onFinished"/> runs when it ends or is skipped.</summary>
@@ -99,7 +115,11 @@ public partial class DialogueBox : PanelContainer
         if (@event.IsActionPressed("interact"))
             Continue();
         else if (@event.IsActionPressed("cancel"))
-            Finish();
+            Skip();
+        else if (_choices.Visible
+            && @event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.Key1 and <= Key.Key3 } key
+            && key.Keycode - Key.Key1 < _runner!.CurrentLine.Choices!.Count)
+            Choose((int)(key.Keycode - Key.Key1));
         else
             return;
 
@@ -120,9 +140,39 @@ public partial class DialogueBox : PanelContainer
             return;
         }
 
-        _runner!.Advance();
+        // A question has to be answered before the conversation goes on.
+        if (_runner!.IsWaitingForChoice)
+            return;
 
-        if (_runner.IsFinished)
+        _runner.Advance();
+        ShowLineOrFinish();
+    }
+
+    private void Skip()
+    {
+        if (_runner!.IsWaitingForChoice)
+        {
+            ShowWholeLine();
+            return;
+        }
+
+        _runner.Skip();
+        ShowLineOrFinish();
+    }
+
+    private void Choose(int index)
+    {
+        var choice = _runner!.Choose(index);
+
+        if (_runner.Dialogue.Customer is { } person)
+            Session.Workshop.Relationships.ChangeFriendship(person, choice.Friendship);
+
+        ShowLine();
+    }
+
+    private void ShowLineOrFinish()
+    {
+        if (_runner!.IsFinished)
             Finish();
         else
             ShowLine();
@@ -132,7 +182,13 @@ public partial class DialogueBox : PanelContainer
     {
         Visible = false;
         Session.IsClockPaused = false;
-        Session.SeenDialogues.Add(_runner!.DialogueId);
+
+        var dialogue = _runner!.Dialogue;
+        if (!dialogue.Repeat)
+            Session.SeenDialogues.Add(dialogue.Id);
+        if (dialogue.Note is { } note)
+            Session.Message = note;
+
         _onFinished?.Invoke();
     }
 
@@ -141,7 +197,11 @@ public partial class DialogueBox : PanelContainer
         var line = _runner!.CurrentLine;
 
         _nameLabel.Text = line.Speaker;
-        _promptLabel.Text = _runner.IsLastLine ? "[E] Close" : "[E] Next";
+        _relationLabel.Text = _runner.Dialogue.Customer is { } person
+            ? Session.Workshop.Relationships.Describe(person)
+            : "";
+        _promptLabel.Text = _runner.IsWaitingForChoice ? "" : _runner.IsLastLine ? "[E] Close" : "[E] Next";
+        _choices.Visible = false;
         _textLabel.Text = line.Text;
         _textLabel.VisibleCharacters = 0;
         _lettersShown = 0;
@@ -151,8 +211,41 @@ public partial class DialogueBox : PanelContainer
         _portraitInitial.Text = line.Speaker.Length > 0 ? line.Speaker[..1] : "?";
     }
 
-    // -1 is Godot's value for "show everything".
-    private void ShowWholeLine() => _textLabel.VisibleCharacters = -1;
+    private void ShowWholeLine()
+    {
+        // -1 is Godot's value for "show everything".
+        _textLabel.VisibleCharacters = -1;
+
+        // The answers appear once the question has been asked.
+        if (_runner!.IsWaitingForChoice && !_choices.Visible)
+            ShowChoices();
+    }
+
+    private void ShowChoices()
+    {
+        foreach (var child in _choices.GetChildren())
+        {
+            // QueueFree waits until the end of the frame, so take the old buttons out right away.
+            _choices.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var choices = _runner!.CurrentLine.Choices!;
+        for (var i = 0; i < choices.Count; i++)
+        {
+            var index = i;
+            var button = new Button
+            {
+                Text = $"{i + 1}. {choices[i].Text}",
+                Alignment = HorizontalAlignment.Left,
+                FocusMode = FocusModeEnum.None
+            };
+            button.Pressed += () => Choose(index);
+            _choices.AddChild(button);
+        }
+
+        _choices.Visible = true;
+    }
 
     private void BuildPortrait(Container parent)
     {

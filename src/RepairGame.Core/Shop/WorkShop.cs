@@ -2,6 +2,7 @@ using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Story;
 
 namespace RepairGame.Core.Shop;
 
@@ -19,6 +20,7 @@ public class Workshop
     public Reputation Reputation { get; }
     public Inventory Inventory { get; }
     public ShopUpgrades Upgrades { get; } = new();
+    public Relationships Relationships { get; } = new();
     public IReadOnlyList<PartOrder> PendingOrders => _pendingOrders;
     public IReadOnlyList<PartOrder> Storage => _storage;
     public IReadOnlyList<DroppedOffJob> RepairShelf => _repairShelf;

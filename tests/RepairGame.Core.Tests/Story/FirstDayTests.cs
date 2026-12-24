@@ -20,7 +20,7 @@ public class FirstDayTests
         return new WorkDay(dayNumber, _workshop, new RepairJobGenerator(random, PriceList.Default()), random);
     }
 
-    private static RepairJob IngasJob() => IngaStory.CreateJob(PriceList.Default(), 1.0);
+    private static RepairJob IngasJob() => IngaStory.CreateJob(PriceList.Default(), 1.0, new HashSet<string>());
 
     private string? Goal(WorkDay day, int pagesRead = 1) => Tutorial.NextGoal(day, _workshop, pagesRead, _seen);
 
@@ -58,20 +58,12 @@ public class FirstDayTests
     [Fact]
     public void Inga_ComesBackUntilHerPhoneIsFixed()
     {
-        Assert.True(IngaStory.ShouldVisit(_workshop, _seen));
+        Assert.True(IngaStory.ShouldVisit(_workshop, 1, _seen));
 
         var day = CreateDay();
         day.OpenShop(IngasJob());
         day.AcceptDropOff(PickupPromise.Tomorrow);
-        Assert.False(IngaStory.ShouldVisit(_workshop, _seen));
-    }
-
-    [Fact]
-    public void Inga_StopsComingOnceSheHasHerPhone()
-    {
-        _seen.Add(IngaStory.PickupDialogue);
-
-        Assert.False(IngaStory.ShouldVisit(_workshop, _seen));
+        Assert.False(IngaStory.ShouldVisit(_workshop, 2, _seen));
     }
 
     [Fact]

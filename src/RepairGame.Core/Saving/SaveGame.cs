@@ -9,6 +9,7 @@ namespace RepairGame.Core.Saving;
 /// </summary>
 /// <param name="CompletedDays">The last finished day. The player wakes up on the day after.</param>
 /// <param name="SeenDialogues">Optional, so saves from before there were dialogues still load.</param>
+/// <param name="Relationships">Optional for the same reason.</param>
 public record SaveGame(
     int Version,
     int CompletedDays,
@@ -20,11 +21,14 @@ public record SaveGame(
     IReadOnlyList<SavedOrder> PendingOrders,
     IReadOnlyList<SavedOrder> Storage,
     IReadOnlyList<SavedJob> RepairShelf,
-    IReadOnlyList<string>? SeenDialogues = null)
+    IReadOnlyList<string>? SeenDialogues = null,
+    IReadOnlyList<SavedRelationship>? Relationships = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
 }
+
+public record SavedRelationship(string Person, int Friendship, int LastPickupDay);
 
 public record SavedPart(string ModelId, ComponentType Component, int Quantity);
 

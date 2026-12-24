@@ -177,6 +177,7 @@ public class WorkDay
 
         var pickup = Dequeue().Pickup!;
         _workshop.CompletePickup(pickup);
+        _workshop.Relationships.RecordPickup(pickup.Job.CustomerName, DayNumber);
         Report.RecordCompleted(pickup.Job.Price);
         _workshop.Reputation.RecordHappyCustomer();
     }

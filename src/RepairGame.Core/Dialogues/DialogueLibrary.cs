@@ -35,12 +35,17 @@ public class DialogueLibrary
 
     /// <summary>
     /// The customer's next dialogue, or null if they have nothing to say right now.
-    /// Dialogues come in file order, so a later one never plays before an earlier one.
+    /// Story dialogues come in file order, so a later one never plays before an earlier one.
+    /// When the next one doesn't fit yet, the customer falls back to small talk.
     /// </summary>
-    public Dialogue? FindForCustomer(string customer, DialogueMoment moment, IReadOnlySet<string> seenIds)
+    public Dialogue? FindForCustomer(
+        string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0)
     {
-        var next = All.FirstOrDefault(d => d.Customer == customer && !seenIds.Contains(d.Id));
-        return next?.When == moment ? next : null;
+        var story = All.FirstOrDefault(d => d.Customer == customer && !d.Repeat && !seenIds.Contains(d.Id));
+
+        return story?.When == moment && friendship >= story.MinFriendship
+            ? story
+            : All.FirstOrDefault(d => d.Customer == customer && d.Repeat && d.When == moment);
     }
 
     /// <summary>A dialogue the game starts by itself, or null if it's missing or already seen.</summary>

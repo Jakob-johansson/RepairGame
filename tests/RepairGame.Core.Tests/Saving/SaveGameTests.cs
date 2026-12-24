@@ -56,6 +56,15 @@ public class SaveGameTests
     }
 
     [Fact]
+    public void Relationships_AreKept()
+    {
+        var workshop = CreateWorkshop();
+        workshop.Relationships.ChangeFriendship("Grandma Inga", 4);
+
+        Assert.Equal(4, SaveAndLoad(workshop).Relationships.GetFriendship("Grandma Inga"));
+    }
+
+    [Fact]
     public void SaveFromBeforeDialogues_StillLoads()
     {
         const string json = """
@@ -67,6 +76,7 @@ public class SaveGameTests
 
         Assert.Equal(2, save.CompletedDays);
         Assert.Null(save.SeenDialogues);
+        Assert.Empty(SaveGameMapper.RestoreWorkshop(save, PriceList.Default()).Relationships.People);
     }
 
     [Fact]

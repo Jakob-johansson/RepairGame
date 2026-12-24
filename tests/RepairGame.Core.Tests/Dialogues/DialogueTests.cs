@@ -54,6 +54,37 @@ public class DialogueTests
     }
 
     [Fact]
+    public void Choice_GivesAReplyBeforeTheDialogueGoesOn()
+    {
+        var question = new DialogueLine("Inga", "Bun?", new[] { new DialogueChoice("Yes", "Good!", 2), new DialogueChoice("No", "Oh.") });
+        var runner = new DialogueRunner(new Dialogue("a", new[] { new DialogueLine("Inga", "Hi"), question, new DialogueLine("Inga", "Bye") }));
+
+        runner.Skip();
+        Assert.Equal("Bun?", runner.CurrentLine.Text);
+        Assert.Throws<InvalidOperationException>(runner.Advance);
+
+        Assert.Equal(2, runner.Choose(0).Friendship);
+        Assert.Equal("Good!", runner.CurrentLine.Text);
+        Assert.False(runner.IsWaitingForChoice);
+
+        runner.Advance();
+        Assert.Equal("Bye", runner.CurrentLine.Text);
+        runner.Skip();
+        Assert.True(runner.IsFinished);
+    }
+
+    [Fact]
+    public void FriendsOnlyDialogue_IsReplacedBySmallTalkUntilTheyAreFriends()
+    {
+        var library = new DialogueLibrary(new[] { Create("secret") with { MinFriendship = 3 }, Create("chat") with { Repeat = true } });
+        var nothing = new HashSet<string>();
+
+        Assert.Equal("chat", library.FindForCustomer("Inga", DialogueMoment.NewJob, nothing, friendship: 2)?.Id);
+        Assert.Equal("secret", library.FindForCustomer("Inga", DialogueMoment.NewJob, nothing, friendship: 3)?.Id);
+        Assert.Equal("chat", library.FindForCustomer("Inga", DialogueMoment.NewJob, new HashSet<string> { "secret" }, 3)?.Id);
+    }
+
+    [Fact]
     public void FindById_SkipsSeenDialogues()
     {
         var library = new DialogueLibrary(new[] { Create("a") });
@@ -91,6 +122,10 @@ public class DialogueTests
         Assert.Contains(library.All, d => d.Id == IngaStory.PickupDialogue && d.Customer == IngaStory.CustomerName);
 
         // Longer lines don't fit in the box.
-        Assert.All(library.All.SelectMany(d => d.Lines), line => Assert.InRange(line.Text.Length, 1, 150));
+        var lines = library.All.SelectMany(d => d.Lines).ToList();
+        var choices = lines.SelectMany(l => l.Choices ?? []).ToList();
+        Assert.All(lines.Select(l => l.Text).Concat(choices.Select(c => c.Reply)), text => Assert.InRange(text.Length, 1, 150));
+        Assert.All(choices, c => Assert.InRange(c.Text.Length, 1, 50));
+        Assert.All(lines, l => Assert.InRange(l.Choices?.Count ?? 0, 0, 3));
     }
 }
