@@ -21,7 +21,7 @@ public static class RepairGuide
             return new RepairStep(dirty.Type == ComponentType.Fan ? "Brush the dust out of the fan." : $"Brush the lint out of the {Name(dirty.Type)}.", Tool.Brush, dirty.Type);
 
         var assembly = device.Assembly;
-        var broken = device.Components.Where(c => c.IsBroken).ToList();
+        var broken = device.Components.Where(c => c.IsFaulty).ToList();
 
         if (broken.Count == 0)
             return Reassemble(device);
@@ -39,6 +39,9 @@ public static class RepairGuide
 
         if (broken.FirstOrDefault(c => !c.IsTested) is { } untested)
             return new RepairStep($"Test the {Name(untested.Type)} with the multimeter.", Tool.Multimeter, untested.Type);
+
+        if (broken.FirstOrDefault(c => c.IsCorroded) is { } corroded)
+            return new RepairStep($"Brush the green contacts on the {Name(corroded.Type)}.", Tool.Brush, corroded.Type);
 
         var part = broken[0].Type;
 

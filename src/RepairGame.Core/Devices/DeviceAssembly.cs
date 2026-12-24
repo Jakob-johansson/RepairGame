@@ -11,6 +11,14 @@ public class DeviceAssembly
     public bool IsOpen { get; private set; }
     public bool IsShieldOn { get; private set; }
     public bool IsClosed => !IsOpen;
+
+    // How far the player has come with putting it together again by hand. Not saved: then the glue has dried.
+    public bool IsShieldBack { get; private set; }
+    public bool IsGlued { get; private set; }
+
+    /// <summary>The cover of a laptop lies in its place, but without its screws.</summary>
+    public bool IsCoverOn { get; private set; }
+
     public bool IsFullyAssembled => _disconnected.Count == 0 && _removed.Count == 0;
 
     internal DeviceAssembly(bool hasShield = true)
@@ -33,11 +41,21 @@ public class DeviceAssembly
         IsHeated = false;
     }
 
-    internal void Close() => IsOpen = false;
+    internal void Close()
+    {
+        IsOpen = false;
+        IsShieldBack = IsGlued = IsCoverOn = false;
+    }
 
-    internal void RemoveShield() => IsShieldOn = false;
+    internal void RemoveShield() => IsShieldOn = IsShieldBack = IsGlued = false;
 
-    internal void AttachShield() => IsShieldOn = true;
+    internal void AttachShield() => IsShieldOn = IsShieldBack = true;
+
+    internal void Glue() => IsGlued = true;
+
+    internal void PutCoverOn() => IsCoverOn = true;
+
+    internal void LiftCover() => IsCoverOn = false;
 
     internal void Disconnect(ComponentType type) => _disconnected.Add(type);
 

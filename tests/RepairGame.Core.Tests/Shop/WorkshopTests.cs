@@ -31,6 +31,21 @@ public class WorkshopTests
     }
 
     [Fact]
+    public void AnOrder_IsOnItsWay_ThenInABox_ThenOnTheShelf()
+    {
+        var workshop = CreateWorkshop(batteries: 0);
+        workshop.OrderParts(PomeloBattery, 2);
+        Assert.Equal((2, 0), (workshop.GetOrdered(PomeloBattery), workshop.GetInBoxes(PomeloBattery)));
+
+        workshop.DeliverPendingOrders();
+        Assert.Equal((0, 2), (workshop.GetOrdered(PomeloBattery), workshop.GetInBoxes(PomeloBattery)));
+
+        workshop.UnpackAll();
+        Assert.Equal((0, 0), (workshop.GetOrdered(PomeloBattery), workshop.GetInBoxes(PomeloBattery)));
+        Assert.Equal(2, workshop.Inventory.GetCount(PomeloBattery));
+    }
+
+    [Fact]
     public void ReplaceComponent_UsesPartFromStock()
     {
         var workshop = CreateWorkshop(batteries: 2);

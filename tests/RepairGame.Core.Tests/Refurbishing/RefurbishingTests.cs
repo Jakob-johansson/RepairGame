@@ -26,7 +26,8 @@ public class RefurbishingTests
     {
         var day = CreateDay(number);
         day.OpenShop();
-        day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+        while (!day.IsOver)
+            day.Advance(1);
         return day;
     }
 
@@ -171,7 +172,8 @@ public class RefurbishingTests
         {
             var day = CreateDay(number, seed: number);
             day.OpenShop();
-            day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+            while (!day.IsOver)
+                day.Advance(1);
         }
 
         Assert.True(Assert.Single(_workshop.OwnPhones).IsInWindow);

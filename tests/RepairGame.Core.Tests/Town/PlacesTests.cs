@@ -25,7 +25,8 @@ public class PlacesTests
         if (isOver)
         {
             day.OpenShop();
-            day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+            while (!day.IsOver)
+                day.Advance(1);
         }
 
         return day;

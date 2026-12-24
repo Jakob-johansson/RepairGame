@@ -1,5 +1,6 @@
 using System.Text.Json;
 using RepairGame.Core.Dialogues;
+using RepairGame.Core.Town;
 using RepairGame.Core.Story;
 
 namespace RepairGame.Core.Tests.Dialogues;
@@ -101,6 +102,25 @@ public class DialogueTests
         Assert.Throws<ArgumentException>(() => new DialogueLibrary(new[] { Create("a"), Create("a") }));
         Assert.Throws<ArgumentException>(() => new DialogueLibrary(new[] { Create("a") with { When = null } }));
     }
+
+    [Fact]
+    public void SmallTalkAboutTheWeather_MatchesTheWeather()
+    {
+        var library = DialogueLibrary.FromJson(File.ReadAllText("dialogue.json"));
+        for (var day = 1; day <= Seasons.DaysPerYear; day++)
+        {
+            var isRaining = Weather.IsRainy(day);
+            var text = string.Join(" ", library
+                .FindForCustomer(SuneShop.OwnerName, DialogueMoment.Town, new HashSet<string>(), variation: day, isRaining: isRaining)!
+                .Lines.Select(l => l.Text));
+            Assert.Contains(isRaining ? "it's raining" : "isn't raining", text);
+        }
+    }
+
+    [Fact]
+    public void StoryThatWaitsForTheWeather_IsRejected() =>
+        Assert.Throws<ArgumentException>(() => new DialogueLibrary(
+            [new Dialogue("a", [new DialogueLine("Sune", "Rain!")], "Sune", DialogueMoment.Town, Rain: true)]));
 
     [Fact]
     public void FromJson_RejectsMissingFields()

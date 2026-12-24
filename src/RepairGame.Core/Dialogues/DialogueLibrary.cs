@@ -30,6 +30,10 @@ public class DialogueLibrary
         if (All.FirstOrDefault(d => d.Requires is { } id && All.All(o => o.Id != id)) is { } lost)
             throw new ArgumentException($"Dialogue '{lost.Id}' requires '{lost.Requires}', which doesn't exist.", nameof(dialogues));
 
+        // A story that waits for the weather would hold up everything after it.
+        if (All.FirstOrDefault(d => d is { Rain: not null, Repeat: false }) is { } waiting)
+            throw new ArgumentException($"Dialogue '{waiting.Id}' depends on the weather, but only small talk can.", nameof(dialogues));
+
         if (All.GroupBy(d => d.Id).FirstOrDefault(g => g.Count() > 1) is { } duplicate)
             throw new ArgumentException($"Dialogue id '{duplicate.Key}' is used twice.", nameof(dialogues));
     }
@@ -45,9 +49,10 @@ public class DialogueLibrary
     /// </summary>
     /// <param name="variation">Picks between several pieces of small talk. The day number gives a new one each day.</param>
     /// <param name="place">Where the player meets them, or null when it doesn't matter.</param>
+    /// <param name="isRaining">Small talk about the weather has to match what the player sees.</param>
     public Dialogue? FindForCustomer(
         string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0, int variation = 0,
-        TownPlace? place = null)
+        TownPlace? place = null, bool isRaining = false)
     {
         var story = All.FirstOrDefault(d => d.Customer == customer && !d.Repeat && IsEveryday(d) && !seenIds.Contains(d.Id));
 
@@ -55,7 +60,8 @@ public class DialogueLibrary
             return story;
 
         var smallTalk = All
-            .Where(d => d.Customer == customer && d.Repeat && d.When == moment && IsUnlocked(d, seenIds) && FitsPlace(d, place))
+            .Where(d => d.Customer == customer && d.Repeat && d.When == moment && IsUnlocked(d, seenIds) && FitsPlace(d, place)
+                && (d.Rain is null || d.Rain == isRaining))
             .ToList();
 
         // Small talk that had to be unlocked replaces what they said before.
@@ -71,17 +77,26 @@ public class DialogueLibrary
     /// </summary>
     public Dialogue? FindSpecial(string customer, IReadOnlySet<string> seenIds)
     {
-        var introduction = All.FirstOrDefault(d =>
-            d is { When: DialogueMoment.Town, Repeat: false, Requires: null } && d.Customer == customer);
+        return HasMet(customer, seenIds) ? FindUnlocked(customer, DialogueMoment.Special, seenIds) : null;
+    }
 
-        return introduction is not null && !seenIds.Contains(introduction.Id)
-            ? null
-            : All.FirstOrDefault(d => d.Customer == customer && d.When == DialogueMoment.Special
-                && !seenIds.Contains(d.Id) && IsUnlocked(d, seenIds));
+    /// <summary>False until they have introduced themselves. People without an introduction are known from the start.</summary>
+    public bool HasMet(string customer, IReadOnlySet<string> seenIds) =>
+        All.FirstOrDefault(d => d is { When: DialogueMoment.Town, Repeat: false, Requires: null } && d.Customer == customer)
+            is not { } introduction || seenIds.Contains(introduction.Id);
+
+    /// <summary>The first new dialogue that is unlocked. One that still waits for something never holds up the others.</summary>
+    public Dialogue? FindUnlocked(string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int variation = 0)
+    {
+        var unlocked = All.Where(d => d.Customer == customer && d.When == moment && IsUnlocked(d, seenIds)).ToList();
+        var smallTalk = unlocked.Where(d => d.Repeat).ToList();
+
+        return unlocked.FirstOrDefault(d => !d.Repeat && !seenIds.Contains(d.Id))
+            ?? (smallTalk.Count > 0 ? smallTalk[variation % smallTalk.Count] : null);
     }
 
     private static bool IsEveryday(Dialogue dialogue) =>
-        dialogue.When is not (DialogueMoment.Special or DialogueMoment.LongTable);
+        dialogue.When is DialogueMoment.NewJob or DialogueMoment.PickupReady or DialogueMoment.Town or DialogueMoment.Errand;
 
     private static bool FitsPlace(Dialogue dialogue, TownPlace? place) =>
         dialogue.Place is null || dialogue.Place == place;

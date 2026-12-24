@@ -153,6 +153,18 @@ public class SaveGameTests
     }
 
     [Fact]
+    public void CrackedGlass_IsKept()
+    {
+        var workshop = CreateWorkshop();
+        var screen = CreateDay(workshop).AcceptDropOff(PickupPromise.Tomorrow).Job.Device.GetComponent(ComponentType.Screen);
+        screen.Break();
+
+        var loaded = Assert.Single(SaveAndLoad(workshop).RepairShelf).Job.Device.GetComponent(ComponentType.Screen);
+
+        Assert.True(loaded.IsCracked);
+    }
+
+    [Fact]
     public void MissedPickup_IsRemembered()
     {
         var workshop = CreateWorkshop();

@@ -16,11 +16,23 @@ public class ReputationTests
     [Fact]
     public void HappyCustomer_IncreasesReputation()
     {
-        var reputation = new Reputation(50);
+        var reputation = new Reputation(40);
 
         reputation.RecordHappyCustomer();
 
-        Assert.Equal(50 + Reputation.HappyCustomerBonus, reputation.Value);
+        Assert.Equal(40 + Reputation.HappyCustomerBonus, reputation.Value);
+    }
+
+    [Theory]
+    [InlineData(Reputation.KnownFrom, 2)]
+    [InlineData(Reputation.FamousFrom, 1)]
+    public void HappyCustomer_CountsForLess_WhenTheShopIsWellKnown(int start, int expected)
+    {
+        var reputation = new Reputation(start);
+
+        reputation.RecordHappyCustomer();
+
+        Assert.Equal(start + expected, reputation.Value);
     }
 
     [Fact]

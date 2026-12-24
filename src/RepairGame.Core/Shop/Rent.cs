@@ -15,9 +15,9 @@ public static class Rent
 
     public static int WeeklyAmount(ShopUpgrades upgrades) =>
         Base
-        + (upgrades.Has(UpgradeType.MarketStall) ? 200 : 0)
-        + (upgrades.Has(UpgradeType.Expansion) ? 300 : 0)
-        + (upgrades.Has(UpgradeType.GrandShop) ? 500 : 0);
+        + (upgrades.Has(UpgradeType.MarketStall) ? 400 : 0)
+        + (upgrades.Has(UpgradeType.Expansion) ? 1000 : 0)
+        + (upgrades.Has(UpgradeType.GrandShop) ? 2000 : 0);
 }
 
 /// <param name="Amount">The rent, plus anything owed from before.</param>

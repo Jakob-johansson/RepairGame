@@ -4,7 +4,7 @@
     "Lines": [
       { "Speaker": "Dad's note", "Text": "Good morning! If you're reading this, you made it up the stairs with all your boxes." },
       { "Speaker": "Dad's note", "Text": "The shop is downstairs, through the storage room. Nobody comes in until you open up at the counter, so take your time." },
-      { "Speaker": "Dad's note", "Text": "Lost? Your next goal is always at the bottom of the screen. Start with my notebook. Everything I know about repairs is in there." }
+      { "Speaker": "Dad's note", "Text": "Lost? Your next goal is always in your phone. Start with my notebook. Everything I know about repairs is in there." }
     ]
   },
   {
@@ -17,11 +17,20 @@
     ]
   },
   {
+    "Id": "tutorial_hands",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "Forget the rulebook. Pick up a tool, hold the mouse button and use it like a real one. The line under the mat tells you what's next." },
+      { "Speaker": "Dad's note", "Text": "Once it's open, drag the parts out with your hands. The battery first, always. New parts are in the drawer above the mat." },
+      { "Speaker": "Dad's note", "Text": "Then close it properly: the shield with its screws, glue around the edge, and the screen on top. No shortcuts." },
+      { "Speaker": "Dad's note", "Text": "The meter only gives you a number. My journal (J) knows what it should be, and after a few repairs you will too." }
+    ]
+  },
+  {
     "Id": "inga_first_visit",
     "Customer": "Grandma Inga",
     "When": "NewJob",
     "Lines": [
-      { "Speaker": "Grandma Inga", "Text": "Oh! You're not your father. But you have his eyes, dear." },
+      { "Speaker": "Grandma Inga", "Text": "Oh! You're not Jakob. But you have your father's eyes, dear." },
       { "Speaker": "Grandma Inga", "Text": "He always looked after this old phone for me. Never once did he tell me to buy a new one." },
       { "Speaker": "Grandma Inga", "Text": "And now it won't charge anymore. All the pictures of my grandchildren are in there. Would you take a look at it?" }
     ]
@@ -136,7 +145,7 @@
         "Speaker": "Grandma Inga",
         "Text": "Did you sleep well up there? That bed is older than you are.",
         "Choices": [
-          { "Text": "Like a log.", "Reply": "Good. Your father snored so loudly that the baker complained.", "Friendship": 1 },
+          { "Text": "Like a log.", "Reply": "Good. Jakob snored so loudly that the baker complained.", "Friendship": 1 },
           { "Text": "The stairs creak all night.", "Reply": "They always did. Your father said it was cheaper than a burglar alarm.", "Friendship": 1 },
           { "Text": "I have to run.", "Reply": "Run, then. Gustav will keep me company.", "Friendship": 0 }
         ]
@@ -213,9 +222,21 @@
     "Customer": "Sune",
     "When": "Town",
     "Repeat": true,
+    "Rain": false,
     "Lines": [
       { "Speaker": "Sune", "Text": "Umbrellas. Black ones or black ones. No, you can't try them out in here." },
       { "Speaker": "Sune", "Text": "It isn't raining? It will. Come back then." }
+    ]
+  },
+  {
+    "Id": "sune_umbrellas_rain",
+    "Customer": "Sune",
+    "When": "Town",
+    "Repeat": true,
+    "Rain": true,
+    "Lines": [
+      { "Speaker": "Sune", "Text": "Umbrellas. Black ones or black ones. And look at that, it's raining." },
+      { "Speaker": "Sune", "Text": "I've been right about the weather twice this year. Write that down." }
     ]
   },
   {
@@ -232,7 +253,7 @@
         "Choices": [
           { "Text": "Looking at umbrellas.", "Reply": "Good. You learn fast.", "Friendship": 1 },
           { "Text": "Visiting a friend.", "Reply": "...Don't say that so loudly either.", "Friendship": 1 },
-          { "Text": "Buying broken phones.", "Reply": "And I thought your father was a bad liar.", "Friendship": 0 }
+          { "Text": "Buying broken phones.", "Reply": "And I thought Jakob was a bad liar.", "Friendship": 0 }
         ]
       }
     ]
@@ -1045,7 +1066,7 @@
     "Requires": "ralf_radio",
     "MinFriendship": 3,
     "Lines": [
-      { "Speaker": "Ralf", "Text": "You again. Good. Your dad used to sit right there, by the bar, and talk about fishing. He had never held a rod in his life." },
+      { "Speaker": "Ralf", "Text": "You again. Good. Jakob used to sit right there, by the bar, and talk about fishing. He had never held a rod in his life." },
       {
         "Speaker": "Ralf",
         "Text": "Do you want to know what we talked about instead?",
@@ -1076,7 +1097,7 @@
     "Note": "Ask people in town about the long table. Four are enough. Each has an answer of their own.",
     "Lines": [
       { "Speaker": "Grandma Inga", "Text": "That's my tin! Eleven years I've blamed poor Sune for that tin!" },
-      { "Speaker": "Grandma Inga", "Text": "And it was with your father the whole time. Oh, I'll never hear the end of this." },
+      { "Speaker": "Grandma Inga", "Text": "And it was with Jakob the whole time. Oh, I'll never hear the end of this." },
       {
         "Speaker": "Grandma Inga",
         "Text": "The long table... He asked if I still had the chairs from the dance hall. I said yes. Then he never spoke of it again.",
@@ -1098,7 +1119,7 @@
       { "Speaker": "Sune", "Text": "Is that... THE tin? Where did you... In your STORAGE ROOM?" },
       {
         "Speaker": "Sune",
-        "Text": "I told her! I told her I gave it to your father! Eleven years of cold looks! Over a TIN!",
+        "Text": "I told her! I told her I gave it to Jakob! Eleven years of cold looks! Over a TIN!",
         "Choices": [
           { "Text": "I'm so sorry, Sune.", "Reply": "No, no. I'm innocent. I've never been innocent before. Let me enjoy it.", "Friendship": 2 },
           { "Text": "She says sorry too.", "Reply": "In words? Out loud? ...Could you ask her to write it down?", "Friendship": 2 },
@@ -1433,6 +1454,464 @@
           { "Text": "Maybe start a choir?", "Reply": "With whom? Me and Mehmet? ...Mehmet does have a nice voice.", "Friendship": 2 }
         ]
       }
+    ]
+  },
+  {
+    "Id": "box_found",
+    "Lines": [
+      { "Speaker": "Old box", "Text": "On the top shelf, behind the light bulbs: a wooden box with six slots. There's a phone in five of them, and dust as thick as felt." },
+      { "Speaker": "Dad's note", "Text": "NOT COLLECTED. Do not sell. Do not scrap. They'll come back for them." },
+      { "Speaker": "Dad's note", "Text": "(In another ink.) They don't always come back. But somebody should." },
+      { "Speaker": "Old box", "Text": "Every phone has a ticket with a name on it. You know the names. Maybe all they need is a little help." }
+    ]
+  },
+  {
+    "Id": "ticket_kevin",
+    "Note": "Kevin's phone is on your bench. Give it back when you meet him in town.",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "KEVIN, 12 years old. Wanted to see if it floats. Cried, and then asked how long it took to sink." },
+      { "Speaker": "Dad's note", "Text": "Dried it for a month. Only the screen is gone. Put it aside until he's old enough to laugh about it." }
+    ]
+  },
+  {
+    "Id": "ticket_lisa",
+    "Note": "Lisa's phone is on your bench. Give it back when you meet her in town.",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "LISA. Said \"I'll be right back\" and held her stomach. That was the last I saw of her that year." },
+      { "Speaker": "Dad's note", "Text": "It was a boy. I never had the heart to ring her about a battery." }
+    ]
+  },
+  {
+    "Id": "ticket_ralf",
+    "Note": "Ralf's phone is on your bench. He is in his bar in the evenings.",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "RALF. Says he doesn't want it back. Says he doesn't need it. Comes in every week and asks about it." },
+      { "Speaker": "Dad's note", "Text": "Battery, and the port. I've fixed it twice in my head. Never got around to doing it for real." }
+    ]
+  },
+  {
+    "Id": "ticket_emelie",
+    "Note": "The phone is on your bench. Give it to Emelie in the cafe.",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "EMELIE'S MOTHER. Flour in the port. Flour in the speaker. Flour in my coffee." },
+      { "Speaker": "Dad's note", "Text": "She used to talk to it while she baked, and saved it all. Then she stopped baking. Keep this one safe." }
+    ]
+  },
+  {
+    "Id": "ticket_mehmet",
+    "Note": "The phone is on your bench. Give it to Mehmet when you meet him in town.",
+    "Lines": [
+      { "Speaker": "Dad's note", "Text": "MEHMET'S WIFE. Paid in advance. Said: \"Take your time, I'm not going anywhere.\"" },
+      { "Speaker": "Dad's note", "Text": "I had it ready in a week. Then I couldn't ring him. What do you say? Now it's been lying here so long that it won't start again." }
+    ]
+  },
+  {
+    "Id": "return_kevin",
+    "Customer": "Kevin",
+    "When": "Return",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "No way. NO WAY. That's my first phone! I told everybody a pike took it!" },
+      { "Speaker": "Kevin", "Text": "Wait, there's a video. ...That's me. I'm teaching a duck to do a backflip.", "Choices": [
+        { "Text": "Did the duck learn?", "Reply": "Better than me, to be honest.", "Friendship": 2 },
+        { "Text": "You haven't changed at all.", "Reply": "Thanks! ...That was a compliment, right?", "Friendship": 2 }
+      ] },
+      { "Speaker": "Kevin", "Text": "Your dad bought me an ice cream that day, and never told my mum. I thought he'd thrown this away." }
+    ]
+  },
+  {
+    "Id": "return_lisa",
+    "Customer": "Lisa",
+    "When": "Return",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "I'd forgotten all about this one! We were on our way to the hospital, and I just HAD to drop off my phone first. Who does that?" },
+      { "Speaker": "Lisa", "Text": "There's a list in here. Names. Forty-one of them. ...He was very nearly called Torsten.", "Choices": [
+        { "Text": "Torsten is a good name.", "Reply": "Don't say that when he can hear you. He'd want to swap.", "Friendship": 1 },
+        { "Text": "Show him the list some day.", "Reply": "I will. On a day when he thinks nobody was waiting for him.", "Friendship": 2 }
+      ] },
+      { "Speaker": "Lisa", "Text": "All those years in a box, and not a scratch on it. The next time he drops his, he's getting a speech." }
+    ]
+  },
+  {
+    "Id": "return_ralf",
+    "Customer": "Ralf",
+    "When": "Return",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "I told him to throw that away." },
+      { "Speaker": "Ralf", "Text": "...It starts. Look at that. There's a message in here that I never sent. To your dad." },
+      { "Speaker": "Ralf", "Text": "\"The chair by the bar is free. Nobody else gets to sit there. No need to answer.\"", "Choices": [
+        { "Text": "You could send it now.", "Reply": "After all this time? What's the worst that could happen. ...He answers?", "Friendship": 2 },
+        { "Text": "The wobbly one?", "Reply": "It isn't wobbly. It has never been wobbly. Now you know.", "Friendship": 2 }
+      ] },
+      { "Speaker": "Ralf", "Text": "Go on, get out of here, before I give you something on the house." }
+    ]
+  },
+  {
+    "Id": "return_emelie",
+    "Customer": "Emelie",
+    "When": "Return",
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "That's my mother's! I know that crack. I MADE that crack." },
+      { "Speaker": "Emelie", "Text": "There are recordings. ...That's her. She's singing! My mother is singing about cardamom!", "Choices": [
+        { "Text": "Doesn't she sing anymore?", "Reply": "She works in an office. She told me baking was just a phase. HER phase, it turns out.", "Friendship": 2 },
+        { "Text": "Is there a recipe for buns?", "Reply": "There are thirty-one! I've been guessing all this time, and she had thirty-one!", "Friendship": 2 }
+      ] },
+      { "Speaker": "Emelie", "Text": "I'm calling her tonight. No. I'm going there tonight. With buns." }
+    ]
+  },
+  {
+    "Id": "return_mehmet",
+    "Customer": "Mehmet",
+    "When": "Return",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "That's... She said it was at the repair shop. I thought she made it up, so she wouldn't have to answer." },
+      { "Speaker": "Mehmet", "Text": "There's a greeting, for when she can't come to the phone. May I?" },
+      { "Speaker": "Mehmet", "Text": "...\"It's me! I'm out! If this is Mehmet: the keys are in the fridge!\"", "Choices": [
+        { "Text": "Why the fridge?", "Reply": "I never found out. But that's where they were. Every single time.", "Friendship": 2 },
+        { "Text": "Play it again.", "Reply": "Yes. Again. And once more. And then I'll go home and look in the fridge.", "Friendship": 2 }
+      ] },
+      { "Speaker": "Mehmet", "Text": "And she had already paid? Of course she had. She always paid first, so that nobody could stop her." }
+    ]
+  },
+  {
+    "Id": "box_empty",
+    "Note": "People talk about this. You hear it in how they say hello.",
+    "Lines": [
+      { "Speaker": "Old box", "Text": "Five empty slots. There was never a phone in the sixth. Only a ticket without a name. \"Thu.\"" },
+      { "Speaker": "Dad's note", "Text": "If you can read this, the box is empty. Then you have done what I couldn't." },
+      { "Speaker": "Dad's note", "Text": "It was never the phones that were hard to fix." }
+    ]
+  },
+  {
+    "Id": "call_first",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "Hello, it's me. It's Sunday. I thought I'd see if the phone still works." },
+      { "Speaker": "Dad", "Text": "So. Is the roof still on? Does the till still stick?", "Choices": [
+        { "Text": "Everything works, Dad.", "Reply": "Everything? Then somebody has replaced the shop. ...Good. That's good.", "Friendship": 1 },
+        { "Text": "It's harder than I thought.", "Reply": "It is. It's harder than I ever told you. I should have told you.", "Friendship": 2 },
+        { "Text": "The till is the least of it.", "Reply": "Hit it on the left side. Not hard. Like you mean it, but kindly.", "Friendship": 1 }
+      ] },
+      { "Speaker": "Dad", "Text": "I'll call on Sundays, if that's all right. You don't have to answer. I'll let it ring, so you know that I'm there." }
+    ]
+  },
+  {
+    "Id": "call_inga",
+    "Requires": "inga_second_pickup",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "Has Inga been in? With the same phone? Of course with the same phone." },
+      { "Speaker": "Dad", "Text": "If you ever lower the price for her, she'll notice. You have to say it's a Tuesday price.", "Choices": [
+        { "Text": "What if it isn't Tuesday?", "Reply": "She won't check. She knows. That's how it works, the two of you both know.", "Friendship": 2 },
+        { "Text": "She pays the full price.", "Reply": "Good. She'd be insulted otherwise. ...But a bun now and then, you can accept.", "Friendship": 1 }
+      ] }
+    ]
+  },
+  {
+    "Id": "call_sune",
+    "Requires": "sune_first_meeting",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "Inga says you've been to the alley. ...How is he?" },
+      { "Speaker": "Dad", "Text": "I mean. Is he well? Does he eat?", "Choices": [
+        { "Text": "I think he misses you.", "Reply": "He said that? He'd never say that. ...Did he say that?", "Friendship": 2 },
+        { "Text": "He won't tell me what happened.", "Reply": "No. He wouldn't. He's a better man than people think. Better than I told you.", "Friendship": 1 },
+        { "Text": "He's selling umbrellas.", "Reply": "Ha! Nobody has ever bought an umbrella from that man.", "Friendship": 1 }
+      ] },
+      { "Speaker": "Dad", "Text": "Is it raining there? It's raining here. ...I'll call next Sunday." }
+    ]
+  },
+  {
+    "Id": "call_rival",
+    "Requires": "viggo_first",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "I read about it in the paper. FixItFast. There was a picture of a balloon." },
+      { "Speaker": "Dad", "Text": "Are you worried?", "Choices": [
+        { "Text": "A little.", "Reply": "I would be too. But a balloon has never remembered anybody's name.", "Friendship": 2 },
+        { "Text": "Not at all.", "Reply": "That's my line. I used it for thirty years, and it was never true.", "Friendship": 1 },
+        { "Text": "The one who runs it is nice.", "Reply": "They usually are. Be nice back. It confuses the head office.", "Friendship": 2 }
+      ] }
+    ]
+  },
+  {
+    "Id": "call_box",
+    "Requires": "box_found",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "So you found the box. I put it high up, so that I wouldn't have to look at it." },
+      { "Speaker": "Dad", "Text": "I meant to ring them. But it's hard, handing somebody a phone with a whole life in it. What if they start crying? What if I do?", "Choices": [
+        { "Text": "I'm giving them back.", "Reply": "All of them? ...Take it slowly. Some of them are heavier than they look.", "Friendship": 2 },
+        { "Text": "Then you cry. It's allowed.", "Reply": "Is it? In a shop? ...Your mother used to say that.", "Friendship": 2 }
+      ] }
+    ]
+  },
+  {
+    "Id": "call_table",
+    "Requires": "evening_call",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "I haven't stopped smiling since that evening. My neighbour asked me if I was ill." },
+      { "Speaker": "Dad", "Text": "I fell asleep with the phone on the pillow. What did Ralf's radio play at the end?", "Choices": [
+        { "Text": "Something old. You hummed along.", "Reply": "Did I? ...You could hear that?", "Friendship": 2 },
+        { "Text": "I think it was the weather report.", "Reply": "That's the best thing it plays.", "Friendship": 1 }
+      ] },
+      { "Speaker": "Dad", "Text": "Leave the chairs where people can see them. A chair is a kind of invitation." }
+    ]
+  },
+  {
+    "Id": "call_box_empty",
+    "Requires": "box_empty",
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "Empty? The whole box?" },
+      { "Speaker": "Dad", "Text": "Even Mehmet? What did he say? No, don't tell me. ...Tell me.", "Choices": [
+        { "Text": "He laughed. About a fridge.", "Reply": "The keys! She told me about the keys! Oh, that's good. That's so good.", "Friendship": 2 },
+        { "Text": "He played it three times.", "Reply": "Good. She'd have wanted five.", "Friendship": 2 }
+      ] },
+      { "Speaker": "Dad", "Text": "I should have done that. I'm glad it was you. Both of those are true." }
+    ]
+  },
+  {
+    "Id": "call_small_1",
+    "Repeat": true,
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "Nothing special. I made soup. Now there's too much soup. How do you make soup for one?" }
+    ]
+  },
+  {
+    "Id": "call_small_2",
+    "Repeat": true,
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "I'm doing the crossword. 'Holds things together', four letters. I wrote DUST. It fits." }
+    ]
+  },
+  {
+    "Id": "call_small_3",
+    "Repeat": true,
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "I walked past a repair shop today. Not as nice as yours. I looked in the window for quite a while." }
+    ]
+  },
+  {
+    "Id": "call_small_4",
+    "Repeat": true,
+    "Customer": "Dad",
+    "When": "Call",
+    "Lines": [
+      { "Speaker": "Dad", "Text": "You sound tired. Go to bed. Leave the last one on the bench, it's still broken in the morning. They always are." }
+    ]
+  },
+  {
+    "Id": "youth_1",
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Yasmin", "Text": "Is this the place? The sign says 'bring something broken'. I brought Axel." },
+      { "Speaker": "Axel", "Text": "Ha ha. I brought a toaster. Is that OK? It isn't a phone." },
+      { "Speaker": "Linnea", "Text": "I only came for the tea. What does this screw do?", "Choices": [
+        { "Text": "Turn it and find out.", "Reply": "...It came out! Is that good? It feels good.", "Friendship": 2 },
+        { "Text": "It holds everything together. Like tea.", "Reply": "OK. I like it here.", "Friendship": 2 },
+        { "Text": "Careful. Battery first, always.", "Reply": "Battery first. I'm writing it on my hand.", "Friendship": 1 }
+      ] },
+      { "Speaker": "Yasmin", "Text": "Nobody has touched their own phone for an hour. My mum won't believe it." }
+    ]
+  },
+  {
+    "Id": "youth_2",
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Axel", "Text": "The toaster works! It also does something new. We don't toast near curtains any more." },
+      { "Speaker": "Yasmin", "Text": "Can I ask something? What do you do when you've tried everything, and it still doesn't start?", "Choices": [
+        { "Text": "I put it down, and look again tomorrow.", "Reply": "That's allowed?", "Friendship": 2 },
+        { "Text": "I ask somebody.", "Reply": "You? Who do you ask?", "Friendship": 2 },
+        { "Text": "Sometimes it can't be saved.", "Reply": "OK. But you still looked. That counts.", "Friendship": 1 }
+      ] },
+      { "Speaker": "Linnea", "Text": "I took the screw home by mistake. I brought it back. I couldn't sleep." }
+    ]
+  },
+  {
+    "Id": "youth_3",
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Linnea", "Text": "This is my grandpa's phone. He doesn't use it. He just keeps it in his hand." },
+      { "Speaker": "Linnea", "Text": "I want to do it myself. But can you stand there? A bit closer. Not that close." },
+      { "Speaker": "Yasmin", "Text": "She measured everything twice. The battery was at 2.4. She didn't even look in the journal." },
+      { "Speaker": "Linnea", "Text": "It started. It STARTED. What do I do now?", "Choices": [
+        { "Text": "Now you go home and give it to him.", "Reply": "I'm going. I'm already going. Bye!", "Friendship": 2 },
+        { "Text": "Now you close it. Slowly.", "Reply": "My hands are shaking. Is that normal? ...Yours too?", "Friendship": 2 }
+      ] }
+    ]
+  },
+  {
+    "Id": "youth_4",
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Axel", "Text": "I broke one today. It was fine before I opened it." },
+      { "Speaker": "Axel", "Text": "I heard it crack. I put it back and said nothing. And then I said something anyway.", "Choices": [
+        { "Text": "I've done that too. More than once.", "Reply": "You have? What did you do?", "Friendship": 2 },
+        { "Text": "Saying it is the hard part. You did that.", "Reply": "It didn't feel hard. It felt awful.", "Friendship": 2 },
+        { "Text": "Then you know what it sounds like now.", "Reply": "Yes. I'm never going to forget it.", "Friendship": 1 }
+      ] },
+      { "Speaker": "Yasmin", "Text": "He stayed two hours extra, and fixed three others. He thinks we didn't notice." }
+    ]
+  },
+  {
+    "Id": "youth_5",
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Yasmin", "Text": "There were four new ones today. I showed them where to start. I sounded just like you." },
+      { "Speaker": "Linnea", "Text": "She did! She even sighed the same way." },
+      { "Speaker": "Yasmin", "Text": "I got a place at the technical school. I told them about this room. They asked who runs it.", "Choices": [
+        { "Text": "What did you say?", "Reply": "I said that we do.", "Friendship": 2 },
+        { "Text": "You do, mostly.", "Reply": "That's what I told them. Good that we agree.", "Friendship": 2 }
+      ] }
+    ]
+  },
+  {
+    "Id": "youth_6",
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Axel", "Text": "We made you something. It's a lamp. It's made of eleven phones, and nothing you need." },
+      { "Speaker": "Linnea", "Text": "The switch is mine. It's the screw from the first evening." },
+      { "Speaker": "Yasmin", "Text": "You said once that you look again tomorrow. So we'll come again next week. All right?", "Choices": [
+        { "Text": "All right.", "Reply": "Good. Somebody left the kettle on, by the way.", "Friendship": 2 },
+        { "Text": "You have the key.", "Reply": "Axel has the key. We should talk about that.", "Friendship": 2 }
+      ] }
+    ]
+  },
+  {
+    "Id": "youth_small_1",
+    "Repeat": true,
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Axel", "Text": "The kettle is fixed. The kettle wasn't broken. It's faster now." }
+    ]
+  },
+  {
+    "Id": "youth_small_2",
+    "Repeat": true,
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Linnea", "Text": "Today I taught somebody battery first. It's strange to know something." }
+    ]
+  },
+  {
+    "Id": "youth_small_3",
+    "Repeat": true,
+    "Customer": "Yasmin",
+    "When": "Youth",
+    "Lines": [
+      { "Speaker": "Yasmin", "Text": "Seven people, nine phones and one hair dryer. The hair dryer won." }
+    ]
+  },
+  {
+    "Id": "year_end_grandma_inga",
+    "Repeat": true,
+    "Customer": "Grandma Inga",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Grandma Inga", "Text": "Look at them all, dear. Out in the cold, and nobody wants to go in. You did some of that." }
+    ]
+  },
+  {
+    "Id": "year_end_agneta",
+    "Repeat": true,
+    "Customer": "Agneta",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "I counted. Thirty-one people. I know something about every one of them. Happy new year!" }
+    ]
+  },
+  {
+    "Id": "year_end_lisa",
+    "Repeat": true,
+    "Customer": "Lisa",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "He's allowed to stay up tonight. He's asleep on my shoulder. It's perfect." }
+    ]
+  },
+  {
+    "Id": "year_end_mehmet",
+    "Repeat": true,
+    "Customer": "Mehmet",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "I brought the good thermos. Listen how quiet the snow makes everything. Almost like music." }
+    ]
+  },
+  {
+    "Id": "year_end_kevin",
+    "Repeat": true,
+    "Customer": "Kevin",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "I'm not going out on the ice. I promised eleven people. But look at it. Look how flat it is." }
+    ]
+  },
+  {
+    "Id": "year_end_emelie",
+    "Repeat": true,
+    "Customer": "Emelie",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Emelie", "Text": "Take one, they're warm. No, take two. I've made far too many, and I'm not even sorry." }
+    ]
+  },
+  {
+    "Id": "year_end_ralf",
+    "Repeat": true,
+    "Customer": "Ralf",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "I closed the bar. First time in years. Everybody who would be in it is standing here." }
+    ]
+  },
+  {
+    "Id": "year_end_nilla",
+    "Repeat": true,
+    "Customer": "Nilla",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Nilla", "Text": "I've brought sparklers. They're old stock. Hold it far away from you. Further." }
+    ]
+  },
+  {
+    "Id": "year_end_sune",
+    "Repeat": true,
+    "Customer": "Sune",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Sune", "Text": "I was only passing by. With nine umbrellas. For the snow. ...Happy new year." }
+    ]
+  },
+  {
+    "Id": "year_end_viggo",
+    "Repeat": true,
+    "Customer": "Viggo",
+    "When": "YearEnd",
+    "Lines": [
+      { "Speaker": "Viggo", "Text": "We close at five every day. I've never seen the street at this time. It's nice. Is it always nice?" }
     ]
   }
 ]

@@ -18,6 +18,9 @@ public class DayReport
     public int AccessoriesSold { get; private set; }
     public int Profit => Earned - PartsCost - PhonesCost - AccessoriesCost;
     public int CompletedJobs { get; private set; }
+
+    /// <summary>Repairs without a wasted part or an accident.</summary>
+    public int CleanJobs { get; private set; }
     public int LostCustomers { get; private set; }
     public int TurnedAway { get; private set; }
     public int LostToRival { get; private set; }
@@ -55,8 +58,12 @@ public class DayReport
         StartingReputation, Earned, PartsCost, PhonesCost, PhonesSold, AccessoriesCost, AccessoriesSold,
         CompletedJobs, LostCustomers, TurnedAway, LostToRival, DroppedOff, MissedPickups);
 
-    internal void RecordCompleted(int price)
+    internal void RecordOrder(int pay) => Earned += pay;
+
+    internal void RecordCompleted(int price, bool isClean = true)
     {
+        if (isClean)
+            CleanJobs++;
         Earned += price;
         CompletedJobs++;
     }

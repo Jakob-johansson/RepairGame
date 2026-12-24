@@ -150,7 +150,7 @@ public class FixItFastTests
 
         CreateDay(workshop, 1).HandBackPickup();
 
-        Assert.Equal(50 + Reputation.HappyCustomerBonus + Reputation.RescueBonus, workshop.Reputation.Value);
+        Assert.Equal(50 + Reputation.HappyCustomerBonus - 1 + Reputation.RescueBonus, workshop.Reputation.Value);
     }
 
     [Fact]

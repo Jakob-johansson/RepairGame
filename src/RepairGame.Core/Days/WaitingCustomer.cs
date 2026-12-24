@@ -22,6 +22,9 @@ public class WaitingCustomer
     /// <summary>True for somebody who booked a time on the computer.</summary>
     public bool HasBooked { get; init; }
 
+    /// <summary>What they remember from the last time, or who sent them, or null.</summary>
+    public string? Greeting { get; internal set; }
+
     /// <summary>What FixItFast wants for the same repair, or null if the customer hasn't asked there.</summary>
     public int? RivalPrice { get; internal set; }
 

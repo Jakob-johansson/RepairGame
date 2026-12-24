@@ -25,8 +25,40 @@ public static class NoticeBoard
             ? new("FIXITFAST", $"Opening on {Calendar.WeekdayOf(FixItFast.OpensOnDay)}! Any repair in nine minutes. Free balloons.")
             : FixItFast.HasSale(dayNumber) ? new("FIXITFAST", "FAST THURSDAY! Even lower prices, today only. And every Thursday.")
             : Everyday[dayNumber % Everyday.Length],
-        Everyday[(dayNumber + 1) % Everyday.Length]
+        ChristmasMarket.IsSeason(dayNumber)
+            ? new("Christmas market", "On the square, mornings and evenings. Small presents for people who already have a phone.")
+            : dayNumber % 2 == 0 ? InSeason(Seasons.Of(dayNumber))[dayNumber / 2 % 3]
+            : Everyday[(dayNumber + 1) % Everyday.Length]
     ];
+
+    // Small things that happen in town, so the board is worth reading all year.
+    private static Notice[] InSeason(Season season) => season switch
+    {
+        Season.Spring =>
+        [
+            new("Spring cleaning", "The whole street is throwing things out. Please don't throw out Bengt again."),
+            new("Found", "One mitten, by the lake. Looking for the other one, and for the owner. In that order."),
+            new("The ducks are back", "They remember who fed them. Walk calmly.")
+        ],
+        Season.Summer =>
+        [
+            new("Music in the park", "Kevin and a guitar, as soon as he has learned the second chord."),
+            new("Lost", "A phone, on the beach. Call it, and dig where it buzzes."),
+            new("New at the cafe", "Iced coffee. It's coffee that has been forgotten, but on purpose.")
+        ],
+        Season.Autumn =>
+        [
+            new("The pumpkin contest", "Closed. Everybody lost to Nils, again. He won't say what he waters them with."),
+            new("Umbrellas", "Found: nine. Sune says they aren't his. He counted them twice."),
+            new("Leaves", "Free. Take as many as you want. Please.")
+        ],
+        _ =>
+        [
+            new("Ice on the lake", "Not yet. We'll tell you. No, Kevin, not yet."),
+            new("Sand for the pavement", "Take a bucket by the bus stop. Your screen will thank you."),
+            new("Choir practice", "Every evening, whether you like it or not.")
+        ]
+    };
 }
 
 /// <summary>Sune's little shop in the alley. The umbrellas are only a front.</summary>

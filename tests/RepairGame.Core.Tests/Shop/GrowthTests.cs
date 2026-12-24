@@ -18,7 +18,7 @@ public class GrowthTests
     private const int Sunday = 7;
     private const int Monday = 8;
 
-    private static Workshop CreateWorkshop(int money = 50000, int reputation = 100) =>
+    private static Workshop CreateWorkshop(int money = 120000, int reputation = 100) =>
         new(new Wallet(money), PriceList.Default(), new Reputation(reputation));
 
     private static WorkDay CreateDay(int number, Workshop workshop, int seed = 1)
@@ -120,6 +120,8 @@ public class GrowthTests
     public void EveryUpgrade_CanBeBoughtInTheEnd()
     {
         var workshop = CreateWorkshop();
+
+        workshop.Wallet.Earn(200_000);   // for the youth workshop
 
         foreach (var _ in UpgradeCatalog.All)
             foreach (var upgrade in UpgradeCatalog.All.Where(u => workshop.CanBuy(u.Type)))
@@ -233,7 +235,7 @@ public class GrowthTests
         Assert.True(workshop.Inventory.Has(part));
         Assert.True(workshop.GetDealerPrice(part) > workshop.GetPartCost(part.Model, part.Component));
         Assert.Equal(workshop.GetDealerPrice(part), day.Report.PartsCost);
-        Assert.Equal(50000 - workshop.GetDealerPrice(part), workshop.Wallet.Balance);
+        Assert.Equal(120000 - workshop.GetDealerPrice(part), workshop.Wallet.Balance);
     }
 
     // --- Errands ---

@@ -78,7 +78,7 @@ public static class LongTable
         var thanks = new LongTableThanks(
             guests.Count * ReputationPerGuest, guests.Count * TipsPerGuest, IsFriendHere("Emelie"), IsFriendHere("Nilla"));
 
-        workshop.Reputation.RecordLongTable(thanks.Reputation);
+        workshop.Reputation.RecordGoodDeed(thanks.Reputation);
         workshop.Wallet.Earn(thanks.Tips);
 
         if (thanks.Coffee)

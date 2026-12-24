@@ -12,5 +12,10 @@ public enum UpgradeType
     MarketStall,
     Expansion,
     GrandShop,
-    BookingPage
+    BookingPage,
+    SmartMeter,
+    AppScanner,
+    YouthRoom,
+    YouthTools,
+    YouthDoors
 }

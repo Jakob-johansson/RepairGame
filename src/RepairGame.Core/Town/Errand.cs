@@ -12,7 +12,7 @@ public record Errand(
 {
     public DeviceModel Model => DeviceCatalog.Get(ModelId);
 
-    public bool Fits(OwnPhone phone) => phone.Device.Model.Id == ModelId && phone.Device.IsWorking;
+    public bool Fits(OwnPhone phone) => phone.Device.Model.Id == ModelId && phone.Device.IsWorking && phone.MemoryId is null;
 }
 
 /// <summary>The small jobs on the notice board. They come one at a time, in this order, without a deadline.</summary>
