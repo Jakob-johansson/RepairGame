@@ -26,8 +26,8 @@ public partial class GameHud: CanvasLayer
             AddChild(UiFactory.CreateRect(new Vector2(0, BottomBarTop), new Vector2(1152, 88), dark));
         }
 
-        var header = new HBoxContainer { Position = new Vector2(40, 24) };
-        header.AddThemeConstantOverride("separation", 32);
+        var header = new HBoxContainer { Position = new Vector2(40, 20) };
+        header.AddThemeConstantOverride("separation", 24);
         AddChild(header);
 
         _dayLabel = UiFactory.CreateLabel(fontSize: 18);
@@ -40,6 +40,10 @@ public partial class GameHud: CanvasLayer
 
         _stars = new StarRating();
         header.AddChild(_stars);
+
+        var notesButton = new Button { Text = "Notes (N)", FocusMode = Control.FocusModeEnum.None };
+        notesButton.Pressed += () => GameSession.Instance.OpenNotes();
+        header.AddChild(notesButton);
 
         _hintLabel = UiFactory.CreateLabel();
         _hintLabel.Position = new Vector2(40, 564);

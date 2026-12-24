@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using RepairGame.Core.Accessories;
 using RepairGame.Core.Days;
+using RepairGame.Core.Jobs;
 using RepairGame.Core.Town;
 
 public partial class CounterPanel : PanelContainer
@@ -29,7 +30,12 @@ public partial class CounterPanel : PanelContainer
     private Button _fixNowButton = null!;
     private Button _twoHoursButton = null!;
     private Button _beforeClosingButton = null!;
-    private Button _tomorrowButton = null!;
+    private Button _laterButton = null!;
+    private Button _earlierDayButton = null!;
+    private Button _laterDayButton = null!;
+    private Button _dayOffButton = null!;
+    private int _laterIndex;
+    private WaitingCustomer? _shownCustomer;
     private Button _turnAwayButton = null!;
     private Button _sellButton = null!;
     private Button _matchButton = null!;
@@ -57,7 +63,9 @@ public partial class CounterPanel : PanelContainer
         _nextLabel = CreateWrappedLabel();
         content.AddChild(_nextLabel);
 
-        _openShopButton = AddButton(CreateRow(content), "Open the shop", () => OpenShopPressed?.Invoke());
+        var morningRow = CreateRow(content);
+        _openShopButton = AddButton(morningRow, "", () => OpenShopPressed?.Invoke());
+        _dayOffButton = AddButton(morningRow, "", OnDayOff);
 
         var pickupRow = CreateRow(content);
         _handBackButton = AddButton(pickupRow, "", OnHandBackPickup);
@@ -67,7 +75,13 @@ public partial class CounterPanel : PanelContainer
         _fixNowButton = AddButton(newJobRow, "Fix it now", OnFixNow);
         _twoHoursButton = AddButton(newJobRow, "", () => OnDropOff(PickupPromise.InTwoHours));
         _beforeClosingButton = AddButton(newJobRow, "", () => OnDropOff(PickupPromise.BeforeClosing));
-        _tomorrowButton = AddButton(newJobRow, "", () => OnDropOff(PickupPromise.Tomorrow));
+
+        // The arrows choose a day later in the week.
+        var laterRow = CreateRow(content);
+        _earlierDayButton = AddButton(laterRow, " < ", () => _laterIndex--);
+        _laterButton = AddButton(laterRow, "", OnDropOffLater);
+        _laterButton.CustomMinimumSize = new Vector2(250, 0);
+        _laterDayButton = AddButton(laterRow, " > ", () => _laterIndex++);
 
         var haggleRow = CreateRow(content);
         _matchButton = AddButton(haggleRow, "", OnMatchPrice);
@@ -204,12 +218,15 @@ public partial class CounterPanel : PanelContainer
         _fixNowButton.Visible = newJob is { IsQuickFix: true };
         _twoHoursButton.Visible = showPromises;
         _beforeClosingButton.Visible = showPromises;
-        _tomorrowButton.Visible = showPromises;
+        _laterButton.Visible = showPromises;
+        _earlierDayButton.Visible = showPromises;
+        _laterDayButton.Visible = showPromises;
         _turnAwayButton.Visible = newJob is not null;
         _sellButton.Visible = next is { IsBuying: true };
         _matchButton.Visible = day.IsHaggling;
         _convinceButton.Visible = day.IsHaggling;
         _openShopButton.Visible = !day.HasOpened;
+        _dayOffButton.Visible = !day.HasOpened && day.CanTakeOff(day.DayNumber);
         _nextTitle.Visible = day.HasOpened;
         _nextLabel.Visible = true;
 
@@ -219,7 +236,7 @@ public partial class CounterPanel : PanelContainer
             foreach (var control in new Control[]
                      {
                          _nextTitle, _nextLabel, _handBackButton, _notReadyButton, _fixNowButton, _twoHoursButton,
-                         _beforeClosingButton, _tomorrowButton, _turnAwayButton, _sellButton,
+                         _beforeClosingButton, _laterButton, _earlierDayButton, _laterDayButton, _turnAwayButton, _sellButton,
                          _matchButton, _convinceButton
                      })
                 control.Visible = false;
@@ -228,7 +245,15 @@ public partial class CounterPanel : PanelContainer
 
         if (!day.HasOpened)
         {
-            _nextLabel.Text = "The sign on the door says CLOSED. Time stands still until you open, so get ready in peace.";
+            var promised = day.CountPromised(day.DayNumber);
+            _openShopButton.Text = day.IsDayOff ? "Open anyway" : "Open the shop";
+            _dayOffButton.Text = "Take the day off";
+            _nextLabel.Text = day.IsDayOff
+                ? "It's your day off. Rest in bed when you want it to be evening."
+                : "The sign on the door says CLOSED. Time stands still until you open, so get ready in peace."
+                    + (promised > 0 && day.CanTakeOff(day.DayNumber)
+                        ? $"\n\n{promised} customer(s) are promised something today. They would have to come another day, and like you a little less."
+                        : "");
             return;
         }
 
@@ -282,7 +307,7 @@ public partial class CounterPanel : PanelContainer
 
         UpdatePromise(day, _twoHoursButton, PickupPromise.InTwoHours, "In 2 h");
         UpdatePromise(day, _beforeClosingButton, PickupPromise.BeforeClosing, "Today");
-        UpdatePromise(day, _tomorrowButton, PickupPromise.Tomorrow, "Tomorrow");
+        UpdateLater(day, next);
     }
 
     private static void UpdatePromise(WorkDay day, Button button, PickupPromise promise, string label)
@@ -293,13 +318,23 @@ public partial class CounterPanel : PanelContainer
         button.Disabled = !day.CanAcceptDropOff(promise);
     }
 
-    private static void ShowPromise(WorkDay day, Button button, PickupPromise promise, string label)
+    private void UpdateLater(WorkDay day, WaitingCustomer customer)
     {
-        var (_, minute) = day.GetPickupTime(promise);
+        if (customer != _shownCustomer)
+        {
+            _shownCustomer = customer;
+            _laterIndex = 0;
+        }
 
-        button.Visible = true;
-        button.Text = $"{label} ({GameTime.Format(minute)})";
-        button.Disabled = !day.CanAcceptDropOff(promise);
+        var days = day.LaterDays;
+        _laterIndex = Mathf.Clamp(_laterIndex, 0, days.Count - 1);
+        var price = day.PriceFor(customer.Job, days[_laterIndex]);
+
+        _laterButton.Text = $"{Calendar.Describe(days[_laterIndex], day.DayNumber)} ({GameTime.Format(WorkDay.TomorrowPickupTime)})"
+            + (price < customer.Job.Price ? $" for {price} kr" : "");
+        _laterButton.Disabled = !day.CanAcceptDropOffUntil(days[_laterIndex]);
+        _earlierDayButton.Disabled = _laterIndex == 0;
+        _laterDayButton.Disabled = _laterIndex == days.Count - 1;
     }
 
     private static string DescribeChance(double chance) => chance switch
@@ -336,14 +371,24 @@ public partial class CounterPanel : PanelContainer
     private void OnDropOff(PickupPromise promise)
     {
         var customer = _day!.NextCustomer!;
-        var droppedOff = _day.AcceptDropOff(promise);
+        ReportDropOff(customer, _day.AcceptDropOff(promise));
+    }
 
-        var when = droppedOff.PickupDay == _day.DayNumber
-            ? $"today at {GameTime.Format(droppedOff.PickupMinute)}"
-            : $"tomorrow at {GameTime.Format(droppedOff.PickupMinute)}";
+    private void OnDropOffLater()
+    {
+        var customer = _day!.NextCustomer!;
+        ReportDropOff(customer, _day.AcceptDropOffUntil(_day.LaterDays[_laterIndex]));
+    }
 
+    private void ReportDropOff(WaitingCustomer customer, DroppedOffJob droppedOff) =>
         CustomerServed?.Invoke(customer, true,
-            $"{customer.Job.CustomerName} left their {customer.Job.Device.Model.Name}. Pickup {when}.");
+            $"{customer.Job.CustomerName} left their {customer.Job.Device.Model.Name}. "
+            + $"Pickup: {Calendar.Describe(droppedOff.PickupDay, _day!.DayNumber)} at {GameTime.Format(droppedOff.PickupMinute)}.");
+
+    private void OnDayOff()
+    {
+        _day!.TakeOff(_day.DayNumber);
+        GameSession.Instance.Message = "You leave the sign on CLOSED. A day off!";
     }
 
     private void OnSuggest(AccessoryInfo accessory)
@@ -384,7 +429,7 @@ public partial class CounterPanel : PanelContainer
         _day.ExplainNotReady();
 
         CustomerServed?.Invoke(customer, false, firstMiss
-            ? $"{customer.Job.CustomerName} will come back tomorrow. Not happy about it."
+            ? $"{customer.Job.CustomerName} will come back on the next open day. Not happy about it."
             : $"{customer.Job.CustomerName} took their {customer.Job.Device.Model.Name} back, furious.");
     }
 

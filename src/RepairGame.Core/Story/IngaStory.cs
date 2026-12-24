@@ -42,7 +42,7 @@ public static class IngaStory
     public static bool IsInTown(WorkDay day, Workshop workshop, IReadOnlySet<string> seenDialogues) =>
         seenDialogues.Contains(FirstVisitDialogue)
         && (TownHours.IsEvening(day)
-            || TownHours.IsMorning(day) && !ShouldVisit(workshop, day.DayNumber, seenDialogues));
+            || TownHours.IsMorning(day) && (day.IsDayOff || !ShouldVisit(workshop, day.DayNumber, seenDialogues)));
 
     /// <summary>Always the same old phone, but a new problem each time.</summary>
     public static RepairJob CreateJob(PriceList priceList, double priceMultiplier, IReadOnlySet<string> seenDialogues)

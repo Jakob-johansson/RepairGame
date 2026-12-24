@@ -51,7 +51,12 @@ public static class SaveGameMapper
                 b.Job.CustomerName, b.Job.Complaint, b.Job.Price, b.Day, b.Minute, b.IsAccepted, ToSaved(b.Job.Device)))
             .ToList(),
         workshop.Biscuit.LastPettedDay,
-        LongTableDay: workshop.LongTableDay);
+        LongTableDay: workshop.LongTableDay,
+        DaysOff: workshop.DaysOff.All.ToList(),
+        NotedParts: workshop.Notes.Parts.Select(p => new SavedPart(p.Key.ModelId, p.Key.Component, p.Value)).ToList(),
+        Notes: workshop.Notes.Texts.ToList(),
+        Tray: workshop.Tray.Select(p => new SavedPart(p.ModelId, p.Component, 1)).ToList(),
+        ScrapParts: workshop.ScrapParts);
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -114,6 +119,16 @@ public static class SaveGameMapper
             workshop.Bookings.Add(new Booking(
                 new RepairJob(saved.CustomerName, saved.Complaint, FromSaved(saved.Device), saved.Price),
                 saved.Day, saved.Minute, saved.IsAccepted));
+
+        foreach (var day in save.DaysOff ?? [])
+            workshop.DaysOff.Add(day);
+        foreach (var part in save.NotedParts ?? [])
+            workshop.Notes.AddPart(new PartKey(part.ModelId, part.Component), part.Quantity);
+        foreach (var text in save.Notes ?? [])
+            workshop.Notes.AddText(text);
+
+        workshop.RestoreTray((save.Tray ?? []).Select(p => new PartKey(p.ModelId, p.Component)));
+        workshop.ScrapParts = save.ScrapParts;
 
         workshop.RestoreErrands(save.ActiveErrand, save.CompletedErrands ?? []);
 

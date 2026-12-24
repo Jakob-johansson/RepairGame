@@ -71,10 +71,11 @@ public partial class WorkDay
         Report = new DayReport(dayNumber, workshop.Reputation);
         DeliveredThisMorning = workshop.DeliverPendingOrders();
         workshop.Accessories.Deliver();
+        workshop.DaysOff.RemoveBefore(dayNumber);
 
         _workshop.Reputation.RecordCustomersSentHome(_workshop.Bookings.RemoveOld(dayNumber));
         if (_workshop.Upgrades.Has(UpgradeType.BookingPage))
-            _workshop.Bookings.AddRequests(dayNumber, () => GenerateJob(Booking.PriceMultiplier), random);
+            _workshop.Bookings.AddRequests(dayNumber, () => GenerateJob(Booking.PriceMultiplier), random, workshop.DaysOff);
     }
 
     /// <summary>Opens the shop and lets the first customers in.</summary>
@@ -83,6 +84,9 @@ public partial class WorkDay
     {
         if (HasOpened)
             throw new InvalidOperationException("The shop has already opened today.");
+
+        if (IsDayOff)
+            throw new InvalidOperationException("It's a day off. Cancel it first.");
 
         HasOpened = true;
         ServesCoffee = _workshop.HasCoffee;
@@ -137,14 +141,13 @@ public partial class WorkDay
     {
         PickupPromise.InTwoHours => (DayNumber, CurrentTime + TwoHours),
         PickupPromise.BeforeClosing => (DayNumber, BeforeClosingPickupTime),
-        _ => (DayNumber + 1, TomorrowPickupTime)
+        _ => (_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime)
     };
 
-    public bool CanAcceptDropOff(PickupPromise promise) =>
-        NextCustomer is { HasNewJob: true } customer
-        && !customer.Job.IsQuickFix
-        && customer.RivalPrice is null
-        && IsPromiseAvailable(promise);
+    private bool CanTakeInRepair =>
+        NextCustomer is { HasNewJob: true, RivalPrice: null } customer && !customer.Job.IsQuickFix;
+
+    public bool CanAcceptDropOff(PickupPromise promise) => CanTakeInRepair && IsPromiseAvailable(promise);
 
     public DroppedOffJob AcceptDropOff(PickupPromise promise)
     {
@@ -259,7 +262,7 @@ public partial class WorkDay
         if (pickup.MissedPickups == 0)
         {
             pickup.RecordMissedPickup();
-            pickup.Reschedule(DayNumber + 1, TomorrowPickupTime);
+            pickup.Reschedule(_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime);
             _workshop.Reputation.RecordMissedPickup();
         }
         else
@@ -404,6 +407,21 @@ public partial class WorkDay
 
         Report.RecordPartsOrdered(_workshop.GetDealerPrice(part));
         _workshop.BuyFromDealer(part);
+        _workshop.Notes.RemovePart(part);
+    }
+
+    public bool CanSellScrap => PartsDealer.IsOpen(this) && _workshop.ScrapParts > 0;
+
+    /// <summary>Nilla buys everything in the box of old parts.</summary>
+    /// <returns>What she paid.</returns>
+    public int SellScrap()
+    {
+        if (!CanSellScrap)
+            throw new InvalidOperationException("There is nothing to sell, or nobody to sell it to.");
+
+        var price = _workshop.SellScrap();
+        Report.RecordScrapSold(price);
+        return price;
     }
 
     // --- Bench and parts ---
@@ -420,6 +438,7 @@ public partial class WorkDay
     {
         var order = _workshop.OrderParts(part, quantity);
         Report.RecordPartsOrdered(order.Cost);
+        _workshop.Notes.RemovePart(part, quantity);
         return order;
     }
 
@@ -557,7 +576,7 @@ public partial class WorkDay
         foreach (var customer in leaving)
         {
             _queue.Remove(customer);
-            customer.Pickup?.Reschedule(DayNumber + 1, TomorrowPickupTime);
+            customer.Pickup?.Reschedule(_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime);
         }
 
         Report.RecordLost(leaving.Count);

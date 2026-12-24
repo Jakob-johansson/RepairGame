@@ -67,6 +67,8 @@ public class DayReport
         PhonesSold++;
     }
 
+    internal void RecordScrapSold(int price) => Earned += price;
+
     internal void RecordAccessorySold(int price)
     {
         Earned += price;

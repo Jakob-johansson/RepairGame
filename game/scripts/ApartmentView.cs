@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using RepairGame.Core.Story;
 
@@ -172,6 +173,12 @@ public partial class ApartmentView : Node2D
 
 	private void GoToBed()
 	{
+		if (Session.Day.CanRest)
+		{
+			Session.RestUntilEvening();
+			return;
+		}
+
 		if (!Session.Day.IsOver)
 		{
 			Session.Message = Session.Day.HasOpened
@@ -217,8 +224,11 @@ public partial class ApartmentView : Node2D
 	{
 		var day = Session.Day;
 
-		return day.IsOver ? "It's late. Press E at the bed to sleep."
+		return day.IsOver ? Session.Workshop.RepairShelf.Any(d => !d.Job.Device.IsWorking)
+				? "It's late. Sleep, or go down and work a little more at the bench."
+				: "It's late. Press E at the bed to sleep."
 			: Session.NotebookPagesRead < UnlockedPages ? "Dad's notebook has a page you haven't read."
+			: day.IsDayOff ? "Your day off! Go out, fix things in peace, or rest in bed until the evening."
 			: !day.HasOpened ? "Take the stairs down and open the shop when you're ready."
 			: day.NextCustomer is not null ? "Customers are waiting downstairs!"
 			: "Take the stairs down to the shop.";

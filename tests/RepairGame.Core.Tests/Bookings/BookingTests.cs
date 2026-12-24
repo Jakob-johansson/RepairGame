@@ -45,7 +45,7 @@ public class BookingTests
     }
 
     [Fact]
-    public void Requests_AreForTheNextTwoDays_AndNeverQuickFixes()
+    public void Requests_AreForTheDaysAhead_AndNeverQuickFixes()
     {
         for (var seed = 0; seed < 100; seed++)
         {
@@ -56,7 +56,7 @@ public class BookingTests
             Assert.InRange(requests.Count, 1, 2);
             Assert.All(requests, b =>
             {
-                Assert.InRange(b.Day, 5, 6);
+                Assert.InRange(b.Day, 5, 9);
                 Assert.InRange(b.Minute, 10 * 60, 15 * 60);
                 Assert.False(b.Job.IsQuickFix);
             });

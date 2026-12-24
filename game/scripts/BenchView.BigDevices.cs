@@ -67,22 +67,32 @@ public partial class BenchView
 		var name = $"{prefix}_{type.ToString().ToLowerInvariant()}";
 		var draw = PartArt(type);
 		var assembly = Device.Assembly;
+		var component = Device.GetComponent(type);
 
 		if (assembly.IsInstalled(type))
 		{
 			var isConnected = assembly.IsConnected(type);
 			var area = AddArt(part.Slot, name, draw, type);
-			area.TooltipText = $"{type}{(isConnected ? "" : " (unplugged)")}{(Device.GetComponent(type).IsReplaced ? " NEW" : "")}";
+			area.TooltipText = $"{type}{(isConnected ? "" : " (unplugged)")}{(component.IsReplaced ? " NEW" : "")}";
 			if (!isConnected)
 				area.Modulate = new Color(1, 1, 1, 0.6f);
+			if (!assembly.IsShieldOn)
+				AddMark(component, area.Position + MarkOffset);
 			return;
 		}
 
 		var empty = AddArt(part.Slot, $"{prefix}_empty_{type.ToString().ToLowerInvariant()}", (c, w, h) => c.Inset(0, 0, w, h, "#1c1f26"), type);
 		empty.TooltipText = $"{type} (empty)";
 
-		if (part.Parking is { } parking)
-			AddArt(new Rect2(parking, part.Slot.Size), name, draw, target: null).MouseFilter = Control.MouseFilterEnum.Ignore;
+		AddGlow(type, new Rect2(empty.Position, empty.Size));
+
+		// Screens and keyboards are too big for a spot of their own, so they are only shown as taken out.
+		var old = AddArt(new Rect2(part.Parking ?? part.Slot.Position, part.Slot.Size), name, draw, target: null);
+		old.MouseFilter = Control.MouseFilterEnum.Ignore;
+		old.Modulate = MarkOf(component) == PartMark.Broken ? BrokenTint : Colors.White;
+		if (part.Parking is null)
+			old.Modulate = new Color(old.Modulate, 0.3f);
+		AddMark(component, old.Position + MarkOffset, isOut: true);
 	}
 
 	private void DrawClosedTablet()

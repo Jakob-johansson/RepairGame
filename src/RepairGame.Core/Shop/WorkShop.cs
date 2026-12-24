@@ -1,5 +1,6 @@
 using RepairGame.Core.Accessories;
 using RepairGame.Core.Bookings;
+using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
@@ -28,6 +29,8 @@ public class Workshop
     public Relationships Relationships { get; } = new();
     public Biscuit Biscuit { get; } = new();
     public BookingCalendar Bookings { get; } = new();
+    public DaysOff DaysOff { get; } = new();
+    public ShopNotes Notes { get; } = new();
     public AccessoryShelf Accessories { get; internal set; } = AccessoryShelf.StartingStock();
 
     /// <summary>A thermos from the cafe, for the customers on the next day the shop opens.</summary>
@@ -176,17 +179,61 @@ public class Workshop
 
     // --- Repairs ---
 
+    /// <summary>How many new parts fit on the tray at the bench.</summary>
+    public const int TraySize = 3;
+
+    private readonly List<PartKey> _tray = new();
+
+    /// <summary>New parts the player has fetched from the shelf. Only these can be put into a device.</summary>
+    public IReadOnlyList<PartKey> Tray => _tray;
+
+    /// <summary>Old parts that have been swapped out. Nilla buys them.</summary>
+    public int ScrapParts { get; internal set; }
+
+    public bool CanFetch(PartKey part) => _tray.Count < TraySize && Inventory.Has(part);
+
+    public void Fetch(PartKey part)
+    {
+        if (!CanFetch(part))
+            throw new InvalidOperationException("The tray is full, or there is no such part on the shelf.");
+
+        Inventory.Take(part);
+        _tray.Add(part);
+    }
+
+    /// <summary>Puts a part from the tray back on the shelf.</summary>
+    public void PutBack(PartKey part)
+    {
+        if (!_tray.Remove(part))
+            throw new InvalidOperationException("That part is not on the tray.");
+
+        Inventory.Add(part, 1);
+    }
+
+    internal void RestoreTray(IEnumerable<PartKey> parts) => _tray.AddRange(parts);
+
+    internal int SellScrap()
+    {
+        var price = ScrapParts * PartsDealer.ScrapPrice;
+        ScrapParts = 0;
+        Wallet.Earn(price);
+        return price;
+    }
+
     public bool CanReplace(RepairJob job, ComponentType type) =>
         !job.Device.GetComponent(type).IsReplaced
-        && Inventory.Has(PartKey.For(job.Device.Model, type));
+        && _tray.Contains(PartKey.For(job.Device.Model, type));
 
     public void ReplaceComponent(RepairJob job, ComponentType type)
     {
         if (job.Device.GetComponent(type).IsReplaced)
             throw new InvalidOperationException($"{type} has already been replaced.");
 
-        Inventory.Take(PartKey.For(job.Device.Model, type));
+        if (!_tray.Remove(PartKey.For(job.Device.Model, type)))
+            throw new InvalidOperationException($"There is no new {type} on the tray.");
+
         job.Device.ReplaceComponent(type);
+        ScrapParts++;
     }
 
     public void CompleteJob(RepairJob job)

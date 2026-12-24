@@ -4,12 +4,15 @@ namespace RepairGame.Core.Repairs;
 
 /// <param name="Tool">The tool to use, or null when no tool helps.</param>
 /// <param name="Target">The part to use it on, or null for the case.</param>
-public record RepairStep(string Text, Tool? Tool = null, ComponentType? Target = null);
+/// <param name="Fetch">A new part to fetch from the shelf before anything else, or null.</param>
+public record RepairStep(string Text, Tool? Tool = null, ComponentType? Target = null, ComponentType? Fetch = null);
 
 /// <summary>Finds the next safe step of a repair by looking at the device as it is right now.</summary>
 public static class RepairGuide
 {
-    public static RepairStep NextStep(Device device, Func<ComponentType, bool> hasPart)
+    /// <param name="hasPart">Whether there is a new part on the shelf.</param>
+    /// <param name="hasFetched">Whether there is one on the tray at the bench.</param>
+    public static RepairStep NextStep(Device device, Func<ComponentType, bool> hasPart, Func<ComponentType, bool> hasFetched)
     {
         if (device.IsWorking)
             return new RepairStep("Done! It's ready for pickup.");
@@ -39,7 +42,7 @@ public static class RepairGuide
 
         var part = broken[0].Type;
 
-        if (!hasPart(part))
+        if (!hasPart(part) && !hasFetched(part))
             return new RepairStep($"No spare {Name(part)}. Order one at the computer in the shop.");
 
         if (part != ComponentType.Battery && assembly.IsConnected(ComponentType.Battery))
@@ -48,8 +51,11 @@ public static class RepairGuide
         if (assembly.IsConnected(part))
             return new RepairStep($"Unplug the {Name(part)}.", Tool.Spudger, part);
 
-        return assembly.IsInstalled(part)
-            ? new RepairStep($"Lift out the broken {Name(part)}.", Tool.Tweezers, part)
+        if (assembly.IsInstalled(part))
+            return new RepairStep($"Lift out the broken {Name(part)}.", Tool.Tweezers, part);
+
+        return !hasFetched(part)
+            ? new RepairStep($"Press A to go to the shelf, and click a new {Name(part)} to bring it.", Fetch: part)
             : new RepairStep($"Put in the new {Name(part)}. Click the empty spot.", Tool.Tweezers, part);
     }
 

@@ -9,7 +9,7 @@ public class Booking
     public const double PriceMultiplier = 1.1;
 
     public RepairJob Job { get; }
-    public int Day { get; }
+    public int Day { get; internal set; }
     public int Minute { get; }
 
     /// <summary>False while the request still waits for an answer.</summary>

@@ -60,6 +60,7 @@ public partial class GameSession : Node
     private int _lastBalance;
 
     public SoundPlayer Sounds { get; } = new();
+    public NotesPanel Notes { get; } = new();
 
     public Workshop Workshop { get; private set; } = null!;
     public WorkDay Day { get; private set; } = null!;
@@ -76,6 +77,9 @@ public partial class GameSession : Node
 
     /// <summary>Dad's repair tips.</summary>
     public IReadOnlyList<JournalPage> Journal { get; private set; } = [];
+
+    /// <summary>The day whose summary has already been shown, so it only comes up by itself once.</summary>
+    public int SummarySeenOnDay { get; set; }
 
     /// <summary>What the tutorial wants the player to do next, or null.</summary>
     public string? Goal => Tutorial.NextGoal(Day, Workshop, NotebookPagesRead, SeenDialogues);
@@ -114,6 +118,7 @@ public partial class GameSession : Node
 
         BuildFade();
         AddChild(Sounds);
+        AddChild(Notes);
         AddChild(_menu);
 
         // The game is loaded before the title screen, which shows the day. Any scene can also be started on its own from Godot.
@@ -190,6 +195,7 @@ public partial class GameSession : Node
         SeenDialogues.Clear();
         SelectedBenchJob = null;
         LastTalkedTo = null;
+        SummarySeenOnDay = 0;
         _lastBalance = Workshop.Wallet.Balance;
         _continueScene = ApartmentScene;
         StartNextDay();
@@ -201,10 +207,22 @@ public partial class GameSession : Node
             (GetTree().CurrentScene as TitleView)?.RefreshSettings();
         else if (@event.IsActionPressed("cancel") && !IsAtTitle && !IsTransitioning)
             _menu.Open();
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.N })
+            OpenNotes();
         else
             return;
 
         GetViewport().SetInputAsHandled();
+    }
+
+    public void OpenNotes()
+    {
+        // Not in the middle of a conversation, or on the title screen.
+        if (IsAtTitle || IsTransitioning || IsClockPaused)
+            return;
+
+        var job = GetTree().CurrentScene is BenchView ? SelectedBenchJob : Day.NextCustomer?.Job ?? SelectedBenchJob;
+        Notes.Open(job?.Device.Model);
     }
 
     /// <summary>The keys that work everywhere: F2, F11 and M.</summary>
@@ -287,6 +305,7 @@ public partial class GameSession : Node
             : DayNumber == MarketDistrict.OpensOnDay ? $"Good morning! The road to the market square is open. {DescribeDeliveries()}"
             : DayNumber == FixItFast.BuildsFromDay ? $"Good morning! Somebody is hammering at the end of the street. {DescribeDeliveries()}"
             : DayNumber == FixItFast.OpensOnDay ? $"Good morning! A trumpet woke you up. FixItFast opens today, at the end of the street. {DescribeDeliveries()}"
+            : Day.IsDayOff ? $"Good morning! It's your day off. The sign stays on CLOSED. {DescribeDeliveries()}"
             : FixItFast.HasSale(DayNumber) && !FixItFast.HasTruce(Workshop) ? $"Good morning! It's Fast Thursday at FixItFast, so more people will compare prices. {DescribeDeliveries()}"
             : Weather.IsRainy(DayNumber) ? $"Good morning! It's raining, so it will be a slow day. {DescribeDeliveries()}"
             : $"Good morning! {DescribeDeliveries()}";
@@ -309,6 +328,9 @@ public partial class GameSession : Node
     /// <summary>Turns the sign on the door. From now on time passes and customers come in.</summary>
     public void OpenShop()
     {
+        if (Day.IsDayOff)
+            Day.CancelDayOff(DayNumber);
+
         var ingasJob = IngaStory.ShouldVisit(Workshop, DayNumber, SeenDialogues)
             ? IngaStory.CreateJob(_priceList, Workshop.PriceMultiplier, SeenDialogues)
             : null;
@@ -335,6 +357,26 @@ public partial class GameSession : Node
         tween.TweenProperty(_fade, "modulate:a", 1f, SleepFadeSeconds);
         tween.TweenCallback(Callable.From(SaveAndStartNextDay));
         tween.TweenInterval(0.5f);
+        tween.TweenProperty(_fade, "modulate:a", 0f, SleepFadeSeconds);
+        tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
+    }
+
+    /// <summary>Fades to black and back, and then it's evening on a day off.</summary>
+    public void RestUntilEvening()
+    {
+        if (IsTransitioning || !Day.CanRest)
+            return;
+
+        IsTransitioning = true;
+
+        var tween = CreateTween();
+        tween.TweenProperty(_fade, "modulate:a", 1f, SleepFadeSeconds);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            Day.RestUntilEvening();
+            Message = "You wake up with a book on your face. It's five o'clock, and the evening is all yours.";
+        }));
+        tween.TweenInterval(0.3f);
         tween.TweenProperty(_fade, "modulate:a", 0f, SleepFadeSeconds);
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
     }

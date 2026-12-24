@@ -29,7 +29,6 @@ public partial class ShopView : Node2D
     private RoomWindow _window = null!;
     private Node2D _windowPhones = null!;
     private string? _shownPhones;
-    private bool _summarySeen;
     private CustomerNpc? _counterNpc;
     private PlayerCharacter _player = null!;
     private GameHud _hud = null!;
@@ -66,8 +65,9 @@ public partial class ShopView : Node2D
         };
         _player.Position = new Vector2(startX, FloorY);
 
-        // Coming back from an evening in town, the player has already read the summary.
-        _summarySeen = Session.ArrivalPoint == GameSession.FromTown;
+        // Coming back from an evening in town, the player has already read the summary. A day off has nothing to sum up.
+        if (Session.Day.IsDayOff || Session.Day.IsOver && Session.ArrivalPoint == GameSession.FromTown)
+            Session.SummarySeenOnDay = Session.DayNumber;
 
         SyncCustomers(placeInstantly: true);
         _hud.Refresh(BuildHint());
@@ -85,7 +85,7 @@ public partial class ShopView : Node2D
         _window.IsNight = Session.Day.IsOver;
         RefreshWindowPhones();
 
-        if (Session.Day.IsOver && !_summarySeen)
+        if (Session.Day.IsOver && Session.SummarySeenOnDay != Session.DayNumber)
         {
             // What happened at the counter is in the summary now.
             Session.Message = "";
@@ -95,8 +95,18 @@ public partial class ShopView : Node2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_summaryPanel.Visible || Session.IsTransitioning)
+        if (Session.IsTransitioning)
             return;
+
+        if (_summaryPanel.Visible)
+        {
+            if (!@event.IsActionPressed("cancel"))
+                return;
+
+            CloseSummary();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
 
         if (@event.IsActionPressed("interact"))
         {
@@ -488,6 +498,10 @@ public partial class ShopView : Node2D
         _payRentButton.Pressed += OnPayRent;
         actions.AddChild(_payRentButton);
 
+        var stayButton = new Button { Text = "Stay and work" };
+        stayButton.Pressed += CloseSummary;
+        actions.AddChild(stayButton);
+
         var homeButton = new Button { Text = "Go home" };
         homeButton.Pressed += () => Session.ChangeScene(GameSession.ApartmentScene, GameSession.FromShop);
         actions.AddChild(homeButton);
@@ -601,10 +615,11 @@ public partial class ShopView : Node2D
             : day.IsHaggling ? $"{day.NextCustomer!.Job.CustomerName} has been to FixItFast, and wants to talk about the price."
             : day.NextCustomer is { HasBooked: true } booked ? $"{booked.Job.CustomerName} is here for the booked time. Go to the counter."
             : day.NextCustomer is not null ? "A customer is waiting. Go to the counter and press E."
+            : day.IsClosed && IsLongTableDay ? "People are gathering outside. Push the counter aside and let them in."
+            : day.IsDayOff && !day.IsClosed ? "Your day off! Work in peace at the bench, or go out. Rest in bed until the evening."
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : readyPhone is not null ? $"Your {readyPhone.Device.Model.Name} works! Put it up for sale at the shelf."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
-            : day.IsClosed && IsLongTableDay ? "People are gathering outside. Push the counter aside and let them in."
             : day.IsClosed ? "The shop is closed. Go out through the front door, or home through the storage room."
             : !day.HasOpened ? "Press E at the counter to open the shop, or take a walk through the front door."
             : "Waiting for customers...";
@@ -622,9 +637,9 @@ public partial class ShopView : Node2D
 
         CloseStationPanels();
         _summaryPanel.Visible = true;
-        _summarySeen = true;
+        Session.SummarySeenOnDay = Session.DayNumber;
         _summaryLabel.Text =
-            $"Day {report.DayNumber} is over\n\n" +
+            (Session.Day.IsDayOff ? $"Day {report.DayNumber} was a day off\n\n" : $"Day {report.DayNumber} is over\n\n") +
             $"Repairs completed: {report.CompletedJobs}\n" +
             $"Devices dropped off: {report.DroppedOff}\n" +
             DescribeSales(report) +
@@ -641,6 +656,17 @@ public partial class ShopView : Node2D
         _payRentButton.Visible = workshop.RentDebt > 0;
         _payRentButton.Disabled = !workshop.CanPayRentDebt;
         _payRentButton.Text = $"Pay the landlord ({workshop.RentDebt} kr)";
+    }
+
+    // The upgrades and the computer open on top of the summary, so they close first.
+    private void CloseSummary()
+    {
+        if (_orderPanel.Visible)
+            _orderPanel.Visible = false;
+        else if (_upgradePanel.Visible)
+            _upgradePanel.Visible = false;
+        else
+            _summaryPanel.Visible = false;
     }
 
     private void OnPayRent()

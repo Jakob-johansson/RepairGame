@@ -23,13 +23,19 @@ public class RepairGuideTests
     }
 
     private static RepairStep Next(RepairBench bench) =>
-        RepairGuide.NextStep(bench.Job.Device, type => bench.GetStock(type) > 0);
+        RepairGuide.NextStep(bench.Job.Device, type => bench.GetStock(type) > 0, bench.HasFetched);
 
     private static void FollowGuide(RepairBench bench)
     {
         for (var i = 0; i < 40 && !bench.Job.Device.IsWorking; i++)
         {
             var step = Next(bench);
+            if (step.Fetch is { } part)
+            {
+                bench.Fetch(part);
+                continue;
+            }
+
             Assert.NotNull(step.Tool);
             Assert.Equal(RepairOutcome.Done, bench.Use(step.Tool.Value, step.Target).Outcome);
         }

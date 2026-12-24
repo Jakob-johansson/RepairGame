@@ -32,7 +32,8 @@ public partial class CoffeePanel : PanelContainer
 
     private void Refresh()
     {
-        var when = TownHours.IsMorning(Session.Day) ? "today" : "tomorrow";
+        var when = Session.Day.IsDayOff ? "the next day you open"
+            : TownHours.IsMorning(Session.Day) ? "today" : "tomorrow";
         _text.Text = Session.Workshop.HasCoffee
             ? $"Your thermos is ready. Customers will wait longer {when}."
             : $"A thermos of coffee for your counter. Customers wait 25% longer {when}.";
