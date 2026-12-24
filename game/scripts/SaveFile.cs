@@ -9,6 +9,7 @@ public static class SaveFile
     private static string SavePath => ProjectSettings.GlobalizePath("user://save.json");
     private static string TempPath => SavePath + ".tmp";
     private static string BrokenPath => SavePath + ".broken";
+    private static string OldPath => SavePath + ".old";
 
     public static bool Exists => File.Exists(SavePath);
 
@@ -23,4 +24,11 @@ public static class SaveFile
 
     /// <summary>Moves an unreadable save out of the way, so the next autosave doesn't overwrite it.</summary>
     public static void SetAsideBroken() => File.Move(SavePath, BrokenPath, overwrite: true);
+
+    /// <summary>Keeps one copy of the old game when the player starts over.</summary>
+    public static void SetAsideOld()
+    {
+        if (Exists)
+            File.Move(SavePath, OldPath, overwrite: true);
+    }
 }

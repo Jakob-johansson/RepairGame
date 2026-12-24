@@ -14,8 +14,9 @@ public static class Cafe
 
     public static bool IsOpen(WorkDay day) => day.DayNumber >= OpensOnDay && TownHours.CanGoOut(day);
 
-    /// <summary>The regular who sits by the window today.</summary>
-    public static string Guest(int dayNumber) => dayNumber % 2 == 0 ? "Lisa" : "Agneta";
+    /// <summary>The regular who sits by the window right now, or null.</summary>
+    public static string? Guest(WorkDay day) =>
+        Townspeople.FindAt(TownPlace.Cafe, day.DayNumber, TownHours.IsEvening(day));
 }
 
 /// <summary>Ralf's bar. Evenings only, with a quiz on Fridays.</summary>
@@ -31,7 +32,8 @@ public static class Bar
     public static bool IsQuizNight(WorkDay day) =>
         IsOpen(day) && Calendar.WeekdayOf(day.DayNumber) == DayOfWeek.Friday;
 
-    public static string Guest(int dayNumber) => dayNumber % 2 == 0 ? "Mehmet" : "Kevin";
+    public static string? Guest(WorkDay day) =>
+        Townspeople.FindAt(TownPlace.Bar, day.DayNumber, TownHours.IsEvening(day));
 }
 
 /// <summary>The path along the lake, behind the gate on Main Street.</summary>

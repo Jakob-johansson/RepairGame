@@ -78,7 +78,7 @@ public partial class StorageView : Node2D
 
             GetViewport().SetInputAsHandled();
         }
-        else if (@event.IsActionPressed("cancel"))
+        else if (_storagePanel.Visible && @event.IsActionPressed("cancel"))
         {
             _storagePanel.Visible = false;
             GetViewport().SetInputAsHandled();

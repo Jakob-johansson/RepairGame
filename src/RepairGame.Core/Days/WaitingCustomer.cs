@@ -51,6 +51,14 @@ public class WaitingCustomer
         Errand = errand;
     }
 
+    /// <summary>A buyer from a save, who still pays the price they came for.</summary>
+    internal WaitingCustomer(RepairJob job, OwnPhone purchase, Errand? errand, int arrivedAt, int patience)
+        : this(job, arrivedAt, patience)
+    {
+        Purchase = purchase;
+        Errand = errand;
+    }
+
     public int PatienceLeft(int currentTime) =>
         Math.Max(0, ArrivedAt + Patience - currentTime);
 

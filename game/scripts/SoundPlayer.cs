@@ -13,12 +13,12 @@ public partial class SoundPlayer : Node
     private readonly Dictionary<string, AudioStream?> _streams = new();
     private readonly List<AudioStreamPlayer> _voices = new();
 
-    public bool IsMuted { get; private set; }
-
     private readonly AudioStreamPlayer _rain = new();
 
     public override void _Ready()
     {
+        // The menu pauses the game, but its buttons still make sounds.
+        ProcessMode = ProcessModeEnum.Always;
         AddChild(_rain);
 
         for (var i = 0; i < Voices; i++)
@@ -31,9 +31,6 @@ public partial class SoundPlayer : Node
 
     public void Play(string name)
     {
-        if (IsMuted)
-            return;
-
         if (!_streams.TryGetValue(name, out var stream))
         {
             var path = $"{Folder}{name}.wav";
@@ -52,7 +49,7 @@ public partial class SoundPlayer : Node
     public void SetRain(bool isRaining, bool isOutdoors)
     {
         const string path = Folder + "rain.wav";
-        if (!isRaining || IsMuted || !ResourceLoader.Exists(path))
+        if (!isRaining || !ResourceLoader.Exists(path))
         {
             _rain.Stop();
             return;
@@ -66,6 +63,4 @@ public partial class SoundPlayer : Node
             _rain.Play();
         }
     }
-
-    public void ToggleMute() => IsMuted = !IsMuted;
 }

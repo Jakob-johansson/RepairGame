@@ -186,6 +186,9 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Speech bubbles showing the symptom, and the reputation as stars
 - [x] Accessories at the counter: customers drop a hint while paying, and the player may suggest one thing
 - [x] FixItFast opens on day 10: customers compare prices, some come to have a bad repair fixed, and Viggo has a story of his own
+- [x] A title screen (continue, new game, settings, quit) and a menu behind Esc that pauses the game
+- [x] The game can be saved and continued in the middle of a day, and saves by itself at every door, while sleeping and when the window is closed
+- [x] Habits for the townspeople: Agneta, Lisa, Mehmet, Kevin and Ralf are in different places every morning and evening of the week, and stay in when it rains
 - [x] Online bookings: customers book a time and say what's wrong, so parts can be ordered in advance
 
 ## Roadmap (next steps)
@@ -236,7 +239,7 @@ The first place outside the shop. The street is done, and the café, market hall
 
 - **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell (done)
 - **Online bookings:** (done, as the **Booking page** upgrade) customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
-- **NPC schedules** and more townspeople
+- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`)
 - **Dad's story** chapter by chapter
 - **FixItFast** and the competition chapter (first part done: the shop, the prices and Viggo)
 - **Staff**

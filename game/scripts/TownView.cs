@@ -26,6 +26,9 @@ public partial class TownView : StreetView
     private static readonly Vector2 FixItFastDoor = new(1668, 428);
     private static readonly Vector2 ViggosSpot = new(1590, 462);
 
+    // FixItFast had the bus stop moved across the street. It was in the way of their sign.
+    private static Vector2 BusStop => HasFixItFast ? new Vector2(1430, 664) : new Vector2(1610, 456);
+
     private NoticePanel _noticePanel = null!;
 
     private static bool IsRoadOpen => MarketDistrict.IsRoadOpen(Session.DayNumber);
@@ -77,6 +80,9 @@ public partial class TownView : StreetView
         AddSpot("Your shop", ShopDoor, () => GoTo(GameSession.ShopScene, GameSession.FromTown));
         AddSpot("Notice board", new Vector2(475, 428), () => _noticePanel.Open(Session.DayNumber));
         AddSpot("Sune's Umbrellas", AlleyDoor, EnterSuneShop);
+
+        AddTownsperson(TownPlace.NoticeBoard, new Vector2(545, 440));
+        AddTownsperson(TownPlace.BusStop, BusStop + new Vector2(-50, 10));
 
         // The street opens up one place at a time.
         AddPlace("Cafe", CafeDoor, Cafe.IsOpen(Session.Day), GameSession.CafeScene,
@@ -242,10 +248,8 @@ public partial class TownView : StreetView
 
         if (ArtStyle.IsModern)
         {
-            // FixItFast had the bus stop moved across the street. It was in the way of their sign.
-            var busStop = HasFixItFast ? new Vector2(1430, 664) : new Vector2(1610, 456);
-            Sorted.AddChild(TownArt.Create("bus_stop", busStop, _ => { }));
-            Block(busStop.X - 96, busStop.Y - 26, busStop.X + 96, busStop.Y);
+            Sorted.AddChild(TownArt.Create("bus_stop", BusStop, _ => { }));
+            Block(BusStop.X - 96, BusStop.Y - 26, BusStop.X + 96, BusStop.Y);
         }
 
         if (!IsRoadOpen)

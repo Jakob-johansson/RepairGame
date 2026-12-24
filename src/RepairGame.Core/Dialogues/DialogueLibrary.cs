@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using RepairGame.Core.Town;
+
 namespace RepairGame.Core.Dialogues;
 
 /// <summary>All dialogues in the game, read from a data file.</summary>
@@ -42,16 +44,18 @@ public class DialogueLibrary
     /// When the next one doesn't fit yet, the customer falls back to small talk.
     /// </summary>
     /// <param name="variation">Picks between several pieces of small talk. The day number gives a new one each day.</param>
+    /// <param name="place">Where the player meets them, or null when it doesn't matter.</param>
     public Dialogue? FindForCustomer(
-        string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0, int variation = 0)
+        string customer, DialogueMoment moment, IReadOnlySet<string> seenIds, int friendship = 0, int variation = 0,
+        TownPlace? place = null)
     {
         var story = All.FirstOrDefault(d => d.Customer == customer && !d.Repeat && !seenIds.Contains(d.Id));
 
-        if (story?.When == moment && friendship >= story.MinFriendship && IsUnlocked(story, seenIds))
+        if (story?.When == moment && friendship >= story.MinFriendship && IsUnlocked(story, seenIds) && FitsPlace(story, place))
             return story;
 
         var smallTalk = All
-            .Where(d => d.Customer == customer && d.Repeat && d.When == moment && IsUnlocked(d, seenIds))
+            .Where(d => d.Customer == customer && d.Repeat && d.When == moment && IsUnlocked(d, seenIds) && FitsPlace(d, place))
             .ToList();
 
         // Small talk that had to be unlocked replaces what they said before.
@@ -60,6 +64,9 @@ public class DialogueLibrary
 
         return smallTalk.Count > 0 ? smallTalk[variation % smallTalk.Count] : null;
     }
+
+    private static bool FitsPlace(Dialogue dialogue, TownPlace? place) =>
+        dialogue.Place is null || dialogue.Place == place;
 
     private static bool IsUnlocked(Dialogue dialogue, IReadOnlySet<string> seenIds) =>
         dialogue.Requires is null || seenIds.Contains(dialogue.Requires);

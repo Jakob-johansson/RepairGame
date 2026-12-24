@@ -94,6 +94,8 @@ public abstract partial class StreetView : Node2D
             open.Visible = false;
         else if (isInteract)
             NearestSpot()?.Run();
+        else
+            return; // Nothing to close, so Esc opens the menu.
 
         GetViewport().SetInputAsHandled();
     }
@@ -239,6 +241,22 @@ public abstract partial class StreetView : Node2D
 
     protected void AddPerson(string name, Vector2 position) =>
         Sorted.AddChild(new CharacterSprite(CharacterLook.For(name), inTown: true) { Position = position });
+
+    /// <summary>Whoever is here today according to their habits, with somebody to talk to if there is one.</summary>
+    protected void AddTownsperson(TownPlace place, Vector2 position)
+    {
+        if (Townspeople.FindAt(place, Session.DayNumber, IsEvening) is not { } person)
+            return;
+
+        AddPerson(person, position);
+        AddSpot(person, position + new Vector2(0, 14), () =>
+        {
+            if (Session.FindTownDialogue(person, place) is { } dialogue)
+                DialogueBox.Open(dialogue);
+            else
+                Session.Message = $"{person} nods. You have already talked today.";
+        });
+    }
 
     // --- The same everywhere ---
 

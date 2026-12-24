@@ -13,12 +13,14 @@ public partial class BarView : PlaceView
     protected override string Hint => Bar.IsQuizNight(Session.Day)
         ? "Quiz night! Ask Ralf when you're ready."
         : "Neon, low voices and an old radio.";
+    protected override TownPlace Place => TownPlace.Bar;
     protected override float DoorX => 146f;
     protected override float MaxX => 660f;
 
     protected override void BuildPlace()
     {
-        AddPerson(Bar.Guest(Session.DayNumber), GuestX, facesLeft: true);
+        if (Bar.Guest(Session.Day) is { } guest)
+            AddPerson(guest, GuestX, facesLeft: true);
         AddPerson(Bar.OwnerName, RalfX, FloorY - 48, facesLeft: true);
         AddFurniture("rooms/bar_counter", new Vector2(680, 396));
     }
@@ -27,9 +29,9 @@ public partial class BarView : PlaceView
     {
         _quizPanel = AddPanel(new QuizPanel { Position = new Vector2(236, 110) });
 
-        var guest = Bar.Guest(Session.DayNumber);
         AddInteraction("Leave", DoorX, () => GoToTown(GameSession.FromBar));
-        AddInteraction(guest, GuestX + 30, () => Talk(guest, () => Session.Message = $"{guest} is listening to the radio."));
+        if (Bar.Guest(Session.Day) is { } guest)
+            AddInteraction(guest, GuestX + 30, () => Talk(guest, () => Session.Message = $"{guest} is listening to the radio."));
         AddInteraction(Bar.OwnerName, 650, () => Talk(Bar.OwnerName, AskRalf));
     }
 

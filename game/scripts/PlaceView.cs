@@ -24,6 +24,7 @@ public abstract partial class PlaceView : Node2D
     /// <summary>The name of the picture in assets/sprites/modern.</summary>
     protected abstract string Picture { get; }
     protected abstract string Hint { get; }
+    protected abstract TownPlace Place { get; }
     protected abstract float DoorX { get; }
     protected abstract float MaxX { get; }
     protected virtual float MinX => DoorX;
@@ -95,6 +96,8 @@ public abstract partial class PlaceView : Node2D
             pose.Visible = false;
         else if (isInteract)
             Interaction.Nearest(_interactions.ToArray(), _player.Position.X)?.Run();
+        else
+            return; // Nothing to close, so Esc opens the menu.
 
         GetViewport().SetInputAsHandled();
     }
@@ -133,7 +136,7 @@ public abstract partial class PlaceView : Node2D
     /// <summary>Starts today's conversation, if there is one left. Then <paramref name="after"/> happens.</summary>
     protected void Talk(string person, Action after)
     {
-        if (Session.FindTownDialogue(person) is { } dialogue)
+        if (Session.FindTownDialogue(person, Place) is { } dialogue)
             _dialogueBox.Open(dialogue, after);
         else
             after();

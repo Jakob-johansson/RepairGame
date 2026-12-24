@@ -504,6 +504,7 @@
     "Id": "ralf_first",
     "Customer": "Ralf",
     "When": "Town",
+    "Place": "Bar",
     "Lines": [
       { "Speaker": "Ralf", "Text": "Evening. Sit anywhere. Not there, that one's wobbly." },
       {
@@ -523,6 +524,7 @@
     "Customer": "Ralf",
     "When": "Town",
     "Requires": "ralf_first",
+    "Place": "Bar",
     "Lines": [
       { "Speaker": "Ralf", "Text": "Hear that radio? It has been on since 1994. I'm afraid to turn it off." },
       {
@@ -541,6 +543,7 @@
     "Customer": "Ralf",
     "When": "Town",
     "Repeat": true,
+    "Place": "Bar",
     "Lines": [
       { "Speaker": "Ralf", "Text": "Quiet tonight. I like quiet. It's bad for business, but I like it." }
     ]
@@ -550,6 +553,7 @@
     "Customer": "Ralf",
     "When": "Town",
     "Repeat": true,
+    "Place": "Bar",
     "Lines": [
       { "Speaker": "Ralf", "Text": "Somebody left a phone here in spring. It rings every Tuesday. We don't talk about it." }
     ]
@@ -559,6 +563,7 @@
     "Customer": "Agneta",
     "When": "Town",
     "Repeat": true,
+    "Place": "Cafe",
     "Lines": [
       { "Speaker": "Agneta", "Text": "Oh, hello dear! Sit, sit. Birgit says the soup here is too thin. She has never been here." }
     ]
@@ -568,6 +573,7 @@
     "Customer": "Lisa",
     "When": "Town",
     "Repeat": true,
+    "Place": "Cafe",
     "Lines": [
       { "Speaker": "Lisa", "Text": "Ten minutes without children. I'm going to drink this coffee while it's hot. Imagine that." }
     ]
@@ -577,6 +583,7 @@
     "Customer": "Mehmet",
     "When": "Town",
     "Repeat": true,
+    "Place": "Bar",
     "Lines": [
       { "Speaker": "Mehmet", "Text": "I come for the music. The radio plays her favourite sometimes. You never know when." }
     ]
@@ -586,6 +593,7 @@
     "Customer": "Kevin",
     "When": "Town",
     "Repeat": true,
+    "Place": "Bar",
     "Lines": [
       { "Speaker": "Kevin", "Text": "I'm not allowed near the dartboard anymore. It was one time. And it was mostly the lamp." }
     ]
@@ -714,6 +722,338 @@
     "Requires": "viggo_pickup",
     "Lines": [
       { "Speaker": "Viggo", "Text": "Head office asked why our score is up. I said we stopped fixing things we can't fix. They're thinking about it." }
+    ]
+  },
+  {
+    "Id": "agneta_cafe_2",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Cafe",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "Emelie gave me the corner piece again. Don't tell the others. There would be a war." }
+    ]
+  },
+  {
+    "Id": "agneta_board_1",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "NoticeBoard",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "I read every note, every day. Somebody has to know what's going on in this town." }
+    ]
+  },
+  {
+    "Id": "agneta_board_2",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "NoticeBoard",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "\"Eleven small screws, lost.\" Eleven! How do you lose eleven of anything?" }
+    ]
+  },
+  {
+    "Id": "agneta_park_1",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "I walk around the lake once a day. Birgit walks around hers. We call it walking together." }
+    ]
+  },
+  {
+    "Id": "agneta_park_2",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "That duck has a limp. I've named him Lennart. He doesn't answer to it." }
+    ]
+  },
+  {
+    "Id": "lisa_cafe_2",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Cafe",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "I ordered a bun just for me. I'm not even going to break off a piece for anyone." }
+    ]
+  },
+  {
+    "Id": "lisa_bus_1",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "BusStop",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "The bus is late. The bus is always late. I've started to count on it." }
+    ]
+  },
+  {
+    "Id": "lisa_bus_2",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "BusStop",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "I have one glove, two lunch boxes and no idea whose shoe this is. Good day to you too." }
+    ]
+  },
+  {
+    "Id": "lisa_park_1",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "They're somewhere by the water. As long as I can hear them, everything is fine. It's when it gets quiet." }
+    ]
+  },
+  {
+    "Id": "lisa_market_1",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Market",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "I came for potatoes. I have bought a toaster. Please don't ask." }
+    ]
+  },
+  {
+    "Id": "mehmet_bar_2",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Bar",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "Ralf and I don't talk much. We've been not talking for twenty years. It's a good friendship." }
+    ]
+  },
+  {
+    "Id": "mehmet_market_1",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Market",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "You have to knock on a melon. If it sounds like a door, somebody is home." }
+    ]
+  },
+  {
+    "Id": "mehmet_market_2",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Market",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "She used to do the bargaining. I just stood behind her and looked sad. We were a good team." }
+    ]
+  },
+  {
+    "Id": "mehmet_park_1",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "Listen. No radio, no cars. Even the ducks are off today." }
+    ]
+  },
+  {
+    "Id": "mehmet_board_1",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "NoticeBoard",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "I'm looking for a note about a piano. There never is one. But I like to look." }
+    ]
+  },
+  {
+    "Id": "kevin_bar_2",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Bar",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "I bet Ralf I could be quiet for an hour. That was four minutes ago. I owe him a glass." }
+    ]
+  },
+  {
+    "Id": "kevin_bus_1",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "BusStop",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "I'm not waiting for the bus. The bench is just really good." }
+    ]
+  },
+  {
+    "Id": "kevin_bus_2",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "BusStop",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "Do you think you could skateboard off this roof? The bus stop roof. Asking for me." }
+    ]
+  },
+  {
+    "Id": "kevin_park_1",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "I tried to teach a duck to high-five. Long story. The duck won." }
+    ]
+  },
+  {
+    "Id": "kevin_park_2",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "It's nice here. Don't tell anyone I said that." }
+    ]
+  },
+  {
+    "Id": "ralf_park_1",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "Shh. Fishing. Haven't caught anything since spring. The fish and I have an understanding." }
+    ]
+  },
+  {
+    "Id": "ralf_park_2",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Park",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "I open in the evening. Mornings are for sitting still and looking at a float." }
+    ]
+  },
+  {
+    "Id": "ralf_cafe_1",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "Cafe",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "I serve people all night. In the morning somebody can serve me. That's how the world stays round." }
+    ]
+  },
+  {
+    "Id": "ralf_board_1",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Repeat": true,
+    "Place": "NoticeBoard",
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "I'm putting up the quiz note. Somebody keeps correcting my spelling. In red." }
+    ]
+  },
+  {
+    "Id": "agneta_screen",
+    "Customer": "Agneta",
+    "When": "Town",
+    "Requires": "errand_agneta",
+    "Lines": [
+      { "Speaker": "Agneta", "Text": "I see all of her now, you know. The whole of Birgit. And her kitchen. It's a mess, dear. I never knew." },
+      {
+        "Speaker": "Agneta",
+        "Text": "She's asking me to come and visit. After all these years! What do you say?",
+        "Choices": [
+          { "Text": "Go! Take the train tomorrow.", "Reply": "Tomorrow! You're as bad as she is. ...I'll look up the trains.", "Friendship": 2 },
+          { "Text": "Take the tablet with you.", "Reply": "So that I can call myself from there? You're funny.", "Friendship": 1 },
+          { "Text": "Who will read the notes then?", "Reply": "That's exactly what I said! You understand me.", "Friendship": 2 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "lisa_sticker",
+    "Customer": "Lisa",
+    "When": "Town",
+    "Requires": "errand_lisa",
+    "Lines": [
+      { "Speaker": "Lisa", "Text": "He loves the phone. He has dropped it six times and it still works. What did you do to it?" },
+      {
+        "Speaker": "Lisa",
+        "Text": "He wants to know if he can come and look when you repair things. You can say no.",
+        "Choices": [
+          { "Text": "He's welcome any afternoon.", "Reply": "You have no idea what you've just said. Thank you!", "Friendship": 2 },
+          { "Text": "If he keeps his hands in his pockets.", "Reply": "I'll sew them shut. Deal.", "Friendship": 2 },
+          { "Text": "There are a lot of small screws...", "Reply": "...and he eats everything. Good point.", "Friendship": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "mehmet_song",
+    "Customer": "Mehmet",
+    "When": "Town",
+    "Requires": "errand_mehmet",
+    "Lines": [
+      { "Speaker": "Mehmet", "Text": "I called my own phone this morning. From the kitchen. Just to hear it ring in the hall." },
+      {
+        "Speaker": "Mehmet",
+        "Text": "Is that a strange thing to do?",
+        "Choices": [
+          { "Text": "Not at all.", "Reply": "No. I didn't think so either.", "Friendship": 2 },
+          { "Text": "Did you answer?", "Reply": "Ha! I was out. I'll try again later.", "Friendship": 2 },
+          { "Text": "A little.", "Reply": "Good. She liked strange.", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "kevin_case",
+    "Customer": "Kevin",
+    "When": "Town",
+    "Requires": "errand_kevin",
+    "Lines": [
+      { "Speaker": "Kevin", "Text": "Look! Not a scratch. Three whole weeks. Okay, one week. I've been carrying it in a sock." },
+      {
+        "Speaker": "Kevin",
+        "Text": "It's a good sock. Do you want one? I have the other one.",
+        "Choices": [
+          { "Text": "That's the best case I've seen.", "Reply": "Right? I should sell these. Do you sell these?", "Friendship": 2 },
+          { "Text": "I sell real cases, you know.", "Reply": "With a heel? Didn't think so.", "Friendship": 1 },
+          { "Text": "Please wash it first.", "Reply": "The phone or the sock?", "Friendship": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "ralf_fish",
+    "Customer": "Ralf",
+    "When": "Town",
+    "Place": "Bar",
+    "Requires": "ralf_radio",
+    "MinFriendship": 3,
+    "Lines": [
+      { "Speaker": "Ralf", "Text": "You again. Good. Your dad used to sit right there, by the bar, and talk about fishing. He had never held a rod in his life." },
+      {
+        "Speaker": "Ralf",
+        "Text": "Do you want to know what we talked about instead?",
+        "Choices": [
+          { "Text": "Tell me.", "Reply": "Soldering. Two hours. I nodded. That's what friends are for.", "Friendship": 2 },
+          { "Text": "Did he catch anything?", "Reply": "A cold, once. We went home after ten minutes.", "Friendship": 2 },
+          { "Text": "Not tonight.", "Reply": "Suit yourself. It keeps.", "Friendship": 0 }
+        ]
+      }
     ]
   }
 ]
