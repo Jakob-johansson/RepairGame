@@ -333,6 +333,23 @@ PEOPLE = {
     "kevin": dict(hair="#e0c078", shirt="#c0504d", skin="#e8b98f", messy=True),
     "nilla": dict(hair="#b5532f", shirt="#3f7a6a", skin="#e8b98f", long=True, glasses="#33383f"),
     "your_own": dict(hair="#5a3a28", shirt="#d08a45", skin="#e8b98f", messy=True),
+    # Everyday customers, see RepairJobGenerator.CustomerNames.
+    "oskar": dict(hair="#b5653a", shirt="#3f6a8c", skin="#e8b98f", messy=True),
+    "fatima": dict(hair="#2b2028", shirt="#8c4a6a", skin="#c48c60", long=True),
+    "hugo": dict(hair="#5a4030", shirt="#6a8a4a", skin="#e8b98f", glasses="#2a2430"),
+    "ellen": dict(hair="#d8b468", shirt="#5a8a8c", skin="#e8b98f", long=True),
+    "goran": dict(hair="#8b8782", shirt="#6a4a3a", skin="#d49a70", mustache=True),
+    "amina": dict(hair="#2a2026", shirt="#c88a3a", skin="#8a5a40", bun=True),
+    "nils": dict(hair="#c8b070", shirt="#4a5a7c", skin="#e8b98f", beard=True),
+    "maja": dict(hair="#6a3a2c", shirt="#a85a8c", skin="#e8b98f", bun=True),
+    "tariq": dict(hair="#1f1a20", shirt="#7a3c3c", skin="#c48c60", beard=True),
+    "sonja": dict(hair="#c4c0cc", shirt="#4a7a6a", skin="#e8b98f", bun=True, glasses="#5a3f52"),
+    "axel": dict(hair="#3a2a26", shirt="#c8a03c", skin="#e8b98f", messy=True),
+    "ines": dict(hair="#4a2a24", shirt="#c0584a", skin="#d49a70", long=True, glasses="#2a2430"),
+    "bengt": dict(hair="#a8a4a8", shirt="#3c5a44", skin="#e8b98f", beard=True, glasses="#4a4048"),
+    "linnea": dict(hair="#e0c484", shirt="#7a6aa8", skin="#e8b98f", long=True),
+    "otto": dict(hair="#6d6a66", shirt="#4a4a6a", skin="#e8b98f", mustache=True, glasses="#2a2430"),
+    "yasmin": dict(hair="#30202a", shirt="#3a8a7a", skin="#8a5a40", long=True),
 }
 
 

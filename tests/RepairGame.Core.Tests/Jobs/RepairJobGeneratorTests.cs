@@ -131,4 +131,33 @@ public class RepairJobGeneratorTests
         var separately = broken.Sum(type => prices.GetRepairPrice(job.Device.Model, type));
         Assert.Equal((int)Math.Round(separately * RepairJobGenerator.TwoFaultsDiscount), job.Price);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(42)]
+    public void Customers_DoNotComeBackRightAway(int seed)
+    {
+        var generator = CreateGenerator(seed, quickFixChance: 0.3);
+        var names = Enumerable.Range(0, 200).Select(_ => generator.Generate(twoFaultsChance: 0.2).CustomerName).ToList();
+
+        for (var i = 0; i < names.Count; i++)
+            Assert.DoesNotContain(names[i], names.Skip(i + 1).Take(RepairJobGenerator.VisitsBetween));
+        Assert.Equal(RepairJobGenerator.CustomerNames.Count, names.Distinct().Count());
+    }
+
+    [Fact]
+    public void BusyCustomers_AreNotPicked()
+    {
+        var generator = CreateGenerator(3);
+        var busy = RepairJobGenerator.CustomerNames.Take(6).ToList();
+
+        for (var i = 0; i < 100; i++)
+            Assert.DoesNotContain(generator.PickCustomerName(busy), busy);
+    }
+
+    [Fact]
+    public void WhenEverybodyIsBusy_SomebodyStillComes()
+    {
+        Assert.Contains(CreateGenerator(3).PickCustomerName(RepairJobGenerator.CustomerNames), RepairJobGenerator.CustomerNames);
+    }
 }

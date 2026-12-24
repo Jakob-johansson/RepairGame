@@ -57,6 +57,7 @@ public partial class GameSession : Node
     private ColorRect _fade = null!;
     private readonly PauseMenu _menu = new();
     private string _continueScene = ApartmentScene;
+    private bool _replacesOldGame;
     private int _lastBalance;
 
     public SoundPlayer Sounds { get; } = new();
@@ -95,9 +96,6 @@ public partial class GameSession : Node
     /// <summary>True while someone is talking, so nobody loses patience in the middle of a conversation.</summary>
     public bool IsClockPaused { get; set; }
 
-    /// <summary>Who the player is talking to right now, or null. If the game is closed now, they start over next time.</summary>
-    public string? TalkingTo { get; set; }
-
     public override void _EnterTree()
     {
         Instance = this;
@@ -106,7 +104,7 @@ public partial class GameSession : Node
         GameSettings.Load();
         ArtStyle.ApplyTheme();
 
-        // Closing the window saves first, see _Notification.
+        // Closing the window asks first, see _Notification.
         GetTree().AutoAcceptQuit = false;
     }
 
@@ -122,18 +120,13 @@ public partial class GameSession : Node
         AddChild(_menu);
 
         // The game is loaded before the title screen, which shows the day. Any scene can also be started on its own from Godot.
-        var loadProblem = "";
-        HasGame = SaveFile.Exists && TryLoad(out loadProblem);
-        LoadProblem = loadProblem;
-
-        if (!HasGame)
-            ResetGame();
+        LoadLastNight();
     }
 
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest)
-            SaveAndQuit();
+            Quit();
     }
 
     // --- Title screen and quitting ---
@@ -146,7 +139,20 @@ public partial class GameSession : Node
 
     private bool IsAtTitle => GetTree().CurrentScene is TitleView;
 
-    /// <summary>Goes back to where the player was.</summary>
+    /// <summary>Goes back to the last time the player went to bed, or to a new game if that never happened.</summary>
+    private void LoadLastNight()
+    {
+        ClearGame();
+
+        var problem = "";
+        HasGame = SaveFile.Exists && TryLoad(out problem);
+        LoadProblem = problem;
+
+        if (!HasGame)
+            ResetGame();
+    }
+
+    /// <summary>Starts the morning that was saved.</summary>
     public void Continue()
     {
         HasGame = true;
@@ -159,46 +165,43 @@ public partial class GameSession : Node
         if (IsTransitioning)
             return;
 
-        try
-        {
-            SaveFile.SetAsideOld();
-        }
-        catch (System.Exception e)
-        {
-            GD.PushError($"Could not keep a copy of the old game: {e}");
-        }
-
         ResetGame();
+        // The old game stays until the first night of the new one, so changing your mind on day 1 costs nothing.
+        _replacesOldGame = SaveFile.Exists;
         Continue();
     }
 
-    public void GoToTitle()
-    {
-        _continueScene = GetTree().CurrentScene?.SceneFilePath ?? ApartmentScene;
-        ChangeScene(TitleScene, ArrivalPoint);
-    }
+    /// <summary>Leaves the day as it is. Only sleeping saves, so the title screen shows last night's game again.</summary>
+    public void GoToTitle() => ChangeScene(TitleScene, "");
 
-    /// <summary>Saves and closes the game. If saving fails, the player decides what to do.</summary>
-    public void SaveAndQuit()
+    /// <summary>The window's X. The first time it only warns that today is lost, the second time it closes the game.</summary>
+    private void Quit()
     {
-        if (IsAtTitle || TrySave())
+        if (IsAtTitle || _menu.IsWarningAboutQuitting)
             GetTree().Quit();
         else
-            _menu.OpenWithSaveProblem();
+            _menu.OpenWithQuitWarning();
     }
 
     private void ResetGame()
     {
+        ClearGame();
         Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
+        _lastBalance = Workshop.Wallet.Balance;
+        StartNextDay();
+    }
+
+    // Everything that isn't in the save has to be forgotten too, or it would follow along into another game.
+    private void ClearGame()
+    {
         DayNumber = 0;
         NotebookPagesRead = 0;
         SeenDialogues.Clear();
         SelectedBenchJob = null;
         LastTalkedTo = null;
         SummarySeenOnDay = 0;
-        _lastBalance = Workshop.Wallet.Balance;
+        _replacesOldGame = false;
         _continueScene = ApartmentScene;
-        StartNextDay();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -394,17 +397,15 @@ public partial class GameSession : Node
         tween.TweenProperty(_fade, "modulate:a", 1f, FadeSeconds);
         tween.TweenCallback(Callable.From(() =>
         {
-            // Every door saves, so a crash or the stop button in Godot never costs more than a few minutes.
-            if (scenePath != TitleScene)
-                TrySaveIn(scenePath);
-
             GetTree().ChangeSceneToFile(scenePath);
+            if (scenePath == TitleScene)
+                LoadLastNight();
         }));
         tween.TweenProperty(_fade, "modulate:a", 0f, FadeSeconds);
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
     }
 
-    // Saves before the new day starts. Loading then simply plays that morning again, with deliveries and customers.
+    // The only place that saves. It's done before the new day starts. Loading then simply plays that morning again, with deliveries and customers.
     private void SaveAndStartNextDay()
     {
         // The rent is taken before saving, so loading can't take it twice.
@@ -423,25 +424,19 @@ public partial class GameSession : Node
             Message = "The game could not be saved! Your progress is only kept until you quit.";
     }
 
-    /// <summary>Saves the game as it is right now, in the middle of the day.</summary>
-    public bool TrySave() => TrySaveIn(GetTree().CurrentScene?.SceneFilePath);
-
-    private bool TrySaveIn(string? scene)
+    private bool TryWrite(SaveGame save)
     {
-        // A conversation that isn't finished starts over, so nobody forgets to say something important.
-        var lastTalkedTo = TalkingTo is null ? LastTalkedTo : null;
-        var talkedTo = _talkedToToday.Where(p => p != TalkingTo);
-
-        return TryWrite(SaveGameMapper.Capture(Workshop, DayNumber - 1, NotebookPagesRead, SeenDialogues) with
+        try
         {
-            Day = Day.Capture(lastTalkedTo, talkedTo),
-            Scene = scene,
-            ArrivalPoint = ArrivalPoint
-        });
-    }
+            if (_replacesOldGame)
+                SaveFile.SetAsideOld();
+            _replacesOldGame = false;
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Could not keep a copy of the old game: {e}");
+        }
 
-    private static bool TryWrite(SaveGame save)
-    {
         try
         {
             SaveFile.Write(save);
@@ -493,6 +488,7 @@ public partial class GameSession : Node
         return false;
     }
 
+    // Older versions also saved in the middle of the day. Those saves still open where they left off.
     private void ContinueDay(SaveGame save, SavedDay day)
     {
         try

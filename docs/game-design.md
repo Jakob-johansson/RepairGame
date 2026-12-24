@@ -190,7 +190,7 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Accessories at the counter: customers drop a hint while paying, and the player may suggest one thing
 - [x] FixItFast opens on day 10: customers compare prices, some come to have a bad repair fixed, and Viggo has a story of his own
 - [x] A title screen (continue, new game, settings, quit) and a menu behind Esc that pauses the game
-- [x] The game can be saved and continued in the middle of a day, and saves by itself at every door, while sleeping and when the window is closed
+- [x] The game saves when the player goes to bed, and only then. Leaving in the middle of a day asks first, because that day is lost
 - [x] Habits for the townspeople: Agneta, Lisa, Mehmet, Kevin and Ralf are in different places every morning and evening of the week, and stay in when it rains
 - [x] Evening work: the day summary can be closed, and the bench works after closing time
 - [x] Days off, planned in the calendar on the computer or decided in the morning
@@ -440,6 +440,8 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 ## Decisions
 
+- **Sleeping is the only save.** A day is played from morning to bed, so its choices count. A new game doesn't replace the old one until its first night.
+- **Many faces, few stories.** Twenty everyday customers take turns, and nobody comes back until eight others have been in, or while the shop still has their device. Only a few of them have a life in town.
 - **New parts are fetched by hand.** A part used to be swapped automatically if it was in stock, and it was hard to tell the new one from the old. Now nothing new goes into a device unless the player has brought it, and a part that tested fine is never replaced by accident.
 - **Evenings are free time at the bench.** The clock stands still after closing, so working late costs nothing and is never required.
 - **A day off costs trust, not money.** Everybody who was promised that day comes on the next open day instead, for -1 reputation each. Planned in advance it costs nothing.

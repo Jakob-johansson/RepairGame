@@ -483,7 +483,7 @@ public partial class WorkDay
     private RepairJob? GenerateRescue() =>
         FixItFast.IsOpen(DayNumber) && _random.NextDouble() < FixItFast.RescueChance
             ? _generator.GenerateRescue(_workshop.PriceMultiplier * FixItFast.RescueBonus,
-                RepairServices.Offered(DayNumber, _workshop), RepairServices.OfferedModels(_workshop))
+                RepairServices.Offered(DayNumber, _workshop), RepairServices.OfferedModels(_workshop), BusyCustomers())
             : null;
 
     // Nobody haggles about a quick fix, or goes back to the ones who broke it.
@@ -494,7 +494,19 @@ public partial class WorkDay
     private RepairJob GenerateJob(double priceMultiplier = 1) =>
         _generator.Generate(_workshop.PriceMultiplier * priceMultiplier, RepairServices.Offered(DayNumber, _workshop),
             RepairServices.OfferedModels(_workshop),
-            DayNumber >= TwoFaultsFromDay ? TwoFaultsChance : 0);
+            DayNumber >= TwoFaultsFromDay ? TwoFaultsChance : 0, BusyCustomers());
+
+    /// <summary>Everybody who is in the shop, has left something there or has booked a time.</summary>
+    private HashSet<string> BusyCustomers()
+    {
+        var names = _queue.Select(c => c.Job.CustomerName)
+            .Concat(_workshop.RepairShelf.Select(d => d.Job.CustomerName))
+            .Concat(_workshop.Bookings.All.Select(b => b.Job.CustomerName))
+            .ToHashSet();
+        if (QuickFixJob is { } quickFix)
+            names.Add(quickFix.CustomerName);
+        return names;
+    }
 
     private void SpawnDueBookings()
     {
@@ -545,7 +557,7 @@ public partial class WorkDay
         foreach (var buyer in _expectedBuyers.Where(b => CurrentTime >= b.Minute).ToList())
         {
             _expectedBuyers.Remove(buyer);
-            _queue.Add(new WaitingCustomer(_generator.PickCustomerName(), buyer.Phone, CurrentTime, RollPatience()));
+            _queue.Add(new WaitingCustomer(_generator.PickCustomerName(BusyCustomers()), buyer.Phone, CurrentTime, RollPatience()));
         }
     }
 

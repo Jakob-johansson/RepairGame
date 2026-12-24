@@ -86,7 +86,7 @@ public partial class TitleView : Node2D
     {
         _confirm = CreateColumn(parent);
         var question = UiFactory.CreateLabel(
-            $"Start over from day 1? Your shop on day {Session.DayNumber} is replaced. One copy is kept as save.json.old.");
+            $"Start over from day 1? Your shop on day {Session.DayNumber} stays until you go to bed for the first time. Then the new one takes its place.");
         question.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _confirm.AddChild(question);
         _confirm.AddChild(UiFactory.CreateMenuButton("Yes, start over", Session.StartNewGame));
