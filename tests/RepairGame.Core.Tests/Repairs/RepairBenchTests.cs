@@ -41,6 +41,12 @@ public class RepairBenchTests
         bench.Use(Tool.Screwdriver);
     }
 
+    private static RepairResult FetchThenUse(RepairBench bench, Tool tool, ComponentType type)
+    {
+        bench.Fetch(type);
+        return bench.Use(tool, type);
+    }
+
     // --- Opening and closing ---
 
     [Fact]
@@ -152,7 +158,7 @@ public class RepairBenchTests
             bench.Use(Tool.Screwdriver),
             bench.Use(Tool.Spudger, ComponentType.Battery),
             bench.Use(Tool.Tweezers, ComponentType.Battery),
-            bench.Use(Tool.Tweezers, ComponentType.Battery),
+            FetchThenUse(bench, Tool.Tweezers, ComponentType.Battery),
             bench.Use(Tool.Spudger, ComponentType.Battery),
             bench.Use(Tool.Screwdriver),
             bench.Use(Tool.Adhesive)
@@ -176,6 +182,71 @@ public class RepairBenchTests
         Assert.Equal(RepairOutcome.Done, result.Outcome);
         Assert.True(job.Device.Assembly.IsInstalled(ComponentType.Battery));
         Assert.True(job.Device.GetComponent(ComponentType.Battery).IsBroken);
+    }
+
+    // --- The tray with new parts ---
+
+    private static void TakeOutBattery(RepairBench bench)
+    {
+        OpenAndUnscrew(bench);
+        bench.Use(Tool.Spudger, ComponentType.Battery);
+        bench.Use(Tool.Tweezers, ComponentType.Battery);
+    }
+
+    [Fact]
+    public void Install_NeedsTheNewPartOnTheTray()
+    {
+        var (bench, job, workshop) = CreateBench(faulty: ComponentType.Battery);
+        OpenAndUnscrew(bench);
+        bench.Use(Tool.Multimeter, ComponentType.Battery);
+        bench.Use(Tool.Spudger, ComponentType.Battery);
+        bench.Use(Tool.Tweezers, ComponentType.Battery);
+
+        var result = bench.Use(Tool.Tweezers, ComponentType.Battery);
+
+        Assert.Equal(RepairOutcome.NotPossible, result.Outcome);
+        Assert.Contains("shelf", result.Message);
+        Assert.False(job.Device.Assembly.IsInstalled(ComponentType.Battery));
+
+        bench.Fetch(ComponentType.Battery);
+        bench.Use(Tool.Tweezers, ComponentType.Battery);
+
+        Assert.True(job.Device.GetComponent(ComponentType.Battery).IsReplaced);
+        Assert.Empty(workshop.Tray);
+        Assert.Equal(1, workshop.ScrapParts);
+    }
+
+    [Fact]
+    public void PartThatWorks_GoesBackInsteadOfTheNewOne()
+    {
+        var (bench, job, workshop) = CreateBench(faulty: ComponentType.Screen);
+        OpenAndUnscrew(bench);
+        bench.Use(Tool.Multimeter, ComponentType.Battery);
+        bench.Use(Tool.Spudger, ComponentType.Battery);
+        bench.Use(Tool.Tweezers, ComponentType.Battery);
+        bench.Fetch(ComponentType.Battery);
+
+        bench.Use(Tool.Tweezers, ComponentType.Battery);
+
+        Assert.False(job.Device.GetComponent(ComponentType.Battery).IsReplaced);
+        Assert.Single(workshop.Tray);
+        Assert.Equal(0, workshop.ScrapParts);
+    }
+
+    [Fact]
+    public void PartForAnotherModel_DoesNotFit()
+    {
+        var (bench, job, workshop) = CreateBench(stock: 0);
+        var other = PartKey.For(DeviceCatalog.Qelvo3, ComponentType.Battery);
+        workshop.Inventory.Add(other, 1);
+        workshop.Fetch(other);
+        TakeOutBattery(bench);
+
+        bench.Use(Tool.Tweezers, ComponentType.Battery);
+
+        Assert.False(bench.HasFetched(ComponentType.Battery));
+        Assert.False(job.Device.GetComponent(ComponentType.Battery).IsReplaced);
+        Assert.Equal([other], workshop.Tray);
     }
 
     // --- Risky mistakes ---

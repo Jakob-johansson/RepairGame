@@ -27,6 +27,23 @@ PEOPLE = {
     "seller_3": dict(hair="#2e2630", top="#8f6c2c", pants="#38343f", shoes="#6b4a44", skin="#c48c60", plain=True),
     "ralf": dict(hair="#2e2630", top="#5a2f48", pants="#2f2f42", shoes="#5a5058", skin="#d49a70", cut="neat", beard=True, apron="#33324a", plain=True),
     "viggo": dict(hair="#c8a45c", top="#c8443c", pants="#2f2f42", shoes="#e0dce8", cut="neat", glasses="#2a2430", plain=True),
+    # Everyday customers. They only come to the shop, and have no story.
+    "oskar": dict(hair="#b5653a", top="#3f6a8c", pants="#3a3854", shoes="#6b4a44"),
+    "fatima": dict(hair="#2b2028", top="#8c4a6a", pants="#33344a", shoes="#8a5a50", skin="#c48c60", cut="long", plain=True, short=1),
+    "hugo": dict(hair="#5a4030", top="#6a8a4a", pants="#46424e", shoes="#bcb8c2", cut="neat", glasses="#2a2430", plain=True),
+    "ellen": dict(hair="#d8b468", top="#5a8a8c", pants="#3b4c7c", shoes="#5a5058", cut="long", plain=True, short=1),
+    "goran": dict(hair="#8b8782", top="#6a4a3a", pants="#3a3854", shoes="#6b4a44", skin="#d49a70", cut="neat", mustache=True, coat=True),
+    "amina": dict(hair="#2a2026", top="#c88a3a", pants="#4a3a5a", shoes="#8a5a50", skin="#8a5a40", cut="bun", plain=True, short=1),
+    "nils": dict(hair="#c8b070", top="#4a5a7c", pants="#2f2f42", shoes="#bcb8c2", cut="neat", beard=True),
+    "maja": dict(hair="#6a3a2c", top="#a85a8c", pants="#38498a", shoes="#5a5058", cut="bun", short=2),
+    "tariq": dict(hair="#1f1a20", top="#7a3c3c", pants="#383e58", shoes="#6b4a44", skin="#c48c60", cut="neat", beard=True, plain=True),
+    "sonja": dict(hair="#c4c0cc", top="#4a7a6a", pants="#4a3a62", shoes="#8a5a50", cut="bun", glasses="#5a3f52", coat=True, short=3),
+    "axel": dict(hair="#3a2a26", top="#c8a03c", pants="#38498a", shoes="#bcb8c2", short=2),
+    "ines": dict(hair="#4a2a24", top="#c0584a", pants="#33344a", shoes="#5a5058", skin="#d49a70", cut="long", glasses="#2a2430", plain=True, short=1),
+    "bengt": dict(hair="#a8a4a8", top="#3c5a44", pants="#4a424e", shoes="#6b4a44", cut="neat", beard=True, glasses="#4a4048", plain=True, short=1),
+    "linnea": dict(hair="#e0c484", top="#7a6aa8", pants="#46597a", shoes="#8a5a50", cut="long", short=1),
+    "otto": dict(hair="#6d6a66", top="#4a4a6a", pants="#3a3038", shoes="#bcb8c2", cut="neat", mustache=True, glasses="#2a2430", coat=True, short=1),
+    "yasmin": dict(hair="#30202a", top="#3a8a7a", pants="#3b4c7c", shoes="#5a5058", skin="#8a5a40", cut="long", plain=True, short=2),
     "stranger": dict(hair="#4a3630", top="#5f5080", pants="#3a3854", shoes="#8a8494"),
 }
 

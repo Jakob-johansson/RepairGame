@@ -36,6 +36,7 @@ public class WorkshopTests
         var workshop = CreateWorkshop(batteries: 2);
         var job = CreateJobWithBrokenBattery();
 
+        workshop.Fetch(PomeloBattery);
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
         Assert.Equal(1, workshop.Inventory.GetCount(PomeloBattery));
@@ -60,6 +61,7 @@ public class WorkshopTests
         var workshop = CreateWorkshop(screens: 2);
         var job = CreateJobWithBrokenBattery();
 
+        workshop.Fetch(PomeloScreen);
         workshop.ReplaceComponent(job, ComponentType.Screen);
 
         Assert.Equal(1, workshop.Inventory.GetCount(PomeloScreen));
@@ -71,6 +73,7 @@ public class WorkshopTests
     {
         var workshop = CreateWorkshop(batteries: 2);
         var job = CreateJobWithBrokenBattery();
+        workshop.Fetch(PomeloBattery);
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
         Assert.Throws<InvalidOperationException>(
@@ -84,6 +87,7 @@ public class WorkshopTests
         var workshop = CreateWorkshop();
         var job = CreateJobWithBrokenBattery();
 
+        workshop.Fetch(PomeloBattery);
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
         Assert.False(workshop.CanReplace(job, ComponentType.Battery));
@@ -96,6 +100,22 @@ public class WorkshopTests
         var job = CreateJobWithBrokenBattery();
 
         Assert.False(workshop.CanReplace(job, ComponentType.Battery));
+        Assert.False(workshop.CanFetch(PomeloBattery));
+    }
+
+    [Fact]
+    public void Tray_HasRoomForThreeParts_AndTheyCanBePutBack()
+    {
+        var workshop = CreateWorkshop(batteries: 5);
+        for (var i = 0; i < Workshop.TraySize; i++)
+            workshop.Fetch(PomeloBattery);
+
+        Assert.False(workshop.CanFetch(PomeloBattery));
+        Assert.Throws<InvalidOperationException>(() => workshop.Fetch(PomeloBattery));
+
+        workshop.PutBack(PomeloBattery);
+        Assert.Equal(3, workshop.Inventory.GetCount(PomeloBattery));
+        Assert.Throws<InvalidOperationException>(() => workshop.PutBack(PomeloScreen));
     }
 
     [Fact]
@@ -103,6 +123,7 @@ public class WorkshopTests
     {
         var workshop = CreateWorkshop();
         var job = CreateJobWithBrokenBattery();
+        workshop.Fetch(PomeloBattery);
         workshop.ReplaceComponent(job, ComponentType.Battery);
 
         workshop.CompleteJob(job);
@@ -115,6 +136,7 @@ public class WorkshopTests
     {
         var workshop = CreateWorkshop();
         var job = CreateJobWithBrokenBattery();
+        workshop.Fetch(PomeloBattery);
         workshop.ReplaceComponent(job, ComponentType.Battery);
         workshop.CompleteJob(job);
 

@@ -25,8 +25,14 @@ public class RepairBench
         _random = random;
     }
 
-       public int GetStock(ComponentType type) =>
+    /// <summary>New parts on the shelf, without the ones on the tray.</summary>
+    public int GetStock(ComponentType type) =>
         _workshop.Inventory.GetCount(PartKey.For(Device.Model, type));
+
+    /// <summary>True when there is a new part for this device on the tray.</summary>
+    public bool HasFetched(ComponentType type) => _workshop.Tray.Contains(PartKey.For(Device.Model, type));
+
+    internal void Fetch(ComponentType type) => _workshop.Fetch(PartKey.For(Device.Model, type));
 
     public RepairResult Use(Tool tool, ComponentType? target = null)
     {
@@ -211,17 +217,23 @@ public class RepairBench
     {
         var part = Device.GetComponent(component);
 
-        if (_workshop.CanReplace(Job, component))
+        // Parts that are fine go back in, so a new one is never wasted on them.
+        var isFine = part.IsReplaced || part is { IsTested: true, IsBroken: false };
+
+        if (!isFine && _workshop.CanReplace(Job, component))
         {
             _workshop.ReplaceComponent(Job, component);
             Assembly.Install(component);
             return Done($"Installed a new {component}.");
         }
 
+        if (part is { IsTested: true, IsBroken: true } && GetStock(component) > 0)
+            return NotPossible($"The old {component} is broken. Fetch a new one from the shelf (A).");
+
         Assembly.Install(component);
-        return Done(part.IsReplaced
-            ? $"You put the new {component} back in."
-            : $"No {component} in stock. You put the original back.");
+        return Done(part.IsReplaced ? $"You put the new {component} back in."
+            : isFine ? $"You put the {component} back. It still works."
+            : $"You put the OLD {component} back.");
     }
 
     private RepairResult Test(ComponentType component)

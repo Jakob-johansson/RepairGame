@@ -1,3 +1,4 @@
+using RepairGame.Core.Days;
 using RepairGame.Core.Jobs;
 
 namespace RepairGame.Core.Bookings;
@@ -11,6 +12,7 @@ public class BookingCalendar
     private const int FirstTime = 10 * 60;
     private const int LastTime = 15 * 60;
     private const int TimeStep = 30;
+    private const int MaxDaysAhead = 5;
     private const double SecondRequestChance = 0.5;
 
     // Quick fixes are never booked, they take a minute at the counter.
@@ -53,14 +55,25 @@ public class BookingCalendar
         return missed;
     }
 
-    /// <summary>New requests for tomorrow or the day after, so there is always time to order parts.</summary>
-    internal void AddRequests(int today, Func<RepairJob> createJob, Random random)
+    /// <summary>For when the shop is closed that day. Requests that wait for an answer are moved too.</summary>
+    internal void Move(int fromDay, int toDay)
     {
+        foreach (var booking in _bookings.Where(b => b.Day == fromDay))
+            booking.Day = toDay;
+    }
+
+    /// <summary>New requests for the days ahead, never for today, so there is always time to order parts.</summary>
+    internal void AddRequests(int today, Func<RepairJob> createJob, Random random, DaysOff daysOff)
+    {
+        var openDays = Enumerable.Range(today + 1, MaxDaysAhead).Where(d => !daysOff.Contains(d)).ToList();
+        if (openDays.Count == 0)
+            return;
+
         var count = random.NextDouble() < SecondRequestChance ? 2 : 1;
 
         for (var i = 0; i < count && Requests.Count() < MaxRequests; i++)
         {
-            var day = today + random.Next(1, 3);
+            var day = openDays[random.Next(openDays.Count)];
             var freeTimes = Enumerable.Range(0, (LastTime - FirstTime) / TimeStep + 1)
                 .Select(step => FirstTime + step * TimeStep)
                 .Where(minute => _bookings.All(b => b.Day != day || b.Minute != minute))

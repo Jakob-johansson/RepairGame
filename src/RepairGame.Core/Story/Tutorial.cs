@@ -18,7 +18,7 @@ public static class Tutorial
         int notebookPagesRead,
         IReadOnlySet<string> seenDialogues)
     {
-        if (day.IsClosed)
+        if (day.IsClosed || day.IsDayOff)
             return null;
 
         var isFirstDay = day.DayNumber == 1;
@@ -40,6 +40,9 @@ public static class Tutorial
             : null;
     }
 
+    private static string DescribeDay(int pickupDay, int today) =>
+        pickupDay == today + 1 ? "tomorrow" : $"on {Calendar.WeekdayOf(pickupDay)}";
+
     private static string? NextIngaGoal(WorkDay day, Workshop workshop)
     {
         var inQueue = day.Queue.FirstOrDefault(c => c.Job.CustomerName == IngaStory.CustomerName);
@@ -60,6 +63,6 @@ public static class Tutorial
         var time = GameTime.Format(onShelf.PickupMinute);
         return onShelf.PickupDay == day.DayNumber
             ? $"Inga picks up her phone at {time}. Help other customers until then."
-            : $"Inga picks up her phone tomorrow at {time}. Help other customers until then.";
+            : $"Inga picks up her phone {DescribeDay(onShelf.PickupDay, day.DayNumber)} at {time}. Help other customers until then.";
     }
 }

@@ -29,7 +29,23 @@ public sealed record CharacterLook(
         new("Nilla", "#b5532f", "#3f7a6a", "#46402f", LongHair: true),
         new("Seller 1", "#8b8782", "#8a5a3c", "#3c4454"),
         new("Seller 2", "#5a3a28", "#c98aa0", "#46597a", LongHair: true),
-        new("Seller 3", "#2b2320", "#a67c09", "#373636", "#c98f63")
+        new("Seller 3", "#2b2320", "#a67c09", "#373636", "#c98f63"),
+        new("Oskar", "#b5653a", "#3f6a8c", "#3a3854"),
+        new("Fatima", "#2b2028", "#8c4a6a", "#33344a", "#c48c60", LongHair: true),
+        new("Hugo", "#5a4030", "#6a8a4a", "#46424e"),
+        new("Ellen", "#d8b468", "#5a8a8c", "#3b4c7c", LongHair: true),
+        new("Goran", "#8b8782", "#6a4a3a", "#3a3854", "#d49a70"),
+        new("Amina", "#2a2026", "#c88a3a", "#4a3a5a", "#8a5a40", Bun: true),
+        new("Nils", "#c8b070", "#4a5a7c", "#2f2f42"),
+        new("Maja", "#6a3a2c", "#a85a8c", "#38498a", Bun: true),
+        new("Tariq", "#1f1a20", "#7a3c3c", "#383e58", "#c48c60"),
+        new("Sonja", "#c4c0cc", "#4a7a6a", "#4a3a62", Bun: true),
+        new("Axel", "#3a2a26", "#c8a03c", "#38498a"),
+        new("Ines", "#4a2a24", "#c0584a", "#33344a", "#d49a70", LongHair: true),
+        new("Bengt", "#a8a4a8", "#3c5a44", "#4a424e"),
+        new("Linnea", "#e0c484", "#7a6aa8", "#46597a", LongHair: true),
+        new("Otto", "#6d6a66", "#4a4a6a", "#3a3038"),
+        new("Yasmin", "#30202a", "#3a8a7a", "#3b4c7c", "#8a5a40", LongHair: true)
     ];
 
     public static CharacterLook For(string name) =>

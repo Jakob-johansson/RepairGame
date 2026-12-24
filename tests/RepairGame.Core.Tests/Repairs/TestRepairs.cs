@@ -27,6 +27,8 @@ internal static class TestRepairs
                 bench.Use(Tool.Spudger, type);
 
             bench.Use(Tool.Tweezers, type);
+            if (bench.GetStock(type) > 0)
+                bench.Fetch(type);
             bench.Use(Tool.Tweezers, type);
             bench.Use(Tool.Spudger, type);
         }

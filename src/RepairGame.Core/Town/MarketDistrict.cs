@@ -26,6 +26,9 @@ public static class PartsDealer
     public const string OwnerName = "Nilla";
     public const double Markup = 1.25;
 
+    /// <summary>What she pays for an old part, whatever it is.</summary>
+    public const int ScrapPrice = 15;
+
     public static bool IsOpen(WorkDay day) =>
         MarketDistrict.IsRoadOpen(day.DayNumber)
         && TownHours.CanGoOut(day)

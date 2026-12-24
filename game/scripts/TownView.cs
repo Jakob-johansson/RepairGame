@@ -49,6 +49,7 @@ public partial class TownView : StreetView
 
     protected override string Hint => IsEvening
         ? "The shop is closed for the day. Look around, then go home through the shop and sleep."
+        : Session.Day.IsDayOff ? "Your day off. Nobody is waiting for you, so look around."
         : "A quiet morning. The shop opens when you do, so take your time.";
 
     protected override void BuildStreet()

@@ -40,7 +40,12 @@ public record SaveGame(
     SavedDay? Day = null,
     string? Scene = null,
     string? ArrivalPoint = null,
-    int LongTableDay = 0)
+    int LongTableDay = 0,
+    IReadOnlyList<int>? DaysOff = null,
+    IReadOnlyList<SavedPart>? NotedParts = null,
+    IReadOnlyList<string>? Notes = null,
+    IReadOnlyList<SavedPart>? Tray = null,
+    int ScrapParts = 0)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;

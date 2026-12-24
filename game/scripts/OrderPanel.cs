@@ -7,6 +7,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Town;
 
 public partial class OrderPanel : PanelContainer
 {
@@ -15,7 +16,7 @@ public partial class OrderPanel : PanelContainer
     /// <summary>True at Nilla's: one part at a time, straight onto the shelf, for a bit more money.</summary>
     public bool IsDealer { get; init; }
 
-    private enum Page { Parts, Accessories, Bookings }
+    private enum Page { Parts, Accessories, Calendar, Bookings }
 
     private Page _page = Page.Parts;
     private Label _infoLabel = null!;
@@ -69,6 +70,16 @@ public partial class OrderPanel : PanelContainer
         Visible = false;
     }
 
+    // The notes can be opened on top of this, and change what can be ordered.
+    public override void _EnterTree() => GameSession.Instance.Notes.Closed += OnNotesClosed;
+    public override void _ExitTree() => GameSession.Instance.Notes.Closed -= OnNotesClosed;
+
+    private void OnNotesClosed()
+    {
+        if (Visible)
+            Refresh();
+    }
+
     public void Open(Workshop workshop, WorkDay day)
     {
         _workshop = workshop;
@@ -108,6 +119,12 @@ public partial class OrderPanel : PanelContainer
             return;
         }
 
+        if (_page == Page.Calendar)
+        {
+            ShowCalendar();
+            return;
+        }
+
         if (_page == Page.Bookings)
         {
             ShowBookings();
@@ -132,6 +149,9 @@ public partial class OrderPanel : PanelContainer
 
         foreach (var type in _selectedModel.Components)
             _rows.AddChild(CreateRow(PartKey.For(_selectedModel, type)));
+
+        _rows.AddChild(new HSeparator());
+        _rows.AddChild(IsDealer ? CreateScrapButton() : CreateNotesButton());
     }
 
     // --- Pages ---
@@ -141,6 +161,7 @@ public partial class OrderPanel : PanelContainer
         UiFactory.Clear(_pageTabs);
         AddPageTab(Page.Parts, "Parts");
         AddPageTab(Page.Accessories, "Accessories");
+        AddPageTab(Page.Calendar, "Calendar");
 
         if (_workshop!.Upgrades.Has(UpgradeType.BookingPage))
             AddPageTab(Page.Bookings, $"Bookings ({_workshop.Bookings.Requests.Count()} new)");
@@ -183,6 +204,59 @@ public partial class OrderPanel : PanelContainer
 
             _rows.AddChild(row);
         }
+    }
+
+    private void ShowCalendar()
+    {
+        var day = _day!;
+        _infoLabel.Text = "Plan your days off. Nobody is promised anything on those days.\nPeople you have already promised must come another day: -1 reputation each.";
+
+        for (var date = day.DayNumber; date <= day.DayNumber + WorkDay.MaxDaysAhead; date++)
+        {
+            var row = CreateRowBox();
+            row.AddChild(CreateCell(Calendar.Describe(date, day.DayNumber), 140));
+
+            var isOff = _workshop!.DaysOff.Contains(date);
+            var plans = new Label
+            {
+                Text = isOff ? "DAY OFF" : DescribePlans(date),
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(400, 0),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill
+            };
+            row.AddChild(plans);
+
+            var picked = date;
+            var button = new Button
+            {
+                Text = isOff ? "Open anyway" : "Day off",
+                CustomMinimumSize = new Vector2(140, 0),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                Disabled = isOff ? !day.CanCancelDayOff(date) : !day.CanTakeOff(date)
+            };
+            button.Pressed += () =>
+            {
+                if (isOff)
+                    day.CancelDayOff(picked);
+                else
+                    day.TakeOff(picked);
+                Refresh();
+            };
+            row.AddChild(button);
+            _rows.AddChild(row);
+        }
+    }
+
+    private string DescribePlans(int date)
+    {
+        var pickups = _workshop!.RepairShelf.Where(d => d.PickupDay == date).Select(d => d.Job.CustomerName).ToList();
+        var booked = _workshop.Bookings.AcceptedOn(date).Select(b => $"{b.Job.CustomerName} {GameTime.Format(b.Minute)}").ToList();
+
+        return pickups.Count + booked.Count == 0 ? "-" : string.Join("\n", new[]
+        {
+            pickups.Count > 0 ? $"Pickup: {string.Join(", ", pickups)}" : "",
+            booked.Count > 0 ? $"Booked: {string.Join(", ", booked)}" : ""
+        }.Where(text => text != ""));
     }
 
     private void ShowBookings()
@@ -242,13 +316,7 @@ public partial class OrderPanel : PanelContainer
 
     private string DescribeTime(Booking booking)
     {
-        var day = (booking.Day - _day!.DayNumber) switch
-        {
-            0 => "Today",
-            1 => "Tomorrow",
-            _ => Calendar.WeekdayOf(booking.Day).ToString()
-        };
-        return $"{day} {GameTime.Format(booking.Minute)}";
+        return $"{Calendar.Describe(booking.Day, _day!.DayNumber)} {GameTime.Format(booking.Minute)}";
     }
 
     private static HBoxContainer CreateRowBox()
@@ -310,6 +378,40 @@ public partial class OrderPanel : PanelContainer
         }
 
         return row;
+    }
+
+    private Button CreateNotesButton()
+    {
+        var count = _workshop!.Notes.Parts.Values.Sum();
+        var button = new Button
+        {
+            Text = count > 0 ? $"Order everything in your notes: {count} part(s), {_day!.NotedPartsCost} kr" : "No parts in your notes (N)",
+            Disabled = !_day!.CanOrderNotedParts
+        };
+        button.Pressed += () =>
+        {
+            _day.OrderNotedParts();
+            OrderPlaced?.Invoke($"Ordered {count} part(s) from your notes. They arrive tomorrow.");
+            Refresh();
+        };
+        return button;
+    }
+
+    private Button CreateScrapButton()
+    {
+        var count = _workshop!.ScrapParts;
+        var button = new Button
+        {
+            Text = count > 0 ? $"Sell your {count} old part(s) for {count * PartsDealer.ScrapPrice} kr" : "No old parts to sell",
+            Disabled = !_day!.CanSellScrap
+        };
+        button.Pressed += () =>
+        {
+            var price = _day.SellScrap();
+            OrderPlaced?.Invoke($"+{price} kr! \"Broken isn't the same as useless,\" says Nilla, and counts the screws.");
+            Refresh();
+        };
+        return button;
     }
 
     private void OnDealerPressed(PartKey part)

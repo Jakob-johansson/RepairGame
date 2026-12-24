@@ -22,7 +22,7 @@ public static class SaveFile
 
     public static SaveGame Read() => SaveGameSerializer.FromJson(File.ReadAllText(SavePath));
 
-    /// <summary>Moves an unreadable save out of the way, so the next autosave doesn't overwrite it.</summary>
+    /// <summary>Moves an unreadable save out of the way, so the next night doesn't overwrite it.</summary>
     public static void SetAsideBroken() => File.Move(SavePath, BrokenPath, overwrite: true);
 
     /// <summary>Keeps one copy of the old game when the player starts over.</summary>

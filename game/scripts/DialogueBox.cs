@@ -112,7 +112,6 @@ public partial class DialogueBox : PanelContainer
         _runner = new DialogueRunner(dialogue);
         _onFinished = onFinished;
         Session.IsClockPaused = true;
-        Session.TalkingTo = dialogue.Customer;
         Visible = true;
         ShowLine();
     }
@@ -155,7 +154,6 @@ public partial class DialogueBox : PanelContainer
             return;
 
         Session.IsClockPaused = false;
-        Session.TalkingTo = null;
     }
 
     private void Continue()
@@ -208,7 +206,6 @@ public partial class DialogueBox : PanelContainer
     {
         Visible = false;
         Session.IsClockPaused = false;
-        Session.TalkingTo = null;
 
         var dialogue = _runner!.Dialogue;
         if (!dialogue.Repeat)
