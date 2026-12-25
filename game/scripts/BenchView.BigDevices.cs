@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Devices;
 
@@ -43,27 +44,47 @@ public partial class BenchView
 		[ComponentType.Screen] = new(LaptopLid)
 	};
 
+	/// <summary>Where everything is on one kind of device.</summary>
+	/// <param name="Name">What its pictures start with.</param>
+	/// <param name="Opening">What gets full of dust, seen from the outside.</param>
+	/// <param name="Screwed">The screws sit along the edges of this.</param>
+	/// <param name="Beside">How far a part that lies beside the device is moved when it's taken out.</param>
+	private sealed record BigLayout(string Name, Rect2 Body, Rect2 Opening, Rect2 Screwed, Dictionary<ComponentType, BigPart> Parts, Vector2 Beside)
+	{
+		/// <summary>The screen of a laptop has a place of its own, away from the cover.</summary>
+		public Vector2 BesideOffset(ComponentType type) =>
+			type == ComponentType.Screen && Name == "laptop" ? Desk(24, -14) : Desk(Beside.X, Beside.Y);
+	}
+
+	private static readonly BigLayout TabletLayout = new("tablet", TabletBody, TabletPort, TabletShield, TabletParts, new Vector2(30, 10));
+	private static readonly BigLayout LaptopLayout = new("laptop", LaptopBase, LaptopVents, LaptopBase, LaptopParts, new Vector2(8, -34));
+
+	private static BigLayout LayoutOf(DeviceModel model) =>
+		model.IsHandheld ? HandheldLayout
+		: model.HasPaste ? TvConsoleLayout
+		: model.IsScrewed ? LaptopLayout : TabletLayout;
+
 	private void DrawBigDevice()
 	{
-		var isLaptop = Device.Model.IsScrewed;
+		var layout = LayoutOf(Device.Model);
+		var isLaptop = layout == LaptopLayout;
 
 		if (IsCovered)
 		{
 			if (isLaptop)
 				DrawClosedLaptop();
-			else
+			else if (layout == TabletLayout)
 				DrawClosedTablet();
+			else if (layout == HandheldLayout)
+				DrawClosedHandheld();
+			else
+				DrawClosedTvConsole();
 			return;
 		}
 
-		if (isLaptop)
-			AddArt(LaptopBase, "laptop_frame", DrawFrame);
-		else
-			AddArt(TabletBody, "tablet_frame", DrawFrame);
-
-		var prefix = isLaptop ? "laptop" : "tablet";
-		foreach (var (type, part) in isLaptop ? LaptopParts : TabletParts)
-			DrawBigPart(prefix, type, part);
+		AddArt(layout.Body, $"{layout.Name}_frame", DrawFrame);
+		foreach (var (type, part) in layout.Parts)
+			DrawBigPart(layout.Name, type, part);
 
 		if (isLaptop)
 			DrawHinge();
@@ -84,6 +105,7 @@ public partial class BenchView
 			var area = AddArt(part.Slot, name, draw);
 			if (type == ComponentType.Screen)
 				AddCracks(area);
+			ShowStuckDisc(type, area);
 			if (!assembly.IsConnected(type))
 				area.Modulate = new Color(1, 1, 1, 0.6f);
 			if (!assembly.IsShieldOn)
@@ -91,7 +113,9 @@ public partial class BenchView
 			return;
 		}
 
-		var empty = AddArt(part.Slot, $"{prefix}_empty_{type.ToString().ToLowerInvariant()}", (c, w, h) => c.Inset(0, 0, w, h, "#1c1f26"));
+		// The frame of a console already has holes, and below its fan is the chip.
+		if (Device.Model.Category != DeviceCategory.Console)
+			AddArt(part.Slot, $"{prefix}_empty_{type.ToString().ToLowerInvariant()}", (c, w, h) => c.Inset(0, 0, w, h, "#1c1f26"));
 
 		if (isInHand)
 			return;
@@ -100,6 +124,7 @@ public partial class BenchView
 		var old = AddArt(new Rect2(part.Parking ?? part.Slot.Position, part.Slot.Size), name, draw);
 		if (type == ComponentType.Screen)
 			AddCracks(old);
+		ShowStuckDisc(type, old);
 		old.Position = RestingRect(type).Position;
 		old.Modulate = MarkOf(component) == PartMark.Broken ? BrokenTint : Colors.White;
 		AddMark(component, old.Position + MarkOffset, isOut: true);
@@ -149,14 +174,17 @@ public partial class BenchView
 	private void DrawHinge() => AddArt(LaptopHinge, "laptop_hinge", (c, w, h) =>
 		c.Rect(8, 4, w - 16, h - 8, "#2f3338").Box(60, 0, 60, h, "#5d666f").Box(w - 120, 0, 60, h, "#5d666f"));
 
+	/// <summary>The model's own picture, devices/&lt;model id&gt;/&lt;name&gt;.png, or the one that all tablets or laptops share.</summary>
+	private static string? FindDevicePicture(DeviceModel model, string name) =>
+		new[] { $"{DeviceFolder}{model.Id}/{name}.png", $"{DeviceFolder}{name}.png" }.FirstOrDefault(path => ResourceLoader.Exists(path));
+
 	/// <summary>A part: the sprite if there is one, otherwise drawn. The drawing gets its size in canvas units.</summary>
 	private ColorRect AddArt(Rect2 matRect, string name, Action<PixelCanvas, float, float> draw)
 	{
 		var area = AddPiece(
 			new Rect2(MatPoint(matRect.Position.X, matRect.Position.Y), matRect.Size * PixelScale), Colors.Transparent, "");
 
-		var path = $"{DeviceFolder}{name}.png";
-		if (ResourceLoader.Exists(path))
+		if (FindDevicePicture(Device.Model, name) is { } path)
 		{
 			AddSprite(area, path);
 			return area;
@@ -181,6 +209,14 @@ public partial class BenchView
 				.Rect(12, h - 20, w - 56, 4, "#7fae68").Rect(12, h - 12, w - 60, 2, "#e6bd5a").Rect(w - 22, 12, 10, 6, "#e6bd5a"),
 		ComponentType.ChargingPort => (c, w, h) =>
 			c.Box(0, 0, w, h, "#9c9fa0").Inset(10, 8, w - 20, h - 14, "#1c1f26"),
+		ComponentType.Stick => (c, w, h) =>
+			c.Box(0, 0, w, h, "#77719a").Ellipse(w / 2, h / 2, w / 2 - 8, h / 2 - 8, new Color("#2f3338")).Blob(w / 2, h / 2, w / 2, h / 2, "#4a5478"),
+		ComponentType.CartridgeSlot => (c, w, h) =>
+			c.Box(0, 0, w, h, "#9c9fa0").Inset(8, 10, w - 16, h - 14, "#1c1f26").Rect(14, 14, w - 28, 4, "#e6bd5a"),
+		ComponentType.PowerSupply => (c, w, h) =>
+			c.Box(0, 0, w, h, "#a09cba").Rect(12, 12, w - 24, h * 0.3f, "#e8c050").Rect(12, h * 0.6f, w - 24, 4, "#2f3338").Rect(12, h * 0.7f, w - 24, 4, "#2f3338"),
+		ComponentType.DiscDrive => (c, w, h) =>
+			c.Box(0, 0, w, h, "#5c4348").Box(32, 18, w - 64, h - 36, "#b4b0cc").Ellipse(w / 2, h / 2, h * 0.32f, h * 0.32f, new Color("#5a5470")),
 		ComponentType.Fan => (c, w, h) =>
 		{
 			c.Box(0, 0, w, h, "#5d666f").Ellipse(w / 2, h / 2, w / 2 - 10, h / 2 - 10, new Color("#1c1f26"));

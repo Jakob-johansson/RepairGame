@@ -1,19 +1,23 @@
 using System;
 using System.Linq;
 using Godot;
+using RepairGame.Core.Apps;
 using RepairGame.Core.Days;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Town;
 
 /// <summary>
-/// The player's own phone, behind P. It starts on the home screen, where every app is an icon. The notes are an app too,
+/// The player's own phone, behind Tab. It starts on the home screen, where every app is an icon. The notes are an app too,
 /// but <see cref="NotesPanel"/> draws them, because N opens them directly.
 /// Lives in <see cref="GameSession"/> so it works everywhere, and pauses the game like the notes do.
 /// </summary>
 public partial class PhonePanel : CanvasLayer
 {
+    private const string Store = "AppShop";
     private const string Todo = "To do", MessagesApp = "Messages", Notes = "Notes", CalendarApp = "Calendar", Bank = "Bank", WeatherApp = "Weather";
     private const int AppsPerRow = 3;
+    private const int OwnedFromStart = 7;
+    private const float AppWidth = 112;
     private const int WeatherDays = 3;
 
     private PhoneCase _case = null!;
@@ -102,24 +106,24 @@ public partial class PhonePanel : CanvasLayer
     {
         UiFactory.Clear(_case.Content);
 
-        var clock = UiFactory.CreateLabel(GameTime.Format(Session.Day.CurrentTime), 24);
-        clock.HorizontalAlignment = HorizontalAlignment.Center;
-        _case.Content.AddChild(clock);
-
+        // The fourth row of apps needs the space of the weather.
+        var installed = Session.Workshop.Apps.Installed;
         var weather = Skins.CreateText($"{DescribeWeather(Session.DayNumber)}, {Seasons.Of(Session.DayNumber).ToString().ToLowerInvariant()}", Skins.Dim);
         weather.HorizontalAlignment = HorizontalAlignment.Center;
+        weather.Visible = installed.Count <= AppsPerRow * 3 - OwnedFromStart;
         _case.Content.AddChild(weather);
 
         // The most important thing, without opening anything.
         var now = Session.Goal ?? Session.CurrentHint;
         if (now != "")
-            AddCard(_case.Content, now, Session.Goal is null ? "Right now" : "Your goal right now", isUrgent: Session.Goal is not null);
+            AddCard(_case.Content, now, Session.Goal is null ? "Right now" : "Your goal right now", isUrgent: Session.Goal is not null, maxLines: 2);
         Session.HasNewGoal = false;
 
         _case.Content.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
 
         var apps = new GridContainer { Columns = AppsPerRow };
-        apps.AddThemeConstantOverride("v_separation", 14);
+        apps.AddThemeConstantOverride("h_separation", 0);
+        apps.AddThemeConstantOverride("v_separation", 0);
         _case.Content.AddChild(apps);
 
         var urgent = TodoList.For(Session.Day, Session.Workshop).Count(item => item.IsUrgent);
@@ -129,6 +133,9 @@ public partial class PhonePanel : CanvasLayer
         AddApp(apps, CalendarApp, ShowCalendar);
         AddApp(apps, Bank, ShowBank);
         AddApp(apps, WeatherApp, ShowWeather);
+        AddApp(apps, Store, ShowStore);
+        foreach (var app in installed)
+            AddApp(apps, AppShop.Get(app).Name, () => OpenOwnApp(app), app == OwnApp.Scanner && Session.HasNewFind ? 1 : 0);
 
         var keys = Skins.CreateText("Tab / Esc to close", Skins.Dim);
         keys.HorizontalAlignment = HorizontalAlignment.Center;
@@ -141,7 +148,7 @@ public partial class PhonePanel : CanvasLayer
         var button = new Button
         {
             Name = name,
-            CustomMinimumSize = new Vector2(112, 92),
+            CustomMinimumSize = new Vector2(AppWidth, 80),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             FocusMode = Control.FocusModeEnum.None
         };
@@ -151,10 +158,10 @@ public partial class PhonePanel : CanvasLayer
         button.Pressed += () => Tap(open);
         apps.AddChild(button);
 
-        button.AddChild(new AppIcon(name) { Position = new Vector2(28, 4) });
+        button.AddChild(new AppIcon(name) { Position = new Vector2((AppWidth - AppIcon.TileSize) / 2, 0) });
         var label = Skins.CreateText(name, Skins.Bright);
-        label.Position = new Vector2(0, 62);
-        label.Size = new Vector2(112, 26);
+        label.Position = new Vector2(0, 57);
+        label.Size = new Vector2(AppWidth, 26);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         button.AddChild(label);
 
@@ -266,7 +273,7 @@ public partial class PhonePanel : CanvasLayer
 
     private static string DescribeWeather(int day) => Weather.IsSnowy(day) ? "Snow" : Weather.IsRainy(day) ? "Rain" : "Clear";
 
-    private static void AddCard(Container list, string text, string detail, bool isUrgent = false)
+    private static void AddCard(Container list, string text, string detail, bool isUrgent = false, int maxLines = -1)
     {
         var card = new PanelContainer();
         list.AddChild(card);
@@ -274,6 +281,9 @@ public partial class PhonePanel : CanvasLayer
         column.AddThemeConstantOverride("separation", 0);
         card.AddChild(column);
         column.AddChild(Skins.CreateText(detail, Skins.Dim, wraps: true));
-        column.AddChild(Skins.CreateText(text, isUrgent ? Skins.Gold : Skins.Bright, wraps: true));
+        var words = Skins.CreateText(text, isUrgent ? Skins.Gold : Skins.Bright, wraps: true);
+        words.MaxLinesVisible = maxLines;
+        words.TextOverrunBehavior = maxLines > 0 ? TextServer.OverrunBehavior.TrimEllipsis : TextServer.OverrunBehavior.NoTrimming;
+        column.AddChild(words);
     }
 }

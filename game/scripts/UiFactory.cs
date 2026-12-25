@@ -41,6 +41,25 @@ public static class UiFactory
     /// <summary>The name of the red buttons in the theme, for things that can't be undone or that say no.</summary>
     public const string DangerButton = "DangerButton";
 
+    /// <summary>
+    /// Shows a panel at its smallest size. Texts that wrap don't know how high they are until they have got their width,
+    /// so the panel stays invisible for the two frames that takes.
+    /// </summary>
+    public static async void ShowSnug(Control panel)
+    {
+        panel.Modulate = Colors.Transparent;
+        panel.Visible = true;
+        for (var i = 0; i < 2; i++)
+            await panel.ToSignal(panel.GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        // The room can be gone by now.
+        if (!GodotObject.IsInstanceValid(panel))
+            return;
+
+        panel.ResetSize();
+        panel.Modulate = Colors.White;
+    }
+
     public static ColorRect CreateDivider() => new()
     {
         Color = new Color("#46527a"),
@@ -111,6 +130,9 @@ public static class UiFactory
         ComponentType.ChargingPort => "Port",
         ComponentType.Motherboard => "Board",
         ComponentType.Keyboard => "Keys",
+        ComponentType.CartridgeSlot => "Slot",
+        ComponentType.DiscDrive => "Drive",
+        ComponentType.PowerSupply => "Power",
         _ => type.ToString()
     };
 

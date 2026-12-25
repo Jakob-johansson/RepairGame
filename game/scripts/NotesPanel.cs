@@ -20,6 +20,7 @@ public partial class NotesPanel : CanvasLayer
     private Button _textsTab = null!;
     private Label _cost = null!;
     private VBoxContainer _parts = null!;
+    private HFlowContainer _modelKinds = null!;
     private HFlowContainer _models = null!;
     private HFlowContainer _addButtons = null!;
     private Button _missingButton = null!;
@@ -91,6 +92,8 @@ public partial class NotesPanel : CanvasLayer
         _missingButton = CreateButton("", AddMissing);
         column.AddChild(_missingButton);
 
+        _modelKinds = CreateFlow();
+        column.AddChild(_modelKinds);
         _models = CreateFlow();
         column.AddChild(_models);
         _addButtons = CreateFlow();
@@ -205,7 +208,20 @@ public partial class NotesPanel : CanvasLayer
         _missingButton.Disabled = missing == 0;
 
         UiFactory.Clear(_models);
-        foreach (var model in RepairServices.OfferedModels(Session.Workshop))
+        var offered = RepairServices.OfferedModels(Session.Workshop);
+        UiFactory.Clear(_modelKinds);
+        foreach (var kind in offered.Select(m => m.Category).Distinct())
+        {
+            var first = offered.First(m => m.Category == kind);
+            var button = CreateButton("", () => SelectModel(first));
+            button.Icon = UiIcons.For(first);
+            button.TooltipText = $"{kind}s";
+            button.ToggleMode = true;
+            button.ButtonPressed = kind == _model.Category;
+            _modelKinds.AddChild(button);
+        }
+
+        foreach (var model in offered.Where(m => m.Category == _model.Category))
         {
             var tab = CreateButton(ShortModelName(model), () => SelectModel(model));
             tab.ToggleMode = true;

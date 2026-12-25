@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Repairs;
 
 // Repair by hand: the brush is pushed into the port (or between the vents of a laptop) and digs the lint out.
@@ -34,7 +35,7 @@ public partial class BenchView
 	{
 		var (type, spot) = BrushSpot;
 		place = spot;
-		return _selectedTool == Tool.Brush && Device.GetComponent(type) is { IsDirty: true, IsCorroded: false }
+		return _selectedTool == Tool.Brush && Device.GetComponent(type) is { IsDirty: true, IsCorroded: false } && !IsWipingPaste
 			&& spot.Grow(26).HasPoint(_pointer);
 	}
 
@@ -55,20 +56,24 @@ public partial class BenchView
 
 		// The port is in the bottom edge, so there the brush stands up. The vents are dug from the side.
 		var sway = Mathf.Clamp((_pointer.X - place.GetCenter().X) / 60, -1, 1);
-		_heldTool.Rotation = IsLaptop && IsCovered ? sway * 0.1f : Mathf.Pi / 2 - sway * 0.2f;
+		_heldTool.Rotation = DigsFromSide ? sway * 0.1f : Mathf.Pi / 2 - sway * 0.2f;
 		_heldTool.Position = DigMouth(place) + (_isHolding ? Vector2.Zero : RestingGap) - _heldTool.PivotOffset;
 	}
 
-	private Vector2 RestingGap => IsLaptop && IsCovered ? new Vector2(6, 0) : new Vector2(0, 6);
+	/// <summary>Fans blow out through the side. Ports and slots are in the bottom edge.</summary>
+	private bool DigsFromSide => IsCovered && DustyPart == ComponentType.Fan;
+
+	private Vector2 RestingGap => DigsFromSide ? new Vector2(6, 0) : new Vector2(0, 6);
 
 	/// <summary>Where the brush goes in. It follows the mouse, but never leaves the hole.</summary>
 	private Vector2 DigMouth(Rect2 place)
 	{
-		if (IsLaptop && IsCovered)
+		if (DigsFromSide)
 			return new Vector2(place.End.X - 4, Mathf.Clamp(_pointer.Y, place.Position.Y + 12, place.End.Y - 12));
 
 		var middle = place.GetCenter().X;
-		return new Vector2(Mathf.Clamp(_pointer.X, middle - 5, middle + 5), place.End.Y - 2);
+		var reach = Device.Model.IsHandheld ? 20 : 5; // a slot for games is much wider than a port
+		return new Vector2(Mathf.Clamp(_pointer.X, middle - reach, middle + reach), place.End.Y - 2);
 	}
 
 	/// <summary>Lint flies out in time with the digging.</summary>
@@ -78,7 +83,7 @@ public partial class BenchView
 		while (_sinceLint >= LintEvery)
 		{
 			_sinceLint -= LintEvery;
-			var direction = IsLaptop && IsCovered ? new Vector2(1, (float)GD.RandRange(-0.7, 0.7)) : new Vector2((float)GD.RandRange(-0.9, 0.9), 1);
+			var direction = DigsFromSide ? new Vector2(1, (float)GD.RandRange(-0.7, 0.7)) : new Vector2((float)GD.RandRange(-0.9, 0.9), 1);
 			_lint.Add(new LintBit
 			{
 				Position = DigMouth(place),
@@ -118,9 +123,9 @@ public partial class BenchView
 		for (var i = 0; i < Mathf.CeilToInt(5 * left); i++)
 		{
 			var side = (i % 2 == 0 ? 1 : -1) * (i + 1) / 2;
-			var at = IsLaptop && IsCovered
+			var at = DigsFromSide
 				? new Vector2(place.GetCenter().X - 4 + i * 5 % 9, place.GetCenter().Y + side * 13)
-				: new Vector2(place.GetCenter().X + side * 4, place.End.Y - 2 - i % 2 * 2);
+				: new Vector2(place.GetCenter().X + side * (Device.Model.IsHandheld ? 9 : 4), place.End.Y - 2 - i % 2 * 2);
 			DrawPixels(at, LintShapes[i % 2 == 0 ? 2 : 4], LintColorOf);
 		}
 	}

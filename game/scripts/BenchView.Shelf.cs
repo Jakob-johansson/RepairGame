@@ -18,6 +18,7 @@ public partial class BenchView
 	private const float FlySeconds = 0.22f;
 	private const int DevicesPerPage = 9;
 
+	private Label _sparePartsTitle = null!;
 	private static readonly Vector2 PartIconSize = new(56, 46);
 
 	private enum PartMark { None, Fine, Broken, Green, New }
@@ -30,6 +31,9 @@ public partial class BenchView
 
 	private Place _place = Place.Bench;
 	private int _shelfPage;
+
+	/// <summary>The spare parts that are shown, or null for the same kind as the open device.</summary>
+	private DeviceCategory? _partsPage;
 
 	private bool IsSliding => _slide?.IsRunning() == true;
 
@@ -53,7 +57,7 @@ public partial class BenchView
 		shelf.AddChild(_shelfContent);
 
 		AddText(shelf, "DEVICES", new Vector2(28, 108));
-		AddText(shelf, "SPARE PARTS", new Vector2(858, 108));
+		_sparePartsTitle = AddText(shelf, "SPARE PARTS", new Vector2(858, 108));
 
 		var back = new Button { Text = "Bench (D) >", Position = new Vector2(1006, 100), FocusMode = Control.FocusModeEnum.None };
 		back.Pressed += () => SlideTo(Place.Bench);
@@ -204,6 +208,7 @@ public partial class BenchView
 		if (IsSliding)
 			return;
 
+		_partsPage = null;
 		SelectJob(job);
 		SlideTo(Place.Bench);
 	}
@@ -231,21 +236,44 @@ public partial class BenchView
 
 	private void DrawSpareParts()
 	{
-		const float RowHeight = 82;
 		var canvas = new PixelCanvas();
 		_shelfContent.AddChild(canvas);
 
-		var models = RepairServices.OfferedModels(Session.Workshop);
+		// One page for phones, one for tablets and one for laptops, so everything has room.
+		var offered = RepairServices.OfferedModels(Session.Workshop);
+		var categories = offered.Select(m => m.Category).Distinct().ToList();
+		var shown = _partsPage is { } page && categories.Contains(page) ? page
+			: categories.Contains(Device.Model.Category) ? Device.Model.Category : categories[0];
+		var models = offered.Where(m => m.Category == shown).ToList();
+		var rowHeight = models.Count > 5 ? 68 : 82;
+		_sparePartsTitle.Visible = categories.Count < 4; // no room for it beside four tabs
+		if (categories.Count > 1)
+		{
+			var x = 500f;
+			foreach (var category in categories)
+			{
+				var tab = CreateSmallButton($"{category}s", () =>
+				{
+					_partsPage = category;
+					RefreshShelf();
+				});
+				tab.Position = new Vector2(x, 100);
+				tab.Disabled = category == shown;
+				_shelfContent.AddChild(tab);
+				x += 112;
+			}
+		}
+
 		for (var row = 0; row < models.Count; row++)
 		{
 			var model = models[row];
-			var top = 150 + row * RowHeight;
+			var top = 150 + row * rowHeight;
 			var isCurrent = model == Device.Model;
-			AddText(_shelfContent, model.Name.Replace(" ", "\n"), new Vector2(502, top + 8), isCurrent ? "#ffc870" : "#f0e6d8")
+			AddText(_shelfContent, model.Name.Replace(" ", "\n"), new Vector2(502, top + (rowHeight - 74) / 2 + 4), isCurrent ? "#ffc870" : "#f0e6d8")
 				.AddThemeConstantOverride("line_spacing", -6);
 
 			for (var column = 0; column < model.Components.Count; column++)
-				DrawCompartment(canvas, PartKey.For(model, model.Components[column]), new Rect2(590 + column * 90, top, 84, 74));
+				DrawCompartment(canvas, PartKey.For(model, model.Components[column]), new Rect2(590 + column * 90, top, 84, rowHeight - 8));
 		}
 	}
 
@@ -267,9 +295,9 @@ public partial class BenchView
 		icon.Modulate = new Color(1, 1, 1, count > 0 ? 1 : 0.22f);
 		_shelfContent.AddChild(icon);
 
-		AddText(_shelfContent, $"{count}", new Vector2(x + 6, y + 48), count > 0 ? "#f0e6d8" : "#ff9c84");
+		AddText(_shelfContent, $"{count}", new Vector2(x + 6, y + height - 26), count > 0 ? "#f0e6d8" : "#ff9c84");
 		if (ordered > 0)
-			AddText(_shelfContent, $"+{ordered}", new Vector2(x + 50, y + 48), "#9fd08a");
+			AddText(_shelfContent, $"+{ordered}", new Vector2(x + 50, y + height - 26), "#9fd08a");
 		if (noted > 0)
 			AddTag(_shelfContent, $"{noted}", new Vector2(x + width - 24, y + 2), "#a8842c");
 
@@ -331,7 +359,7 @@ public partial class BenchView
 
 		// Parts without a picture are drawn, just like on the mat.
 		var size = (model.Category == DeviceCategory.Phone ? SlotRects[type].Size
-			: (model.IsScrewed ? LaptopParts : TabletParts)[type].Slot.Size) * PixelCanvas.Pixel;
+			: LayoutOf(model).Parts[type].Slot.Size) * PixelCanvas.Pixel;
 		var zoom = FitScale(size, box.Size);
 		var canvas = new PixelCanvas { Scale = Vector2.One * zoom, Position = (box.Size - size * zoom) / 2 };
 		PartArt(type)(canvas, size.X, size.Y);
@@ -343,9 +371,10 @@ public partial class BenchView
 
 	private static string? FindPartPicture(DeviceModel model, ComponentType type)
 	{
-		var path = model.Category != DeviceCategory.Phone
-			? $"{DeviceFolder}{(model.IsScrewed ? "laptop" : "tablet")}_{type.ToString().ToLowerInvariant()}.png"
-			: SlotSprites.TryGetValue(type, out var shared) ? PhonePath(model, shared, SpriteName(type))
+		if (model.Category != DeviceCategory.Phone)
+			return FindDevicePicture(model, $"{LayoutOf(model).Name}_{type.ToString().ToLowerInvariant()}");
+
+		var path = SlotSprites.TryGetValue(type, out var shared) ? PhonePath(model, shared, SpriteName(type))
 			: null;
 
 		return ResourceLoader.Exists(path) ? path : null;

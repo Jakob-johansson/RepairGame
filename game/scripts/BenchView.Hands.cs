@@ -67,20 +67,24 @@ public partial class BenchView
 	private Vector2 _grabOffset;
 
 	private bool IsPhone => Device.Model.Category == DeviceCategory.Phone;
-	private bool IsLaptop => Device.Model.IsScrewed;
+	private bool IsScrewed => Device.Model.IsScrewed;
 
 	private ComponentType CoverPart => HandsOnRepair.CoverOf(Device.Model);
 	private ComponentType DustyPart => HandsOnRepair.DustyPartOf(Device.Model);
 
-	/// <summary>Four in the shield, or six in the cover of a laptop.</summary>
-	private int ScrewCount => IsLaptop ? 6 : 4;
-	private bool HasScrewsLeft => IsLaptop ? Device.Assembly.IsClosed : Device.Assembly is { IsOpen: true, IsShieldOn: true };
+	/// <summary>Four in the shield or a small console, and six in the cover of the big ones.</summary>
+	private int ScrewCount => IsScrewed && !Device.Model.IsHandheld ? 6 : 4;
+	private string ScrewsInWords => ScrewCount == 6 ? "six" : "four";
+
+	/// <summary>What the player would call the part that closes it.</summary>
+	private string CoverName => IsPhone ? "screen" : Device.Model.IsHandheld ? "front" : Device.Model.HasPaste ? "lid" : CoverPart.Name();
+	private bool HasScrewsLeft => IsScrewed ? Device.Assembly.IsClosed : Device.Assembly is { IsOpen: true, IsShieldOn: true };
 
 	/// <summary>The inside can't be reached, also when the cover of a laptop only lies there without its screws.</summary>
 	private bool IsCovered => Device.Assembly.IsClosed || Device.Assembly.IsCoverOn;
 
 	/// <summary>The shield is held in its place, ready for its screws.</summary>
-	private bool IsFittingShield => !IsLaptop && _selectedTool == Tool.Screwdriver
+	private bool IsFittingShield => !IsScrewed && _selectedTool == Tool.Screwdriver
 		&& Device.Assembly is { IsOpen: true, IsShieldOn: false } && _repair.HasEveryPart;
 
 	private bool AreScrewsGoingIn => IsFittingShield || Device.Assembly.IsCoverOn;
@@ -136,6 +140,7 @@ public partial class BenchView
 		_measured = _scrubbed = 0;
 		_lint.Clear();
 		_hasCleanedContacts = false;
+		StopPlaying();
 	}
 
 	private void RefreshHands()
@@ -147,6 +152,11 @@ public partial class BenchView
 			_toolAreas[i].Visible = isUsed;
 			_toolAreas[i].Modulate = new Color(1, 1, 1, isHeld ? 0.15f : 1);
 			_toolShadows[i].Visible = isUsed && !isHeld;
+
+			// In a console with a fan the tube is a syringe with paste.
+			if (Tools[i].Tool == Tool.Adhesive && ToolPicture(Tools[i]) is { } picture)
+				foreach (var shown in new[] { _toolAreas[i].GetChild(0), _toolShadows[i] }.OfType<TextureRect>())
+					shown.Texture = picture;
 		}
 
 		RefreshDrawer();
@@ -189,14 +199,14 @@ public partial class BenchView
 
 	// --- Tools in the hand ---
 
-	/// <summary>There is no glue in a laptop, so there the tube isn't on the desk.</summary>
-	private bool IsUseful(Tool tool) => !(IsLaptop && tool == Tool.Adhesive);
+	/// <summary>There is no glue in a laptop, so there the tube isn't on the desk. For a console with a fan it's thermal paste.</summary>
+	private bool IsUseful(Tool tool) => !(IsScrewed && tool == Tool.Adhesive) || Device.Model.HasPaste;
 
 	private void SelectTool(Tool tool)
 	{
 		if (!IsUseful(tool))
 		{
-			ShowResult(new RepairResult(RepairOutcome.WrongTool, "No glue in a laptop. It only has screws."));
+			ShowResult(new RepairResult(RepairOutcome.WrongTool, "No glue in this one. It only has screws."));
 			return;
 		}
 
@@ -212,10 +222,17 @@ public partial class BenchView
 		_selectedTool = tool;
 		_measured = 0;
 		var spot = Tools.First(t => t.Tool == tool);
-		var path = spot.SpritePath;
-		_heldToolPicture = tool != Tool.Multimeter && ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+		_heldToolPicture = tool != Tool.Multimeter ? ToolPicture(spot) : null;
 		RefreshHands();
 		RefreshDevice(); // the shield is held in place with the screwdriver
+	}
+
+	private const string PastePath = "res://assets/sprites/tools/paste.png";
+
+	private Texture2D? ToolPicture(ToolSpot spot)
+	{
+		var path = spot.Tool == Tool.Adhesive && Device.Model.HasPaste && ResourceLoader.Exists(PastePath) ? PastePath : spot.SpritePath;
+		return ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
 	}
 
 	private void PutDownTool()
@@ -317,7 +334,7 @@ public partial class BenchView
 			return;
 		}
 
-		if (_selectedTool == Tool.Brush)
+		if (_selectedTool == Tool.Brush || TryPressConsole())
 			return;
 
 		var assembly = Device.Assembly;
@@ -359,7 +376,7 @@ public partial class BenchView
 
 	private void ExplainClosed()
 	{
-		if (IsLaptop)
+		if (IsScrewed)
 		{
 			if (_selectedTool != Tool.Screwdriver)
 				Say("There's no glue here, only screws. Take the screwdriver (3).");
@@ -376,7 +393,7 @@ public partial class BenchView
 		NotePart(part);
 		RefreshAll();
 		ShowResult(new RepairResult(RepairOutcome.NotPossible,
-			$"No {type} in the drawer. It's in your notes now ({Session.Workshop.Notes.GetCount(part)})."));
+			$"No {type.Name()} in the drawer. It's in your notes now ({Session.Workshop.Notes.GetCount(part)})."));
 	}
 
 	private void OnPointerMoved(Vector2 before)
@@ -404,6 +421,7 @@ public partial class BenchView
 
 		_isHolding = false;
 		_measured = 0;
+		ReleaseConsole();
 		if (_grabbed is { } type && _draggedIcon is not null)
 			Drop(type);
 		LetGo();
@@ -413,6 +431,7 @@ public partial class BenchView
 	private void LetGo()
 	{
 		_isHolding = false;
+		StopConsoleGestures();
 		var wasDragging = _draggedIcon is not null;
 		_draggedIcon?.QueueFree();
 		_draggedIcon = null;
@@ -427,6 +446,7 @@ public partial class BenchView
 	{
 		MoveHeldTool();
 		MoveLint(delta);
+		ProcessConsole(delta);
 		_hands.QueueRedraw();
 		if (Session.IsClockPaused)
 			LetGo();
@@ -444,7 +464,7 @@ public partial class BenchView
 
 	private void HeatEdges(float delta)
 	{
-		if (IsLaptop || Device.Assembly is { IsOpen: true } or { IsHeated: true })
+		if (IsScrewed || Device.Assembly is { IsOpen: true } or { IsHeated: true })
 			return;
 
 		var isNear = false;
@@ -485,7 +505,7 @@ public partial class BenchView
 
 	private void GlueAlong(Vector2 before)
 	{
-		if (IsLaptop || Device.Assembly is not { IsOpen: true, IsShieldOn: true, IsGlued: false } || !_repair.HasEveryPart)
+		if (IsScrewed || Device.Assembly is not { IsOpen: true, IsShieldOn: true, IsGlued: false } || !_repair.HasEveryPart)
 			return;
 
 		for (var i = 0; i < HeatSpotCount; i++)
@@ -522,7 +542,7 @@ public partial class BenchView
 		else if (IsFittingShield)
 			FinishWithTool(_repair.AttachShield(), "click");
 		else
-			FinishWithTool(IsLaptop ? _repair.RemoveCover() : _repair.RemoveShield(), "pick_up");
+			FinishWithTool(IsScrewed ? _repair.RemoveCover() : _repair.RemoveShield(), "pick_up");
 	}
 
 	private void CloseDevice()
@@ -554,6 +574,7 @@ public partial class BenchView
 		if (!place.Grow(26).HasPoint(_pointer))
 			return;
 
+		var isWiping = IsWipingPaste;
 		var moved = before.DistanceTo(_pointer);
 		_scrubbed += moved;
 		if (IsDigging(out _))
@@ -564,6 +585,12 @@ public partial class BenchView
 
 		_scrubbed = 0;
 		_isHolding = false;
+		if (isWiping)
+		{
+			Finish(_repair.WipePaste(), "right");
+			return;
+		}
+
 		_hasCleanedContacts |= Device.GetComponent(type).IsCorroded;
 		Finish(_repair.Clean(type), "right");
 	}
@@ -584,7 +611,7 @@ public partial class BenchView
 				}
 			}
 
-			return (DustyPart, DustyRect);
+			return IsWipingPaste ? (ComponentType.Fan, ChipRectOnBoard) : (DustyPart, DustyRect);
 		}
 	}
 
@@ -656,7 +683,7 @@ public partial class BenchView
 				break;
 
 			case GrabbedFrom.Phone when type == CoverPart && isOverBody:
-				if (IsLaptop)
+				if (IsScrewed)
 					Finish(_repair.PutCoverOn(), "snap");
 				else
 					CloseDevice();
@@ -725,7 +752,7 @@ public partial class BenchView
 	private ComponentType? FindPart(Vector2 point) => Device.Model.Components
 		.Select(type => (Type: type, Rect: Device.Assembly.IsInstalled(type) ? PartRect(type) : RestingRect(type)))
 		.Where(p => p.Rect.Grow(4).HasPoint(point))
-		.OrderByDescending(p => IsDrawnAt(p.Type, point - p.Rect.Position))
+		.OrderByDescending(p => p.Rect.HasPoint(point) && IsDrawnAt(p.Type, point - p.Rect.Position))
 		.ThenBy(p => p.Rect.Area)
 		.Select(p => (ComponentType?)p.Type)
 		.FirstOrDefault();
@@ -742,19 +769,17 @@ public partial class BenchView
 		return new Rect2I(Vector2I.Zero, mask.GetSize()).HasPoint(pixel) && mask.GetBitv(pixel);
 	}
 
-	private Dictionary<ComponentType, BigPart> BigParts => IsLaptop ? LaptopParts : TabletParts;
-
 	private static Rect2 FromMat(Rect2 rect) => new(MatPoint(rect.Position.X, rect.Position.Y), rect.Size * PixelScale);
 
 	/// <summary>The device itself, without the screen or the keyboard that lies next to it.</summary>
-	private Rect2 BodyRect => IsPhone ? PhoneRect : FromMat(IsLaptop ? LaptopBase : TabletBody);
+	private Rect2 BodyRect => IsPhone ? PhoneRect : FromMat(LayoutOf(Device.Model).Body);
 
 	/// <summary>True for the parts that lie next to the open device, and not inside it.</summary>
 	private bool IsBesideBody(ComponentType type) => type == ComponentType.Screen || type == CoverPart;
 
 	/// <summary>Where the part sits in the open device.</summary>
 	private Rect2 PartRect(ComponentType type) =>
-		!IsPhone ? FromMat(BigParts[type].Slot)
+		!IsPhone ? FromMat(LayoutOf(Device.Model).Parts[type].Slot)
 		: type != ComponentType.Screen && TryGetSprite(type, out var path) && (IsOwnPicture(path) || FullCanvasSprites.Contains(type))
 			? DrawnRect(path)
 			: SlotRects[type];
@@ -765,11 +790,11 @@ public partial class BenchView
 		// Big parts have nowhere else to go, so they lie a bit away from their place.
 		var size = PartRect(type).Size;
 		if (IsBesideBody(type))
-			return new Rect2(PartRect(type).Position + (IsLaptop ? type == ComponentType.Screen ? Desk(24, -14) : Desk(8, -34) : Desk(30, 10)), size);
+			return new Rect2(PartRect(type).Position + LayoutOf(Device.Model).BesideOffset(type), size);
 
 		if (!IsPhone)
 		{
-			var parking = BigParts[type].Parking!.Value;
+			var parking = LayoutOf(Device.Model).Parts[type].Parking!.Value;
 			return new Rect2(MatPoint(parking.X, parking.Y), size);
 		}
 
@@ -780,9 +805,9 @@ public partial class BenchView
 	}
 
 	/// <summary>Where the brush is needed.</summary>
-	private Rect2 DustyRect => !IsCovered ? PartRect(DustyPart)
+	private Rect2 DustyRect => !IsCovered ? Device.Assembly.IsInstalled(DustyPart) ? PartRect(DustyPart) : RestingRect(DustyPart)
 		: IsPhone ? ClosedPortRect
-		: FromMat(IsLaptop ? LaptopVents : TabletPort);
+		: FromMat(LayoutOf(Device.Model).Opening);
 
 	/// <summary>The phone itself. Some models are smaller than the picture they are drawn on.</summary>
 	private Rect2 ClosedBodyRect =>
@@ -805,8 +830,8 @@ public partial class BenchView
 	{
 		if (!IsPhone)
 		{
-			var area = FromMat(IsLaptop ? LaptopBase : TabletShield).Grow(IsLaptop ? -11 : -12);
-			return area.Position + area.Size * (IsLaptop ? new Vector2(index % 3 / 2f, index / 3) : new Vector2(index % 2, index / 2));
+			var area = FromMat(LayoutOf(Device.Model).Screwed).Grow(IsScrewed ? -11 : -12);
+			return area.Position + area.Size * (ScrewCount == 6 ? new Vector2(index % 3 / 2f, index / 3) : new Vector2(index % 2, index / 2));
 		}
 
 		var path = PhonePath(ShieldPath, "shield");
@@ -883,6 +908,7 @@ public partial class BenchView
 				DrawFrame(BodyRect, new Color("#8fe08a", 0.4f + 0.6f * pulse));
 		}
 
+		DrawConsole(pulse);
 		DrawFlyingLint();
 		if (IsDigging(out var hole))
 			DrawTuft(hole);
@@ -927,19 +953,23 @@ public partial class BenchView
 	{
 		var assembly = Device.Assembly;
 		if (Device.IsWorking)
-			return DescribeNextStop(_repair.Job);
+			return DescribeNextStop(_repair.Job) + (CanPlay ? " Click its screen to try it." : "");
+
+		if (BuildConsoleHint() is { } hint)
+			return hint;
 
 		if (assembly.IsClosed)
 		{
 			if (_repair.Job.IsQuickFix)
 				return _selectedTool == Tool.Brush
-					? $"Hold the button by the {(IsLaptop ? "vents" : "port")} and move back and forth to dig it out."
-					: IsLaptop ? "Dust in the fan? Take the brush (6). No need to open it."
+					? $"Hold the button by the {(Device.Model.IsHandheld ? "slot" : IsScrewed ? "vents" : "port")} and move back and forth to dig it out."
+					: Device.Model.IsHandheld ? "Crumbs in the slot? Take the brush (6). No need to open it."
+					: IsScrewed ? "Dust in the fan? Take the brush (6). No need to open it."
 					: "Lint in the port? Take the brush (6). No need to open it.";
 
-			if (IsLaptop)
+			if (IsScrewed)
 				return _selectedTool == Tool.Screwdriver
-					? "Hold it on each of the six screws."
+					? $"Hold it on each of the {ScrewsInWords} screws."
 					: "No glue here. Take the screwdriver (3) and open the cover.";
 
 			if (!assembly.IsHeated)
@@ -954,7 +984,7 @@ public partial class BenchView
 
 		if (assembly.IsCoverOn)
 			return _selectedTool == Tool.Screwdriver
-				? "Hold it on each of the six screws."
+				? $"Hold it on each of the {ScrewsInWords} screws."
 				: "Now the screws. Take the screwdriver (3).";
 
 		if (assembly.IsGlued)
@@ -974,43 +1004,45 @@ public partial class BenchView
 				: "Take the screwdriver (3). The shield has four screws.";
 
 		if (FindGreenPart() is { } green)
-			return $"The {green.Type} got wet. It isn't broken, only scrub off the green crust (6).";
+			return $"The {green.Type.Name()} got wet. It isn't broken, only scrub off the green crust (6).";
+
+		var power = Device.Model.PowerPart;
 
 		// The battery is often out only to be safe, so it's the last thing to talk about.
-		var missing = Device.Components.Where(c => !assembly.IsInstalled(c.Type)).OrderBy(c => c.Type == ComponentType.Battery).FirstOrDefault();
-		if (missing is { Type: ComponentType.Battery, IsReplaced: false })
+		var missing = Device.Components.Where(c => !assembly.IsInstalled(c.Type)).OrderBy(c => c.Type == power).FirstOrDefault();
+		if (missing is { IsReplaced: false } && missing.Type == power)
 			return Device.Components.Any(c => c.IsReplaced || c.IsMended)
-				? "Now put the battery back in."
-				: "The battery is out, so it's safe. Swap it, or drag out the bad part.";
+				? $"Now put the {power.Name()} back in."
+				: $"The {power.Name()} is out, so it's safe. Swap it, or drag out the bad part.";
 
 		if (missing is { IsMended: true })
-			return $"The {missing.Type} works again. Drag it back into its place.";
+			return $"The {missing.Type.Name()} works again. Drag it back into its place.";
 
-		if (missing is { Type: ComponentType.Motherboard, IsReplaced: false } && HasStation)
+		if (missing is { Type: ComponentType.Motherboard, IsReplaced: false } && HasStation && Device.Board is not { IsRuined: true })
 			return "Drag the board to the soldering station (D), or drag in a new one.";
 
 		if (missing is not null)
-			return missing.IsReplaced ? $"Drag the new {missing.Type} back in."
-				: _repair.GetStock(missing.Type) > 0 ? $"Drag in a new {missing.Type}, or put the old one back."
-				: $"No new {missing.Type}. Note it in the drawer, and put the old one back.";
+			return missing.IsReplaced ? $"Drag the new {missing.Type.Name()} back in."
+				: _repair.GetStock(missing.Type) > 0 ? $"Drag in a new {missing.Type.Name()}, or put the old one back."
+				: $"No new {missing.Type.Name()}. Note it in the drawer, and put the old one back.";
 
 		if (Device.Components.Any(c => c.IsReplaced || c.IsMended))
-			return IsLaptop ? "Drag the keyboard onto the laptop. Then the screws."
+			return IsScrewed ? $"Drag the {CoverName} back onto it. Then the screws."
 				: "Every part is in. Screw the shield back on (3).";
 
 		if (Device.Components.FirstOrDefault(c => c is { IsTested: true, IsBroken: true } or { IsCracked: true }) is { } broken)
-			return broken.Type == ComponentType.Battery || !assembly.IsConnected(ComponentType.Battery)
-				? broken.Type == ComponentType.Motherboard && HasStation ? "Drag the board to the soldering station."
-				: $"Drag the {broken.Type} out."
-				: $"The {broken.Type} is bad. Battery out first, then the {broken.Type}.";
+			return broken.Type == power || !assembly.IsConnected(power)
+				? broken.Type == ComponentType.Motherboard && HasStation && Device.Board is not { IsRuined: true } ? "Drag the board to the soldering station."
+				: $"Drag the {broken.Type.Name()} out."
+				: $"The {broken.Type.Name()} is bad. First the {power.Name()} out, then the {broken.Type.Name()}.";
 
 		if (_hasCleanedContacts)
-			return $"Shiny! Measure again, or {(IsLaptop ? "drag the keyboard on" : "screw the shield back on (3)")}.";
+			return $"Shiny! Measure again, or {(IsScrewed ? $"drag the {CoverName} on" : "screw the shield back on (3)")}.";
 
 		return !Device.Components.Any(c => c.IsMeasured || c.IsTested)
 			? _selectedTool == Tool.Multimeter
 				? "Hold the probe still on a part until the meter beeps."
 				: "What's wrong with it? Take the meter (4) and find out."
-			: "Compare with Dad's journal (J). Too low? Drag it out, battery first.";
+			: $"Compare with Dad's journal (J). Too low? Drag it out, {power.Name()} first.";
 	}
 }

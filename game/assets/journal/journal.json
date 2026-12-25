@@ -5,7 +5,7 @@
   },
   {
     "Title": "Meter",
-    "Text": "What the meter shows when a part is healthy:\n\nBattery: 3.7 to 4.2V\nPort: 4.8 to 5.2V\nScreen: 45 to 55 ohm\nBoard: 1.7 to 1.9V\nCamera: 2.7 to 2.9V\nKeyboard: 90 to 110 ohm\nFan: 18 to 24 ohm\n\nFar too low? Swap it. Just below? Look for green contacts, and brush them (6). After three of a kind you'll know it by heart."
+    "Text": "What the meter shows when a part is healthy:\n\nBattery: 3.7 to 4.2V\nPort: 4.8 to 5.2V\nScreen: 45 to 55 ohm\nBoard: 1.7 to 1.9V\nCamera: 2.7 to 2.9V\nKeyboard: 90 to 110 ohm\nFan: 18 to 24 ohm\n\nIn consoles:\n\nStick: 9.0 to 11.0 kohm\nGame slot: 3.2 to 3.4V\nDisc drive: 28 to 36 ohm\nPower: 11.8 to 12.2V\n\nFar too low? Swap it. Just below? Look for green contacts, and brush them (6). After three of a kind you'll know it by heart."
   },
   {
     "Title": "Water",
@@ -37,7 +37,11 @@
   },
   {
     "Title": "Soldering",
-    "Text": "Drag the board to the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.\n\nHold the iron on a leg until the solder shines, and let go. All six, then lift the chip off. New chip in, all six again.\n\nIf it smokes, you were dreaming. Breathe, and do that leg again."
+    "Text": "Drag the board to the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.\n\nHold the iron on a leg until the solder shines, and let go. All six, then lift the chip off. New chip in, all six again."
+  },
+  {
+    "Title": "Dead boards",
+    "Text": "A board can take two mistakes. The third one kills it, and then you buy a new one.\n\nIf it SMOKES, you held on too long. Let go when it shines. The thick leg needs longer than the others.\n\nIf it GLOWS, let it rest. Six legs in a row is too many.\n\nNever PULL a chip that still sits.\n\nThe DOT on the new chip goes by the white mark. I once fried four in a row. I blamed the chips."
   },
   {
     "Title": "Camera",
@@ -61,5 +65,33 @@
     "Title": "Fan",
     "Component": "Fan",
     "Text": "Signs: loud, hot, or both.\n\nMost of the time it's only dust. Brush the vents, no need to open it, and they can wait at the counter.\n\nFar below 18 ohm on the meter? The fan is worn out. Battery first, then swap it."
+  },
+  {
+    "Title": "Consoles",
+    "Text": "Same screws as a laptop, no glue.\n\nThe small ones open at the front, and the screen comes along. The big one opens at the top, and the disc drive hangs below the lid.\n\nThe power goes out first, always.\n\nTry it when you're done. Not for longer than you have to. I have lost whole afternoons."
+  },
+  {
+    "Title": "Stick",
+    "Component": "Stick",
+    "Text": "Signs: the hero walks by himself.\n\nMost of the time the stick has only forgotten where the middle is. Leave it closed, drag the stick and hold the dot still in the ring.\n\nDoes the dot jump around? Then it's worn out, and shows far below 9 kohm. Battery first, then swap it. A new one has to find its middle too."
+  },
+  {
+    "Title": "Game slot",
+    "Component": "CartridgeSlot",
+    "Text": "Signs: it can't find the game.\n\nBrush it out first. Crumbs, sand, and once a whole pea.\n\nShows far below 3.2V? Battery out, and a new slot in. And no, blowing on the game does nothing. I still do it."
+  },
+  {
+    "Title": "Paste",
+    "Text": "Signs: loud, hot, and then it turns itself off. But the meter says that everything is fine.\n\nThen it's the paste between the chip and the fan. After some years it's as dry as a biscuit.\n\nPower out, fan out. Wipe the chip with the brush (6), and hold the tube (5) until the drop is as big as a pea. Then the fan.\n\nNew paste EVERY time the fan has been out."
+  },
+  {
+    "Title": "Disc drive",
+    "Component": "DiscDrive",
+    "Text": "Signs: it growls, or gives the disc back.\n\nIt should show 28 to 36 ohm. The drive hangs below the lid, so you swap them together.\n\nA disc that is stuck? Don't open anything. Take the pick (2), and pull it out SLOWLY. It slips back if you're in a hurry."
+  },
+  {
+    "Title": "Power",
+    "Component": "PowerSupply",
+    "Text": "Signs: dead after a thunderstorm, or it smells like toast.\n\nThe meter should say 11.8 to 12.2V.\n\nIt goes out before everything else, and in after everything else. If you forget, there will be sparks. I have a mark on the ceiling."
   }
 ]

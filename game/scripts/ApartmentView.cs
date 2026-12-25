@@ -51,6 +51,7 @@ public partial class ApartmentView : RoomView
 	private OrderPanel _orderPanel = null!;
 	private DaySummaryPanel _summaryPanel = null!;
 	private JournalPanel _journalPanel = null!;
+	private MorningPanel _morningPanel = null!;
 	private YearEndPanel _yearEndPanel = null!;
 	private CharacterCreator _creator = null!;
 	private PanelContainer _notebookPanel = null!;
@@ -87,6 +88,12 @@ public partial class ApartmentView : RoomView
 		base._Process(delta);
 		_room.IsNight = Session.Day.IsOver;
 		RingPhone((float)delta);
+
+		if (Session.UnreadMorning is { } news && !Session.IsTransitioning && !IsPanelOpen)
+		{
+			Session.UnreadMorning = null;
+			_morningPanel.Open(news);
+		}
 	}
 
 	protected override void BuildInteractions()
@@ -103,6 +110,7 @@ public partial class ApartmentView : RoomView
 		_journalPanel = AddPanel(new JournalPanel());
 		_summaryPanel = AddPanel(new DaySummaryPanel());
 		_summaryPanel.SleepPressed += FallAsleep;
+		_morningPanel = AddPanel(new MorningPanel());
 		_yearEndPanel = AddPanel(new YearEndPanel());
 		_creator = AddPanel(new CharacterCreator { Position = new Vector2(14, 84) }); // beside the notices
 		AddKeepsakes();

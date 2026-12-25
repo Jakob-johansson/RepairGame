@@ -944,12 +944,13 @@ public partial class BenchView : Node2D
 	/// <summary>Cracks in the glass of a screen that has been dropped. The glass is smaller than the picture of the screen.</summary>
 	private void AddCracks(Control screen)
 	{
-		if (!Device.GetComponent(ComponentType.Screen).IsCracked)
+		if (!Device.Model.Components.Contains(ComponentType.Screen) || !Device.GetComponent(ComponentType.Screen).IsCracked)
 			return;
 
 		screen.AddChild(ScreenCracks.On(screen, Device.Model.Category switch
 		{
 			DeviceCategory.Phone => new Rect2(0.1f, 0.11f, 0.8f, 0.76f),
+			DeviceCategory.Console => new Rect2(0.27f, 0.143f, 0.46f, 0.66f),
 			_ => new Rect2(0.06f, 0.07f, 0.88f, 0.86f)
 		}));
 	}
@@ -1133,7 +1134,7 @@ public partial class BenchView : Node2D
 	private static bool IsOrder(RepairJob job) => Session.Workshop.ActiveOrder is { } active && active.Jobs.Contains(job);
 
 	private static string DescribeNextStop(RepairJob job) =>
-		job.IsQuickFix ? "Done! The customer is waiting at the counter."
+		job.IsQuickFix && !IsOwnPhone(job) ? "Done! The customer is waiting at the counter."
 		: IsOrder(job) ? Session.Workshop.ActiveOrder!.IsDone ? "That was the last one! Hand them over at the notice board in town."
 			: $"Done! {Session.Workshop.ActiveOrder.DoneCount} of {Session.Workshop.ActiveOrder.Jobs.Count} in the order work now."
 		: Session.Workshop.OwnPhones.Any(p => p.Job == job && p.MemoryId is not null) ? "It starts! And somebody has left something on it. Look at it at the shelf in the shop."

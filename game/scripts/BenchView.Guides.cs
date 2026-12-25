@@ -223,7 +223,7 @@ public partial class BenchView
 
 	private void DrawScrew(Vector2 at, float turned, float glow)
 	{
-		var (head, hole, slot, reach) = IsLaptop ? (SmallScrewHead, SmallScrewHole, 1, 8) : (ScrewHead, ScrewHole, 2, 11);
+		var (head, hole, slot, reach) = IsScrewed ? (SmallScrewHead, SmallScrewHole, 1, 8) : (ScrewHead, ScrewHole, 2, 11);
 		if (turned >= 1)
 		{
 			DrawPixels(at, hole, pixel => pixel == 'o' ? new Color("#120e1c") : new Color("#8e8aa8"));

@@ -11,11 +11,13 @@ using RepairGame.Core.Town;
 public partial class ShopView : Node2D
 {
     private const float FloorY = 328f;
+    private const float BackOfFloorY = 297f;
     private const float BehindCounterY = 274f;
     private const float QueueSpacing = 54f;
     private const float PlayerMinX = 344f;
     private const float PlayerMaxX = 744f;
     private const float CounterX = 374f;
+    private const float ExtrasX = 442f;
     private const float StorageDoorX = 734f;
     private const float ComputerX = 584f;
     private const float BenchX = 660f;
@@ -41,6 +43,7 @@ public partial class ShopView : Node2D
     private CounterPanel _counterPanel = null!;
     private PhoneHelpPanel _phoneHelp = null!;
     private ShelfPanel _shelfPanel = null!;
+    private ExtrasPanel _extrasPanel = null!;
     private OrderPanel _orderPanel = null!;
     private DialogueBox _dialogueBox = null!;
 
@@ -48,7 +51,7 @@ public partial class ShopView : Node2D
     private static GameSession Session => GameSession.Instance;
 
     private bool IsStationPanelOpen =>
-        _counterPanel.Visible || _phoneHelp.Visible || _shelfPanel.Visible || _orderPanel.Visible;
+        _counterPanel.Visible || _phoneHelp.Visible || _shelfPanel.Visible || _extrasPanel.Visible || _orderPanel.Visible;
 
     public override void _Ready()
     {
@@ -134,8 +137,11 @@ public partial class ShopView : Node2D
     /// <summary>The counter stands out in the room, so the player walks around its corners to get behind it.</summary>
     private static float FloorAt(float x)
     {
-        var way = Mathf.Max(Mathf.InverseLerp(272, 240, x), Mathf.InverseLerp(474, 506, x));
-        return Mathf.Lerp(BehindCounterY, FloorY - 8, Mathf.Clamp(way, 0, 1));
+        // First to the back of the floor, beside the counter. The last bit is on the wall, so there the counter has to hide both feet.
+        var beside = Mathf.Clamp(Mathf.Min(x - 236, 508 - x) / 36, 0, 1);
+        var hidden = Mathf.Clamp(Mathf.Min(x - 287, 455 - x) / 34, 0, 1);
+        var back = Mathf.Lerp(FloorY - 8, BackOfFloorY, beside);
+        return Mathf.Lerp(back, BehindCounterY, hidden);
     }
 
     private void BuildInteractions()
@@ -144,6 +150,7 @@ public partial class ShopView : Node2D
         {
             new Interaction("Go out", DoorX, GoOut),
             new Interaction("Counter", CounterX, OpenCounter, Facing.Down),
+            new Interaction("Extras", ExtrasX, () => _extrasPanel.Open(Session.Workshop, Session.Day)),
             new Interaction("Shelf", 510f, () => _shelfPanel.Open(Session.Workshop)),
             new Interaction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day)),
             new Interaction("Bench", BenchX, OpenBench),
@@ -276,6 +283,7 @@ public partial class ShopView : Node2D
         _counterPanel.Visible = false;
         _phoneHelp.Visible = false;
         _shelfPanel.Visible = false;
+        _extrasPanel.Visible = false;
         _orderPanel.Visible = false;
     }
 
@@ -288,6 +296,7 @@ public partial class ShopView : Node2D
         AddChild(_room);
         _windowPhones = new Node2D();
         AddChild(_windowPhones);
+        AddChild(new ExtrasShelf());
 
         if (LongTable.IsDone(Session.SeenDialogues))
             AddPhotograph();
@@ -368,6 +377,8 @@ public partial class ShopView : Node2D
         _shelfPanel = new ShelfPanel { Position = new Vector2(300, 70) };
         _hud.AddChild(_shelfPanel);
 
+        _extrasPanel = new ExtrasPanel { Position = new Vector2(190, 100) };
+        _hud.AddChild(_extrasPanel);
 
         _orderPanel = new OrderPanel();
         _orderPanel.OrderPlaced += OnOrderPlaced;
@@ -435,7 +446,7 @@ public partial class ShopView : Node2D
 
     private void OnCustomerServed(WaitingCustomer customer, bool happy, string message)
     {
-        Session.Message = message;
+        Session.Announce(message);
 
         if (!_waiting.Remove(customer, out var npc))
             return;
@@ -467,7 +478,7 @@ public partial class ShopView : Node2D
 
     private void OnQuickFixFinished(bool happy, string message)
     {
-        Session.Message = message;
+        Session.Announce(message);
         _counterNpc?.Leave(happy);
         _counterNpc = null;
     }

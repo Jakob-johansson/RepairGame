@@ -6,6 +6,7 @@ using RepairGame.Core.Dialogues;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Player;
+using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
@@ -111,6 +112,12 @@ public partial class GameSession : Node
         Say(text);
         Log(text);
     }
+
+    /// <summary>What happened during the night, until the player has read it in the flat. Null on quiet mornings.</summary>
+    public IReadOnlyList<NewsItem>? UnreadMorning { get; set; }
+
+    /// <summary>True until the player looks at what the scanner app has found.</summary>
+    public bool HasNewFind { get; set; }
 
     public bool IsCaptionShowing => _caption.IsShowing;
 
@@ -301,6 +308,8 @@ public partial class GameSession : Node
         _hints.Clear();
         _shownGoal = null;
         _message = "";
+        UnreadMorning = null;
+        HasNewFind = false;
         _continueScene = ApartmentScene;
     }
 
@@ -443,10 +452,20 @@ public partial class GameSession : Node
         {
             _minuteAccumulator -= minutes;
             var wasClosed = Day.IsClosed;
+            var hadLateAd = Day.LateAd is not null;
             Day.Advance(minutes);
+            if (Day.LateAd is { } ad && !hadLateAd)
+                AnnounceFind(ad);
             if (Day.IsClosed && !wasClosed)
                 AnnounceClosing();
         }
+    }
+
+    private void AnnounceFind(UsedAd ad)
+    {
+        HasNewFind = true;
+        Sounds.Play("notice");
+        Announce($"Your phone buzzes. The scanner found a {ad.Model.Name} for {ad.Price} kr!");
     }
 
     private void AnnounceClosing()
@@ -461,7 +480,8 @@ public partial class GameSession : Node
         });
     }
 
-    public void StartNextDay()
+    /// <param name="rent">What the landlord took during the night, if it was Sunday.</param>
+    public void StartNextDay(RentResult? rent = null)
     {
         DayNumber++;
         Day = new WorkDay(DayNumber, Workshop, _generator, _random);
@@ -470,7 +490,20 @@ public partial class GameSession : Node
         _talkedToToday.Clear();
         _notices.Clear();
 
-        Message = MorningNews.Describe(Day, Workshop, SeenDialogues, SmallSurprises.Find(Workshop, DayNumber));
+        var news = MorningNews.List(Day, Workshop, SeenDialogues, SmallSurprises.Find(Workshop, DayNumber)).ToList();
+        if (rent is not null)
+            news.Add(new NewsItem(NewsKind.Rent, rent.IsPaid
+                ? $"The landlord collected {rent.Amount} kr in rent."
+                : $"You couldn't pay the rent. You owe {Workshop.RentDebt} kr now, and can't buy upgrades until it's paid."));
+        HasNewFind = Day.ScannerFinds.Count > 0;
+
+        // A morning with news gets a paper of its own. The phone keeps it all for later.
+        var text = MorningNews.Describe(news, DayNumber);
+        UnreadMorning = news.Any(n => n.Kind != NewsKind.Quiet) ? news : null;
+        if (UnreadMorning is null)
+            Message = text;
+        else
+            Log(text);
     }
 
     /// <summary>
@@ -602,13 +635,8 @@ public partial class GameSession : Node
 
         Workshop.Diary.Write(Day, _talkedToToday);
         var saved = TryWrite(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
-        StartNextDay();
+        StartNextDay(rent);
         Sounds.Play("morning");
-
-        if (rent is not null)
-            Message += rent.IsPaid
-                ? $" The landlord collected {rent.Amount} kr in rent."
-                : $" You couldn't pay the rent. You owe {Workshop.RentDebt} kr now, and can't buy upgrades until it's paid.";
 
         if (!saved)
             Announce("The game could not be saved! Your progress is only kept until you quit.");

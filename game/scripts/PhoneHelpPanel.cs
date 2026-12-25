@@ -235,6 +235,14 @@ public partial class PhoneHelpPanel : Control
             "qelvo-3" => "#3f78b5",
             "pomelo-x" or "pomelo-slate" => "#d98d88",
             "lumo-book" => "#9aa4ad",
+            "pomelo-mini" => "#dca83c",
+            "lumo-kite" => "#4f9c8c",
+            "pomelo-royal" => "#8c3350",
+            "qelvo-tile" => "#4a7ab4",
+            "pomelo-petal" => "#a88ccc",
+            "qelvo-brick" => "#7c8a70",
+            "pomelo-leaf" => "#ecd4cc",
+            "lumo-quill" => "#44567c",
             _ => "#3c3f4c"
         };
         var body = _layout.Body;

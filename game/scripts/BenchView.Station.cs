@@ -41,6 +41,20 @@ public partial class BenchView
 		["pomelo-x"] = [new(46, 58), new(124, 58), new(206, 58), new(206, 148)],
 		["qelvo-4-pro"] = [new(34, 62), new(99, 62), new(164, 62), new(229, 62)],
 		["pomelo-slate"] = [new(40, 56), new(112, 56), new(40, 148), new(112, 148)],
+		["pomelo-mini"] = [new(56, 58), new(192, 58), new(40, 148), new(100, 148)],
+		["lumo-kite"] = [new(198, 56), new(198, 148), new(46, 146), new(116, 146)],
+		["pomelo-royal"] = [new(34, 62), new(99, 62), new(164, 62), new(229, 62)],
+		["qelvo-tile"] = [new(40, 56), new(112, 56), new(40, 148), new(112, 148)],
+		["lumo-sketch"] = [new(40, 56), new(112, 56), new(40, 148), new(112, 148)],
+		["pomelo-petal"] = [new(40, 56), new(112, 56), new(40, 148), new(112, 148)],
+		["qelvo-brick"] = [new(64, 58), new(190, 58), new(64, 134), new(190, 134)],
+		["pomelo-leaf"] = [new(64, 58), new(190, 58), new(64, 134), new(190, 134)],
+		["lumo-quill"] = [new(64, 58), new(190, 58), new(64, 134), new(190, 134)],
+		["qelvo-pip"] = [new(64, 58), new(190, 58), new(64, 146), new(190, 146)],
+		["lumo-dash"] = [new(64, 58), new(190, 58), new(64, 146), new(190, 146)],
+		["pomelo-hearth"] = [new(64, 58), new(190, 58), new(64, 150), new(190, 150)],
+		["qelvo-block"] = [new(64, 58), new(190, 58), new(64, 150), new(190, 150)],
+		["lumo-crest"] = [new(64, 58), new(190, 58), new(64, 150), new(190, 150)],
 		["lumo-book"] = [new(64, 58), new(190, 58), new(64, 134), new(190, 134)]
 	};
 
@@ -86,6 +100,12 @@ public partial class BenchView
 	private bool _isFromDrawer;
 	private Vector2 _chipPressedAt;
 	private int _oldChips;
+	private bool _isChipTurned;
+	private BoardChip? _tugged;
+	private float _shake;
+
+	/// <summary>How far a chip that still sits has to be pulled before it comes off, with copper and all.</summary>
+	private const float TearDistance = 80f;
 
 	private static bool HasStation => Session.Workshop.Upgrades.Has(UpgradeType.MicroSolderingStation);
 	private Vector2 StationPointer => _pointer - new Vector2(ScreenWidth, 0);
@@ -132,6 +152,7 @@ public partial class BenchView
 		_station.AddChild(_stationBoard);
 
 		AddText(_station, "CHIPS", new Vector2(36, 66));
+		AddText(_station, "BOARD", ConditionPlace + new Vector2(-10, -44));
 		AddText(_station, "OLD", OldChipTin.Position + new Vector2(32, -26));
 		foreach (var chip in AllChips)
 		{
@@ -202,7 +223,7 @@ public partial class BenchView
 	private void RefreshStation()
 	{
 		_nextBoardButton.Visible = BoardsToChoose().Count(b => b != _oldBoard || _board is { IsInDrawer: true }) > 0;
-		_scrapButton.Visible = _oldBoard is not null && _board is { IsInDrawer: false };
+		_scrapButton.Visible = _oldBoard is not null && _board is { IsInDrawer: false, Board.IsRuined: false };
 		_stationOnBench.Visible = HasStation;
 		_deskThings.Visible = !HasStation; // the mug has to move
 		foreach (var (chip, label) in _chipCounts)
@@ -352,7 +373,12 @@ public partial class BenchView
 			return;
 
 		_pointer = click.Position + new Vector2(ScreenWidth, 0);
-		if (click.ButtonIndex == MouseButton.Right)
+		if (click.ButtonIndex == MouseButton.Right && _movedChip is not null && _isFromDrawer)
+		{
+			_isChipTurned = !_isChipTurned; // while it's held by the tweezers
+			Session.Sounds.Play("tap");
+		}
+		else if (click.ButtonIndex == MouseButton.Right)
 		{
 			LetGoAtStation();
 			_stationTool = null;
@@ -402,18 +428,21 @@ public partial class BenchView
 		var spot = _board!.Board.Get(found);
 		if (spot is { IsLoose: true, IsNew: false })
 			GrabChip(found, fromDrawer: false);
+		else if (spot is { IsLoose: true, IsNew: true } && !HoldsProbe)
+			FinishAtStation(_board.Turn(found), "tap");
 		else if (HoldsProbe)
 			(_probed, _probedFor) = (found, 0);
 		else if (HoldsIron && !spot.IsEmpty)
 			Say("Not on the chip itself. Hold the iron on its legs.");
 		else
-			FinishAtStation(_board.LiftOff(found), "pick_up"); // says why it can't be moved
+			(_tugged, _chipPressedAt) = (found, at); // it sits, but nobody stops a strong hand
 	}
 
 	private void GrabChip(BoardChip chip, bool fromDrawer)
 	{
 		_movedChip = chip;
 		_isFromDrawer = fromDrawer;
+		_isChipTurned = fromDrawer ? GD.Randf() < 0.5f : _board!.Board.Get(chip).IsTurned; // they lie in any way in the drawer
 		_chipPressedAt = StationPointer;
 		Session.Sounds.Play("pick_up");
 	}
@@ -422,6 +451,9 @@ public partial class BenchView
 	{
 		if (_heatedLeg is not null)
 			LiftIron();
+
+		if (_tugged is { } stuck)
+			FinishAtStation(_board!.LiftOff(stuck), "pick_up"); // says why it can't be moved
 
 		if (_movedChip is { } chip)
 		{
@@ -437,7 +469,7 @@ public partial class BenchView
 			}
 			else if (FindChip(at) is { } place)
 			{
-				FinishAtStation(_board!.Place(chip, place), "snap");
+				FinishAtStation(_board!.Place(chip, place, _isChipTurned), "snap");
 				RefreshStation();
 			}
 		}
@@ -454,6 +486,7 @@ public partial class BenchView
 		_probed = null;
 		_probedFor = 0;
 		_movedChip = null;
+		_tugged = null;
 	}
 
 	private BoardChip? FindChip(Vector2 at) => AllChips
@@ -481,6 +514,10 @@ public partial class BenchView
 
 		_stationHint.Text = BuildStationHint();
 		HeatLeg(delta);
+		TugAtChip();
+		if (_heatedLeg is null && !Session.IsClockPaused)
+			_board?.Cool(delta);
+		_shake = Mathf.MoveToward(_shake, 0, delta * 3);
 		HoldProbeOnChip(delta);
 
 		for (var i = _smoke.Count - 1; i >= 0; i--)
@@ -492,6 +529,28 @@ public partial class BenchView
 
 		_stationBoard.QueueRedraw();
 		_stationHand.QueueRedraw();
+	}
+
+	private void TugAtChip()
+	{
+		if (_tugged is not { } chip || StationPointer.DistanceTo(_chipPressedAt) < TearDistance)
+			return;
+
+		_tugged = null;
+		var result = _board!.Pull(chip);
+		_oldChips++;
+		ShowDamage(result, ChipRect(chip).GetCenter());
+	}
+
+	/// <summary>Something went wrong, and it has to be felt: a bang, a shake and a lot of smoke.</summary>
+	private void ShowDamage(RepairResult result, Vector2 at)
+	{
+		for (var i = 0; i < (_board!.Board.IsRuined ? 26 : 9); i++)
+			_smoke.Add((at + new Vector2(GD.Randf() * 60 - 30, GD.Randf() * 40 - 20), GD.Randf() * 0.4f));
+		_shake = _board.Board.IsRuined ? 1 : 0.5f;
+		FinishAtStation(result, "crack");
+		RefreshAll(); // the ticket on the bench may have changed
+		ShowResult(result);
 	}
 
 	private void HeatLeg(float delta)
@@ -513,32 +572,29 @@ public partial class BenchView
 		}
 
 		Session.Sounds.Hum("solder_loop");
-		var wasMelted = BoardRepair.IsMelted(_heatedFor);
+		var wasMelted = BoardRepair.IsMelted(leg.Leg, _heatedFor);
 		_heatedFor += delta;
-		if (!wasMelted && BoardRepair.IsMelted(_heatedFor))
+		if (!wasMelted && BoardRepair.IsMelted(leg.Leg, _heatedFor))
 			Session.Sounds.Play("melt");
 
-		if (GD.Randf() < delta * (BoardRepair.IsMelted(_heatedFor) ? 7 : 2))
+		if (GD.Randf() < delta * (BoardRepair.IsMelted(leg.Leg, _heatedFor) ? 7 : 2))
 			_smoke.Add((LegRect(leg.Chip, leg.Leg).GetCenter(), 0.4f));
 
-		if (BoardRepair.IsSmoking(_heatedFor))
+		if (_board.IsSmoking(leg.Leg, _heatedFor) || _board.GetHeat(leg.Chip, _heatedFor) >= 1)
 			LiftIron();
 	}
 
 	private void LiftIron()
 	{
 		var (chip, leg) = _heatedLeg!.Value;
-		var smokes = BoardRepair.IsSmoking(_heatedFor);
 		var result = _board!.Solder(chip, leg, _heatedFor);
 		_heatedLeg = null;
 		_heatedFor = 0;
 
-		if (smokes && result.Outcome != RepairOutcome.Done)
+		if (result.Outcome == RepairOutcome.Damaged)
 		{
-			for (var i = 0; i < 6; i++)
-				_smoke.Add((LegRect(chip, leg).GetCenter() + new Vector2(GD.Randf() * 24 - 12, GD.Randf() * 12 - 6), GD.Randf() * 0.3f));
-			ShowResult(result);
 			Session.Sounds.Play("fizz");
+			ShowDamage(result, LegRect(chip, leg).GetCenter());
 			return;
 		}
 
@@ -571,7 +627,7 @@ public partial class BenchView
 	{
 		ShowResult(result);
 		RefreshStation(); // a mended old board is in the drawer now
-		Session.Sounds.Play(result.Outcome == RepairOutcome.Done ? sound : "nope");
+		Session.Sounds.Play(result.Outcome switch { RepairOutcome.Done => sound, RepairOutcome.Damaged => "crack", _ => "nope" });
 	}
 
 	private string BuildStationHint()
@@ -582,6 +638,14 @@ public partial class BenchView
 		var board = _board.Board;
 		if (_board.IsInDrawer)
 			return _nextBoardButton.Visible ? "It's in the drawer at the bench now. There are more boards to mend." : "It's in the drawer at the bench now, for the next one who needs it.";
+
+		if (board.IsRuined)
+			return _oldBoard is not null ? "Too many burns. It went into the box with old parts."
+				: Session.Workshop.Inventory.Has(PartKey.For(Device.Model, ComponentType.Motherboard)) ? "Too many burns. Back to the bench (A), and drag in a new board."
+				: "Too many burns. Only a new board helps, so order one at a computer.";
+
+		if (AllChips.Any(chip => _board.GetHeat(chip) > BoardRepair.HotBoard))
+			return "The board glows. Let it cool for a few seconds, or it blisters.";
 
 		var part = Device.GetComponent(ComponentType.Motherboard);
 		if (board.IsWorking)
@@ -597,12 +661,13 @@ public partial class BenchView
 					: Session.Workshop.Chips.GetOrdered(chip) > 0 ? $"A new {chip} chip comes with the mail tomorrow. The board can wait here."
 					: $"No {chip} chip left. Order one at a computer, under Chips.";
 			if (spot is { IsNew: true, IsFastened: false })
-				return HoldsIron ? "Hold it on each leg, and let go when the solder shines."
+				return spot.IsLoose ? "Is the dot on the chip by the white mark? Click the chip to turn it, then solder (1)."
+					: HoldsIron ? "Hold it on each leg, and let go when the solder shines."
 					: $"Take the iron (1), and solder all the legs of the {chip} chip.";
 			if (spot.IsLoose)
 				return $"Drag the old {chip} chip off the board.";
 			if (!spot.IsFastened)
-				return $"Do all six legs of the {chip} chip. Let go when the solder shines.";
+				return $"All six legs of the {chip} chip. The thick one takes longer.";
 		}
 
 		if (_badChip is { } bad)
@@ -622,11 +687,16 @@ public partial class BenchView
 			return;
 
 		_drawOn = _stationBoard;
+		var shake = new Vector2(Mathf.Sin(Seconds * 70), Mathf.Cos(Seconds * 57)) * _shake * 5;
+		_stationBoard.DrawSetTransform(shake);
 		var boardRect = new Rect2(_boardCorner, _boardPicture is null ? new Vector2(500, 392) : _boardPicture.GetSize() * PixelCanvas.Pixel);
 		if (_boardPicture is null)
 			_stationBoard.DrawRect(boardRect, new Color("#2f6a58"));
 		else
 			_stationBoard.DrawTextureRect(_boardPicture, boardRect, false);
+
+		foreach (var chip in AllChips)
+			DrawGlow(chip);
 
 		foreach (var chip in AllChips)
 		{
@@ -636,7 +706,8 @@ public partial class BenchView
 				DrawLeg(chip, leg, spot, hasLeg: !spot.IsEmpty && !isInHand);
 
 			if (!spot.IsEmpty && !isInHand)
-				DrawChip(_stationBoard, chip, ChipRect(chip).Position);
+				DrawChip(_stationBoard, chip, ChipRect(chip).Position + (_tugged == chip ? ((StationPointer - _chipPressedAt) * 0.05f + shake + new Vector2(Mathf.Sin(Seconds * 60) * 1.5f, 0)).Round() : shake), spot.IsTurned);
+			DrawPixels(ChipRect(chip).Position + new Vector2(-7, 16), ["#  ", "## ", "###", "## ", "#  "], _ => new Color("#f4f0ff"));
 			if (_board.Board.LooksBurnt && _board.Board.Faulty == chip && !spot.IsEmpty && !isInHand && _soot is not null)
 				_stationBoard.DrawTextureRect(_soot, new Rect2(ChipRect(chip).Position - new Vector2(16, 24), _soot.GetSize() * PixelCanvas.Pixel), false);
 			if (_movedChip == chip && _isFromDrawer && spot.IsEmpty)
@@ -647,6 +718,11 @@ public partial class BenchView
 				DrawChip(_stationBoard, chip, ChipDrawerRect(chip).Position + new Vector2(8, 11));
 		}
 
+		_stationBoard.DrawSetTransform(Vector2.Zero);
+		DrawCondition();
+		if (_board.Board.IsRuined)
+			DrawDeadBoard(boardRect);
+
 		for (var i = 0; i < Mathf.Min(_oldChips, 4); i++)
 			_stationBoard.DrawRect(new Rect2(OldChipTin.Position + new Vector2(16 + i * 18, 22 + i % 2 * 24), new Vector2(26, 16)), new Color("#2a2740"));
 
@@ -654,12 +730,92 @@ public partial class BenchView
 			_stationBoard.DrawTextureRect(_iron, new Rect2(IronPlace.Position + new Vector2(6, 5), _iron.GetSize() * ToolScale), false);
 	}
 
-	private void DrawChip(CanvasItem on, BoardChip chip, Vector2 at)
+	private void DrawChip(CanvasItem on, BoardChip chip, Vector2 at, bool isTurned = false)
 	{
+		// Half a turn around its own middle.
+		if (isTurned)
+			on.DrawSetTransform(at * 2 + ChipSize, Mathf.Pi);
 		if (_chipPictures[chip] is { } picture)
 			on.DrawTextureRect(picture, new Rect2(at, ChipSize), false);
 		else
 			on.DrawRect(new Rect2(at, ChipSize), new Color("#2a2740"));
+		if (isTurned)
+			on.DrawSetTransform(Vector2.Zero);
+	}
+
+	/// <summary>The board glows around a chip that has been heated for long, first red and then orange.</summary>
+	private void DrawGlow(BoardChip chip)
+	{
+		var heat = _board!.GetHeat(chip, _heatedLeg?.Chip == chip ? _heatedFor : 0);
+		if (heat < 0.25f)
+			return;
+
+		var isHot = heat > BoardRepair.HotBoard;
+		var color = isHot ? new Color("#ff9a3c") : new Color("#c8483c");
+		var strength = Mathf.Min(1, heat) * (isHot ? 0.75f + 0.25f * Mathf.Sin(Seconds * 12) : 0.7f);
+		for (var ring = 0; ring < 7; ring++)
+		{
+			var rect = ChipRect(chip).Grow(8 + ring * 5);
+			var length = (rect.Size.X + rect.Size.Y) * 2;
+			for (var along = 0f; along < length; along += Dot * 3)
+				if (((int)(along / (Dot * 3)) + ring) % 2 == 0)
+					DrawDot(PointOnEdge(rect, along), color with { A = strength * (1 - ring / 7f) }, Dot * 2);
+		}
+	}
+
+	private static readonly string[] WholeBoard = [" # # # # ", "ggggggggg", "gkkgggggg", "gkkggyyyg", "ggggggggg", "gyyygkkgg", "gggggkkgg", "ggggggggg", " # # # # "];
+	private static readonly string[] BurntBoard = [" # # # # ", "ddddddcdd", "dkkdddcdd", "dkkddcddd", "ddddccddd", "dddcdkkdd", "ddcddkkdd", "dcddddddd", " # # # # "];
+
+	/// <summary>What the board can still take: one small board for every mistake.</summary>
+	private void DrawCondition()
+	{
+		for (var i = 0; i < Board.MostDamage; i++)
+		{
+			var isLeft = i < Board.MostDamage - _board!.Board.Damage;
+			DrawPixels(new Vector2(ConditionPlace.X + i * 28, ConditionPlace.Y), isLeft ? WholeBoard : BurntBoard, pixel => pixel switch
+			{
+				'g' => new Color("#4f9a5c"),
+				'k' => new Color("#1e1a32"),
+				'y' => new Color("#e8c050"),
+				'd' => new Color("#4a3c44"),
+				'c' => new Color("#ff8a5c"),
+				_ => new Color("#c89848")
+			});
+		}
+	}
+
+	private static readonly Vector2 ConditionPlace = new(906, 252);
+
+	/// <summary>Some boards are L-shaped, and the desk below doesn't crack.</summary>
+	private bool IsOnBoard(Vector2 at)
+	{
+		if (_boardPicture is null)
+			return true;
+
+		var mask = GetHitMask(_boardPicture.ResourcePath);
+		var pixel = (Vector2I)(at / PixelCanvas.Pixel);
+		return new Rect2I(Vector2I.Zero, mask.GetSize()).HasPoint(pixel) && mask.GetBitv(pixel);
+	}
+
+	/// <summary>Black, and with a crack from corner to corner.</summary>
+	private void DrawDeadBoard(Rect2 board)
+	{
+		if (_boardPicture is not null)
+			_stationBoard.DrawTextureRect(_boardPicture, board, false, new Color(0.08f, 0.05f, 0.08f, 0.6f));
+		foreach (var chip in AllChips.Where(chip => !_board!.Board.Get(chip).IsEmpty))
+			_stationBoard.DrawRect(ChipRect(chip), new Color("#140c14", 0.5f));
+		var at = board.Position + board.Size * new Vector2(0.72f, 0);
+		var random = new System.Random(3);
+		while (at.Y < board.End.Y)
+		{
+			at += new Vector2(random.Next(-4, 3) * Dot, Dot);
+			if (!IsOnBoard(at - board.Position))
+				continue;
+
+			DrawDot(at, new Color("#0a060c"), Dot * 3);
+			if (random.Next(4) == 0)
+				DrawDot(at + new Vector2(Dot, 0), new Color("#ff7a3c", 0.5f + 0.4f * Mathf.Sin(Seconds * 3 + at.Y)));
+		}
 	}
 
 	/// <summary>The pad on the board, the leg of the chip, and the solder that holds them together. Hot solder shines, and then it burns.</summary>
@@ -670,8 +826,15 @@ public partial class BenchView
 		var center = rect.GetCenter() + new Vector2(0, isTop ? -4 : 4);
 		var isHeated = _heatedLeg is { } heated && heated == (chip, leg);
 
-		_stationBoard.DrawRect(new Rect2(center - new Vector2(10, 9), new Vector2(20, 18)), new Color("#1d2f3c"));
-		_stationBoard.DrawRect(new Rect2(center - new Vector2(8, 7), new Vector2(16, 14)), new Color("#c89848"));
+		// The thick one goes to a big copper plate, and takes longer to warm up. A burnt pad is black.
+		var wide = leg == BoardRepair.ThickLeg ? 6 : 0;
+		var pad = new Vector2(16 + wide * 2, 14);
+		_stationBoard.DrawRect(new Rect2(center - pad / 2 - new Vector2(2, 2), pad + new Vector2(4, 4)), new Color("#1d2f3c"));
+		_stationBoard.DrawRect(new Rect2(center - pad / 2, pad), new Color(spot.IsBurnt(leg) ? "#2a1a18" : "#c89848"));
+		if (spot.IsBurnt(leg))
+			DrawPixels(center, ["r   #", " # r ", "#   #"], pixel => new Color(pixel == 'r' ? "#a8482c" : "#0e080a"));
+		if (wide > 0)
+			rect = new Rect2(rect.Position - new Vector2(wide, 0), rect.Size + new Vector2(wide * 2, 0));
 		if (hasLeg)
 		{
 			_stationBoard.DrawRect(rect, new Color("#1a1426"));
@@ -681,8 +844,8 @@ public partial class BenchView
 
 		if (!spot.IsEmpty && spot.IsSoldered(leg) || isHeated)
 		{
-			var melted = isHeated ? Mathf.Clamp(_heatedFor / BoardRepair.MeltSeconds, 0, 1) : 0;
-			var burnt = isHeated ? Mathf.Clamp((_heatedFor - BoardRepair.MeltSeconds) / (BoardRepair.SmokeSeconds - BoardRepair.MeltSeconds), 0, 1) : 0;
+			var melted = isHeated ? Mathf.Clamp(_heatedFor / BoardRepair.SecondsToMelt(leg), 0, 1) : 0;
+			var burnt = isHeated ? Mathf.Clamp((_heatedFor - BoardRepair.SecondsToMelt(leg)) / (_board!.SecondsToSmoke(leg) - BoardRepair.SecondsToMelt(leg)), 0, 1) : 0;
 			var solder = new Color("#8d8aa6").Lerp(new Color("#f4f2ff"), melted).Lerp(new Color("#ff7a3c"), burnt * burnt);
 			DrawPixels(center, SolderBlob, pixel => pixel switch { 'o' => new Color("#3a3650").Lerp(solder, 0.25f), 'h' => solder.Lightened(0.6f), 'd' => solder.Darkened(0.22f), _ => solder });
 			if (melted >= 1 && burnt < 0.6f)
@@ -696,10 +859,11 @@ public partial class BenchView
 	}
 
 	/// <summary>How hot the leg is. The green part is the right time to let go.</summary>
-	private void DrawHeatBar(Vector2 center)
+	private void DrawHeatBar(Vector2 center, int leg)
 	{
 		const float Width = 60;
-		var melt = Width * BoardRepair.MeltSeconds / BoardRepair.SmokeSeconds;
+		var smoke = _board!.SecondsToSmoke(leg);
+		var melt = Width * BoardRepair.SecondsToMelt(leg) / smoke;
 		var corner = (center - new Vector2(Width / 2, 5)).Round();
 		_stationHand.DrawRect(new Rect2(corner - new Vector2(4, 2), new Vector2(Width + 8, 12)), new Color("#1a1426"));
 		_stationHand.DrawRect(new Rect2(corner - new Vector2(2, 4), new Vector2(Width + 4, 16)), new Color("#1a1426"));
@@ -707,7 +871,7 @@ public partial class BenchView
 		_stationHand.DrawRect(new Rect2(corner + new Vector2(melt, 0), new Vector2(Width - melt, 8)), new Color("#4f9a5c"));
 		_stationHand.DrawRect(new Rect2(corner + new Vector2(Width - 8, 0), new Vector2(8, 8)), new Color("#d8643c"));
 
-		var at = corner + new Vector2(Mathf.Snapped(Width * Mathf.Min(1, _heatedFor / BoardRepair.SmokeSeconds), 2) - 2, -4);
+		var at = corner + new Vector2(Mathf.Snapped(Width * Mathf.Min(1, _heatedFor / smoke), 2) - 2, -4);
 		_stationHand.DrawRect(new Rect2(at, new Vector2(4, 16)), Colors.White);
 	}
 
@@ -723,7 +887,7 @@ public partial class BenchView
 		var pointer = StationPointer;
 		if (_movedChip is { } chip)
 		{
-			DrawChip(_stationHand, chip, pointer - ChipSize / 2);
+			DrawChip(_stationHand, chip, pointer - ChipSize / 2, _isChipTurned);
 			if (_tweezers is not null)
 			{
 				var size = _tweezers.GetSize() * ToolScale;
@@ -735,7 +899,7 @@ public partial class BenchView
 			var size = _iron.GetSize() * ToolScale;
 			_stationHand.DrawTextureRect(_iron, new Rect2(pointer - new Vector2(-2, size.Y / 2 - 4), size), false);
 			if (_heatedLeg is { } leg)
-				DrawHeatBar(LegRect(leg.Chip, leg.Leg).GetCenter() + new Vector2(0, leg.Leg < 3 ? -34 : 30));
+				DrawHeatBar(LegRect(leg.Chip, leg.Leg).GetCenter() + new Vector2(0, leg.Leg < 3 ? -34 : 30), leg.Leg);
 		}
 		else if (HoldsProbe)
 		{
