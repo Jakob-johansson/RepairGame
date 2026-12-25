@@ -47,12 +47,15 @@ def shop(stage, evening=False, season="spring", only_window=False):
         c.neon(158, 29, "PHONE REPAIRS", ("", "#ffc070", "#ffc070", "#ff9ac0")[stage])
 
     if stage < 2:
-        c.shelf(138, 73, 41).potted(147, 73).books(156, 73, ((11, "#4c6a8c"), (9, "#a8554a"), (12, "#5f8458"), (10, "#c49a54")))
+        c.tools(145, 52)
     else:                                                            # the display case. The game puts the phones in it
         c.cast(136, 52, 56, 40, 3).box(136, 52, 56, 40, "#8f5638", 1, light=0.3).r(139, 55, 50, 34, "#3a3a50").r(139, 55, 50, 2, "#fff0c0", True)
         c.r(139, 83, 50, 6, "#a05a5a").r(139, 83, 50, 1, "#c88078").line([(182, 60), (176, 74)], "#6a6a84").line([(186, 60), (178, 79)], "#5a5a74")
         c.shine.append((164, 66, 30, 0.6))
-    c.tools(198, 54)
+    # The extras hang here, so everybody at the counter sees them. The game puts them on the two shelves.
+    c.cast(194, 47, 48, 41, 3).box(194, 47, 48, 41, DARKWOOD, 1, light=0.3).r(197, 50, 42, 35, "#e0b888").r(197, 50, 42, 1, tone("#e0b888", -0.3))
+    for y in (65, 84): c.r(197, y - 1, 42, 1, tone("#e0b888", -0.2)).box(196, y, 44, 4, MID, 0, light=0.32)
+    c.shine.append((218, 62, 34, 0.3))
     c.picture(258, 22, 22, 28, 0 if stage < 3 else 1).notes(288, 44)
 
     # The rack is a bit taller than a person and narrow, so that the desk gets the space.

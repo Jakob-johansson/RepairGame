@@ -95,7 +95,7 @@ def battery(c, x, y, w, h, fill, label, sign=None):
             for j, bit in enumerate(row):
                 if bit == "#":
                     c.dot(m - 3 + j, top + i, pale)
-    else:                                                      # a warning triangle
+    elif sign != "plain":                                      # a warning triangle
         for i in range(8):
             c.dot(m - i // 2 - 1, top + i, "#e8c050").dot(m + i // 2, top + i, "#e8c050")
         c.r(m - 4, top + 8, 9, 1, "#e8c050").r(m - 1, top + 3, 1, 3, "#e8c050")
@@ -155,6 +155,8 @@ def cells(work):
     """Every part on its own empty canvas."""
     return {name: Canvas(50, 100) for name in work}
 
+
+draw_shield = shield                                            # the tablets have a parameter with that name
 
 PARTS = ("phone_outside", "phone_frame", "screen", "battery", "motherboard", "charging_port", "charging_port_outside", "shield")
 
@@ -226,11 +228,88 @@ def qelvo_4_pro():
     return p, body
 
 
+def pomelo_mini():
+    """The little one: sunny yellow, fits in a child's pocket, and in a washing machine."""
+    p = cells(PARTS)
+    x, y, w, h, body = 5, 9, 40, 88, "#dca83c"
+    bevel(p["phone_outside"], x, y, w, h, 8, body)
+    c = bevel(p["screen"], x, y, w, h, 8, body)
+    slab(c, x + 4, y + 8, w - 8, h - 18, 3, LINE)
+    slab(c, x + 5, y + 9, w - 10, h - 20, 2, GLASS)
+    reflections(c, x + 5, y + 9, w - 10, h - 20, GLASS)
+    c.r(21, y + 4, 8, 1, LINE).r(32, y + 4, 2, 2, "#5c3c1c").r(20, y + h - 6, 10, 2, shade(color(body), -0.3))
+    wells = [(10, 47, 30, 34), (10, 15, 30, 28), (17, 88, 16, 7)]
+    frame(p["phone_frame"], x, y, w, h, 8, body, "#94866c", wells)
+    battery(p["battery"], 11, 48, 28, 32, "#3a344c", "#e07a6c", "fruit")
+    board(p["motherboard"], [(11, 16, 28, 14), (11, 28, 13, 14)], "#3c5c8c", [(14, 19, 8, 7), (27, 19, 9, 7), (13, 32, 9, 7)])
+    port(p["charging_port"], 18, 95, 13, "#c0b8cc")
+    p["charging_port_outside"].r(19, 94, 12, 3, LINE).r(20, 95, 10, 1, "#8a6a2c")
+    shield(p["shield"], 9, 14, 32, 68, "#b0a48c", "#e07a6c")
+    return p, body
+
+
+def lumo_kite():
+    """Light and clean: sea green metal, one big camera, and nothing anywhere that doesn't have to be there."""
+    p = cells((*PARTS, "camera"))
+    x, y, w, h, body = 2, 2, 46, 96, "#4f9c8c"
+    bevel(p["phone_outside"], x, y, w, h, 5, body)
+    c = bevel(p["screen"], x, y, w, h, 5, body)
+    slab(c, x + 3, y + 3, w - 6, h - 6, 4, LINE)
+    slab(c, x + 4, y + 4, w - 8, h - 8, 3, GLASS)
+    reflections(c, x + 4, y + 4, w - 8, h - 8, GLASS)
+    c.oval(10, 10, 2, 2, LINE).dot(9, 9, "#8ce0d0").r(x, 30, 1, 10, "#d8f0e8")
+    wells = [(7, 7, 17, 17), (27, 7, 16, 48), (7, 28, 17, 27), (7, 59, 36, 25), (17, 88, 16, 8)]
+    frame(p["phone_frame"], x, y, w, h, 5, body, "#6c8a8c", wells)
+    battery(p["battery"], 8, 60, 34, 23, "#e4e0ea", "#4f9c8c", "plain")
+    board(p["motherboard"], [(28, 8, 14, 46), (8, 29, 22, 25)], "#5a4a86", [(31, 12, 8, 9), (31, 26, 8, 6), (11, 33, 12, 8), (31, 41, 8, 8)])
+    c = p["camera"].b(8, 8, 15, 15, "#2c4a50")
+    lens(c, 15, 15, 6).r(20, 9, 2, 2, "#f4e8b0")
+    port(p["charging_port"], 18, 96, 14, "#c4dcd8")
+    p["charging_port_outside"].r(18, 95, 14, 3, LINE).r(19, 96, 12, 1, "#2f6a60")
+    shield(p["shield"], 6, 6, 38, 79, "#a0bcb8", "#f4f0e0")
+    return p, body
+
+
+def pomelo_royal():
+    """For people who want everybody to see what it cost: wine red, a band of gold and two cameras."""
+    p = cells((*PARTS, "camera"))
+    x, y, w, h, body = 0, 0, 50, 100, "#8c3350"
+    bevel(p["phone_outside"], x, y, w, h, 7, body)
+    c = bevel(p["screen"], x, y, w, h, 7, body)
+    slab(c, x + 2, y + 2, w - 4, h - 4, 6, GOLD)
+    slab(c, x + 3, y + 3, w - 6, h - 6, 5, LINE)
+    slab(c, x + 4, y + 4, w - 8, h - 8, 5, GLASS)
+    reflections(c, x + 4, y + 4, w - 8, h - 8, GLASS)
+    slab(c, 19, 6, 12, 4, 2, LINE)
+    c.dot(28, 7, "#e07a9c").r(18, y + h - 7, 14, 1, "#c8a870")
+    wells = [(6, 6, 24, 13), (33, 6, 11, 64), (6, 23, 24, 47), (6, 74, 38, 11), (17, 88, 16, 10)]
+    frame(p["phone_frame"], x, y, w, h, 7, body, "#74566c", wells)
+    c = p["battery"]                                            # two cells, one of them along the bottom
+    battery(c, 7, 24, 22, 45, "#4a2a3c", "#d9a850", "fruit")
+    c.b(7, 75, 36, 9, "#4a2a3c").r(9, 68, 9, 9, "#4a2a3c").r(21, 78, 18, 2, GOLD)
+    board(p["motherboard"], [(34, 7, 9, 62)], "#3a4a78", [(35, 14, 7, 9), (35, 28, 7, 6), (35, 40, 7, 9), (35, 55, 7, 7)])
+    c = p["camera"].b(7, 7, 22, 11, "#3c2434")
+    lens(lens(c, 12, 12), 21, 12).r(26, 9, 2, 2, "#f4e8b0")
+    port(p["charging_port"], 18, 98, 14, GOLD)
+    p["charging_port_outside"].r(18, 97, 14, 3, LINE).r(19, 98, 12, 1, GOLD)
+    shield(p["shield"], 4, 4, 42, 82, "#c0a090", "#8c3350")
+    return p, body
+
+
 def small_phone(c, x, y, w, h, kind, body):
     """How the model looks in the shop window."""
     c.b(x, y, w, h, body)
     if kind == "qelvo-3":
         c.r(x + 2, y + 3, w - 4, h - 7, LINE).r(x + 2, y + 4, w - 4, h - 9, "#6aa4e0").r(x + w // 2 - 1, y + h - 3, 2, 1, "#d8e4f4")
+    elif kind == "pomelo-mini":                                 # shorter than the others
+        c = Canvas(w, h).b(x + 1, y + 4, w - 2, h - 4, body).r(x + 3, y + 7, w - 6, h - 11, "#8cc0e8").r(x + 5, y + h - 3, 2, 1, "#8a6420")
+        return c.line([(x + 4, y + h - 7), (x + w - 5, y + 9)], "#d8ecff")
+    elif kind == "lumo-kite":
+        c.r(x + 1, y + 1, w - 2, h - 2, "#7ad0c0").r(x + 1, y + 1, w - 2, 7, "#a4e4d4").dot(x + 2, y + 2, LINE)
+    elif kind == "pomelo-royal":
+        c.r(x + 1, y + 1, w - 2, h - 2, GOLD).r(x + 2, y + 2, w - 4, h - 4, "#c87a9c").r(x + 2, y + 2, w - 4, 7, "#e0a0b4").r(x + 4, y + 3, 4, 1, LINE)
+        for cx, cy in ((x, y), (x + w - 1, y), (x, y + h - 1), (x + w - 1, y + h - 1)):
+            c.px[cy][cx] = (0, 0, 0, 0)
     elif kind == "pomelo-x":
         c.r(x + 1, y + 1, w - 2, h - 2, body).r(x + 2, y + 2, w - 4, h - 4, "#8cc0e8").r(x + 4, y + 2, w - 8, 1, LINE)
         for cx, cy in ((x + 1, y + 1), (x + w - 2, y + 1), (x + 1, y + h - 2), (x + w - 2, y + h - 2)):
@@ -243,12 +322,25 @@ def small_phone(c, x, y, w, h, kind, body):
 
 
 def phones():
-    for name, make in (("qelvo-3", qelvo_3), ("pomelo-x", pomelo_x), ("qelvo-4-pro", qelvo_4_pro)):
+    for name, make in (("qelvo-3", qelvo_3), ("pomelo-x", pomelo_x), ("qelvo-4-pro", qelvo_4_pro),
+                       ("pomelo-mini", pomelo_mini), ("lumo-kite", lumo_kite), ("pomelo-royal", pomelo_royal)):
         parts, body = make()
         for part, c in parts.items():
             save(c, f"phones/{name}/{part}", 2)
         save(small_phone(Canvas(12, 21), 0, 0, 12, 21, name, body), f"phones/{name}/icon")
 
+    def tablet_icon(body, glass, shine):
+        return Canvas(16, 21).b(0, 0, 16, 21, body).r(2, 2, 12, 17, LINE).r(3, 3, 10, 15, glass).line([(4, 13), (11, 5)], shine)
+
+    def laptop_icon(lid, glass, base):
+        return Canvas(20, 16).b(2, 0, 16, 12, lid).r(4, 2, 12, 8, glass).line([(6, 8), (12, 3)], "#d8ecff").b(0, 11, 20, 5, base).r(4, 13, 12, 1, "#4a4668")
+
+    save(tablet_icon("#4a7ab4", "#6aa4e0", "#d8ecff").r(7, 19, 2, 1, "#d8e4f4"), "phones/qelvo-tile/icon")
+    save(tablet_icon("#3f4a5c", "#e8e4dc", "#c0503f").r(14, 5, 1, 9, GOLD), "phones/lumo-sketch/icon")
+    save(tablet_icon("#a88ccc", "#d8c0ec", "#ffffff"), "phones/pomelo-petal/icon")
+    save(laptop_icon("#33405e", "#7ad0c0", "#44567c"), "phones/lumo-quill/icon")
+    save(laptop_icon("#5f6a58", "#8cc0a0", "#7c8a70").r(8, 11, 4, 2, "#e08a3c"), "phones/qelvo-brick/icon")
+    save(laptop_icon("#d08a8c", "#8cc0e8", "#ecd4cc"), "phones/pomelo-leaf/icon")
     tablet = Canvas(16, 21).b(0, 0, 16, 21, "#c8909c").r(2, 2, 12, 17, LINE).r(3, 3, 10, 15, "#8cc0e8").line([(4, 13), (11, 5)], "#d8ecff")
     save(tablet, "phones/pomelo-slate/icon")
     laptop = Canvas(20, 16).b(2, 0, 16, 12, "#5c5678").r(4, 2, 12, 8, "#8a7ce0").line([(6, 8), (12, 3)], "#d8ecff").b(0, 11, 20, 5, "#a09cba").r(4, 13, 12, 1, "#4a4668")
@@ -257,32 +349,71 @@ def phones():
 
 # --- Tablets and laptops ---
 
+TABLETS = {                                                     # None = the Pomelo Slate, which the others fall back on
+    None: dict(body="#c8909c", floor="#8a7c94", cell=("#3a344c", "#e07a6c", "fruit"), pcb="#3c5c8c", port="#c0b8cc", shield=("#a89cb0", "#f0b8a0"),
+               chips=[(4, 5, 11, 10), (4, 21, 6, 8), (12, 21, 4, 8)]),
+    "qelvo-tile": dict(body="#4a7ab4", floor="#6c7a96", cell=("#48704c", "#d8b440", None), pcb="#3f7a54", port=STEEL, shield=("#8f9cb4", "#e0b848"),
+                       chips=[(4, 4, 11, 7), (4, 15, 11, 7), (4, 26, 7, 8)], edge=8),
+    "lumo-sketch": dict(body="#3f4a5c", floor="#56606c", cell=("#e4e0ea", "#4f9c8c", None), pcb="#5a4a86", port=GOLD, shield=("#9aa4b4", "#f4f0e0"),
+                        chips=[(3, 4, 6, 14), (11, 4, 5, 8), (4, 23, 11, 10)], edge=3, pen=True),
+    "pomelo-petal": dict(body="#a88ccc", floor="#80749a", cell=("#3a344c", "#c87ab0", "fruit"), pcb="#2c5a5c", port="#d8d0e8", shield=("#b4a8c8", "#f4c8dc"),
+                         chips=[(4, 4, 6, 8), (12, 4, 4, 8), (4, 17, 11, 12)], edge=5),
+}
+
+LAPTOPS = {
+    None: dict(metal="#a09cba", lid="#5c5678", keys=("#4a4668", "#6d688c"), floor="#6a6484", cell="#2c2840", cells="#3e3858", mark="#e07a6c", pcb="#3f7a54"),
+    "qelvo-brick": dict(metal="#7c8a70", lid="#5f6a58", keys=("#33382f", "#5c6454"), floor="#56604e", cell="#3c3420", cells="#5c5030", mark="#e08a3c", pcb="#8a5a2c", sturdy=True),
+    "pomelo-leaf": dict(metal="#ecd4cc", lid="#d08a8c", keys=("#fbf2ec", "#ffffff"), floor="#a08890", cell="#3a344c", cells="#54486a", mark="#e07a6c", pcb="#3c5c8c"),
+    "lumo-quill": dict(metal="#44567c", lid="#33405e", keys=("#1f2740", "#5a6c98"), floor="#3a4766", cell="#e4e0ea", cells="#c8c4d4", mark="#4f9c8c", pcb="#5a4a86"),
+}
+
+
 def big_devices():
-    def canvas(w, h):
-        return Canvas(w // 2, h // 2)
+    for model, look in TABLETS.items():
+        draw_tablet(model, **look)
+    for model, look in LAPTOPS.items():
+        draw_laptop(model, **look)
 
-    def out(name, c):
-        save(c, f"devices/{name}", 2)
 
-    body = "#c8909c"
+def canvas(w, h):
+    return Canvas(w // 2, h // 2)
+
+
+def writer(model):
+    return lambda name, c: save(c, f"devices/{name}" if model is None else f"devices/{model}/{name}", 2)
+
+
+def draw_tablet(model, body, floor, cell, pcb, port, shield, chips, edge=6, pen=False):
+    out, metal, sticker = writer(model), *shield
     c = bevel(canvas(140, 204), 0, 0, 70, 102, 5, body)
-    out("tablet_frame", frame(canvas(140, 204), 0, 0, 70, 102, 5, body, "#8a7c94", [(5, 26, 39, 63), (47, 7, 19, 38), (30, 94, 10, 6)]))
+    out("tablet_frame", frame(canvas(140, 204), 0, 0, 70, 102, 5, body, floor, [(5, 26, 39, 63), (47, 7, 19, 38), (30, 94, 10, 6)]))
     slab(c, 3, 3, 64, 96, 3, LINE)
-    slab(c, 6, 6, 58, 90, 1, GLASS)
-    reflections(c, 6, 6, 58, 90, GLASS)
+    slab(c, edge, edge, 70 - edge * 2, 102 - edge * 2, 1, GLASS)
+    reflections(c, edge, edge, 70 - edge * 2, 102 - edge * 2, GLASS)
     c.dot(35, 4, "#6a9cdc")
+    if edge > 6:                                                # thick plastic around the glass, and a button
+        for x, y, w, h in ((3, 3, 64, 4), (3, 95, 64, 4), (3, 3, 4, 96), (63, 3, 4, 96)):
+            c.r(x, y, w, h, body)
+        c.r(32, 96, 6, 2, LINE).r(33, 96, 4, 1, shade(color(body), 0.3)).r(34, 4, 2, 2, "#1c2c50")
+    if pen:                                                     # held by a magnet along the side
+        c.r(67, 26, 3, 40, LINE).r(68, 27, 1, 34, "#f0ece4").r(68, 61, 1, 4, GOLD)
     out("tablet_closed", c)
     out("tablet_screen", c)
-    out("tablet_battery", battery(canvas(78, 126), 0, 0, 39, 63, "#3a344c", "#e07a6c", "fruit"))
-    out("tablet_motherboard", board(canvas(38, 76), [(0, 0, 19, 38)], "#3c5c8c", [(4, 5, 11, 10), (4, 21, 6, 8), (12, 21, 4, 8)]))
-    c = canvas(20, 12).b(0, 1, 10, 5, "#c0b8cc").r(2, 3, 6, 2, LINE).r(3, 3, 4, 1, GOLD)
+    out("tablet_battery", battery(canvas(78, 126), 0, 0, 39, 63, *cell))
+    out("tablet_motherboard", board(canvas(38, 76), [(0, 0, 19, 38)], pcb, chips))
+    c = canvas(20, 12).b(0, 1, 10, 5, port).r(2, 3, 6, 2, LINE).r(3, 3, 4, 1, GOLD)
     out("tablet_chargingport", c)
-    out("tablet_shield", shield(canvas(128, 174), 0, 0, 64, 87, "#a89cb0", "#f0b8a0"))
+    out("tablet_shield", draw_shield(canvas(128, 174), 0, 0, 64, 87, metal, sticker))
 
-    metal = "#a09cba"
-    c = bevel(canvas(210, 126), 0, 0, 105, 63, 3, "#5c5678").r(4, 4, 97, 52, LINE).r(5, 5, 95, 50, GLASS)
+
+def draw_laptop(model, metal, lid, keys, floor, cell, cells, mark, pcb, sturdy=False):
+    out, (key, key_light) = writer(model), keys
+    c = bevel(canvas(210, 126), 0, 0, 105, 63, 3, lid).r(4, 4, 97, 52, LINE).r(5, 5, 95, 50, GLASS)
     reflections(c, 5, 5, 95, 50, GLASS)
     c.dot(52, 2, "#6a9cdc").r(49, 58, 7, 1, "#8d8aa6")
+    if sturdy:                                                  # rubber corners, for people who drop things
+        for x, y in ((0, 0), (97, 0), (0, 55), (97, 55)):
+            c.r(x, y, 8, 8, LINE).r(x + 1, y + 1, 6, 6, mark).r(x + 1, y + 1, 6, 1, shade(color(mark), 0.3))
     out("laptop_screen", c)
 
     # Two metal barrels on a dark bar. They hold the screen and the base together.
@@ -291,31 +422,34 @@ def big_devices():
         c.r(x, 0, 18, 5, LINE).r(x + 1, 0, 16, 4, "#77719a").r(x + 1, 1, 16, 1, "#b4b0cc").r(x + 5, 0, 1, 4, "#4a4668").r(x + 12, 0, 1, 4, "#4a4668")
     out("laptop_hinge", c)
 
-    def keys(c, x, y, w, h):
+    def draw_keys(c, x, y, w, h):
         c.r(x, y, w, h, LINE)
         for row, yy in enumerate(range(y + 1, y + h - 3, 5)):
             xx = x + 1 + row % 2
             while xx + 4 <= x + w - 1:
                 wide = 22 if row == (h - 4) // 5 and abs(xx - (x + w // 2 - 11)) < 3 else 4
                 wide = min(wide, x + w - 1 - xx)
-                c.r(xx, yy, wide, 4, "#4a4668").r(xx, yy, wide, 1, "#6d688c")
+                c.r(xx, yy, wide, 4, key).r(xx, yy, wide, 1, key_light)
                 xx += wide + 1
         return c
 
-    c = keys(bevel(canvas(210, 138), 0, 0, 105, 69, 3, metal), 8, 8, 88, 33)
-    c.r(34, 44, 37, 17, LINE).r(35, 45, 35, 15, shade(color(metal), -0.12)).r(35, 45, 35, 1, shade(color(metal), 0.2)).r(9, 57, 9, 2, "#e07a6c")
+    c = draw_keys(bevel(canvas(210, 138), 0, 0, 105, 69, 3, metal), 8, 8, 88, 33)
+    c.r(34, 44, 37, 17, LINE).r(35, 45, 35, 15, shade(color(metal), -0.12)).r(35, 45, 35, 1, shade(color(metal), 0.2)).r(9, 57, 9, 2, mark)
+    if sturdy:
+        for x in (0, 97):
+            c.r(x, 61, 8, 8, LINE).r(x + 1, 62, 6, 6, mark).r(x + 1, 62, 6, 1, shade(color(mark), 0.3))
     out("laptop_closed", c)
-    c = frame(canvas(210, 138), 0, 0, 105, 69, 3, metal, "#6a6484", [(6, 6, 60, 32), (70, 7, 27, 27), (6, 43, 72, 20), (91, 49, 13, 7)])
+    c = frame(canvas(210, 138), 0, 0, 105, 69, 3, metal, floor, [(6, 6, 60, 32), (70, 7, 27, 27), (6, 43, 72, 20), (91, 49, 13, 7)])
     c.r(66, 19, 5, 3, LINE).r(66, 20, 5, 1, "#d08a50")         # the heat goes from the board to the fan, and out through the side
     for y in range(8, 34, 2):
         c.r(98, y, 6, 1, "#1e1a32").r(98, y + 1, 6, 1, "#b4b0cc")
     out("laptop_frame", c)
-    c = canvas(144, 40).b(0, 0, 72, 20, "#2c2840")
+    c = canvas(144, 40).b(0, 0, 72, 20, cell)
     for i in range(3):
-        c.r(3 + i * 22, 5, 21, 12, LINE).r(4 + i * 22, 6, 19, 10, "#3e3858").r(4 + i * 22, 6, 19, 1, "#5c5678")
-    c.r(3, 2, 14, 1, "#e07a6c").r(54, 0, 12, 3, GOLD).r(20, 2, 20, 1, "#8d8aa6")
+        c.r(3 + i * 22, 5, 21, 12, LINE).r(4 + i * 22, 6, 19, 10, cells).r(4 + i * 22, 6, 19, 1, "#5c5678" if model is None else shade(color(cells), 0.25))
+    c.r(3, 2, 14, 1, mark).r(54, 0, 12, 3, GOLD).r(20, 2, 20, 1, "#8d8aa6")
     out("laptop_battery", c)
-    out("laptop_motherboard", board(canvas(120, 64), [(0, 0, 60, 32)], "#3f7a54", [(5, 6, 15, 14), (25, 6, 9, 8), (39, 6, 15, 5), (39, 14, 15, 5), (25, 20, 8, 7), (39, 23, 11, 5)]))
+    out("laptop_motherboard", board(canvas(120, 64), [(0, 0, 60, 32)], pcb, [(5, 6, 15, 14), (25, 6, 9, 8), (39, 6, 15, 5), (39, 14, 15, 5), (25, 20, 8, 7), (39, 23, 11, 5)]))
     c = canvas(54, 54).b(0, 0, 27, 27, "#5c5678").oval(13.5, 13.5, 11.5, 11.5, LINE).oval(13.5, 13.5, 10.5, 10.5, "#262238")
     for i in range(9):
         a = i * math.tau / 9
@@ -325,7 +459,231 @@ def big_devices():
     out("laptop_fan", c)
     c = canvas(26, 14).b(0, 0, 13, 7, "#c0b8cc").r(4, 2, 9, 3, LINE).r(5, 3, 8, 1, GOLD)
     out("laptop_chargingport", c)
-    out("laptop_keyboard", keys(canvas(176, 66), 0, 0, 88, 33).r(40, 0, 8, 1, GOLD))
+    out("laptop_keyboard", draw_keys(canvas(176, 66), 0, 0, 88, 33).r(40, 0, 8, 1, GOLD))
+
+
+# --- Game consoles ---
+
+HANDHELDS = {
+    "qelvo-pip": dict(body="#e0a83c", floor="#8a7448", buttons=("#4a7ab4", "#c8503c"), cap="#4a5478", cell=("#48704c", "#d8b440", None), pcb="#3f7a54",
+                      chips=[(5, 6, 13, 9), (24, 5, 13, 8), (5, 20, 10, 6), (22, 19, 14, 7)], radius=9),
+    "lumo-dash": dict(body="#33465e", floor="#4c5c74", buttons=("#e8823c", "#7ad0c0"), cap="#e8823c", cell=("#e4e0ea", "#4f9c8c", None), pcb="#5a4a86",
+                      chips=[(4, 5, 16, 14), (25, 5, 13, 6), (25, 15, 13, 6), (5, 23, 20, 4)], radius=5),
+}
+
+
+def hearth_top(c, body, light):
+    """Wood and brick red, with a grille shaped like the opening of a fireplace."""
+    for y in range(8, 46, 4):
+        half = 20 if y > 20 else 20 - (20 - y) // 2
+        c.r(40 - half, y, half * 2, 2, shade(color(body), -0.5)).r(40 - half, y + 2, half * 2, 1, shade(color(body), 0.2))
+    c.oval(78, 22, 8, 8, LINE).oval(78, 22, 7, 7, "#a85a50").oval(78, 24, 4, 4, light).r(78, 15, 1, 5, light).oval(78, 25, 2, 2, "#ffe6a4")
+    c.r(66, 40, 24, 1, shade(color(body), 0.35)).r(70, 43, 16, 1, shade(color(body), 0.35))
+
+
+def crest_top(c, body, light):
+    """Two pale shells, like sails, with a dark wave between them and a thin light along its edge."""
+    for y in range(2, 53):
+        middle = 58 - 0.42 * y + 7 * math.sin(y / 9)
+        left, right = round(middle - 6 - y / 8), round(middle + 7 + y / 11)
+        c.r(left, y, right - left, 1, "#1e2440").dot(left - 1, y, LINE).dot(right, y, light).dot(right + 1, y, LINE)
+        c.dot(left - 2, y, shade(color(body), -0.22)).dot(left - 3, y, shade(color(body), -0.1)).dot(right + 2, y, "#ffffff")
+        if y % 4 == 2:
+            c.r(left + 2, y, right - left - 4, 1, "#3a4468")
+    for i in range(3):                                          # soft folds in the shells
+        c.line([(6 + i * 7, 50), (10 + i * 8, 28), (20 + i * 9, 6)], shade(color(body), -0.07))
+        c.line([(76 + i * 8, 50), (82 + i * 7, 28), (84 + i * 6, 6)], shade(color(body), -0.07))
+
+
+def block_top(c, body, light):
+    """A heavy block, with slats that go slantwise and something warm glowing far down between them."""
+    c.r(8, 6, 66, 44, LINE).r(9, 7, 64, 42, "#17141f")
+    for y in range(7, 49):
+        for x in range(9, 73):
+            if (x + y) % 8 < 4:
+                c.dot(x, y, shade(color(body), 0.22 if (x + y) % 8 == 0 else 0.06))
+            elif (x + y) % 8 == 5 and math.hypot(x - 41, (y - 28) * 1.3) < 21:
+                c.dot(x, y, light if math.hypot(x - 41, (y - 28) * 1.3) < 12 else shade(color(light), -0.45))
+    c.r(80, 8, 18, 2, light).r(80, 12, 10, 1, shade(color(body), 0.35)).r(80, 40, 16, 8, LINE).r(81, 41, 14, 6, shade(color(body), -0.2))
+    c.r(83, 43, 4, 2, light).r(89, 43, 4, 2, shade(color(body), 0.35))
+
+
+TV_CONSOLES = {
+    "pomelo-hearth": dict(body="#8c4a44", front="#c08a5c", light="#ffa04c", floor="#75605f", pcb="#2c5a5c", top=hearth_top, grain=True),
+    "qelvo-block": dict(body="#3c3a48", front="#2c2a38", light="#e8743c", floor="#5a5668", pcb="#6a4a34", top=block_top),
+    "lumo-crest": dict(body="#dcdcec", front="#1e2440", light="#58d0d8", floor="#8c90a8", pcb="#33427a", top=crest_top),
+}
+
+
+def consoles():
+    for model, look in HANDHELDS.items():
+        draw_handheld(model, **look)
+    for model, look in TV_CONSOLES.items():
+        draw_tv_console(model, **look)
+    test_corner()
+
+
+def stick_top(c, x, y, r, cap):
+    """The part the thumb is on: a ring with a dent in the middle."""
+    c.oval(x, y, r, r, LINE).oval(x, y, r - 1, r - 1, shade(color(cap), -0.2)).oval(x - 0.4, y - 0.4, r - 1.6, r - 1.6, cap)
+    c.oval(x, y, r - 3, r - 3, shade(color(cap), -0.3)).oval(x + 0.3, y + 0.3, r - 3.8, r - 3.8, shade(color(cap), -0.12))
+    return c.r(round(x) - 2, round(y - r) + 2, 4, 1, shade(color(cap), 0.45))
+
+
+def draw_handheld(model, body, floor, buttons, cap, cell, pcb, chips, radius):
+    out = writer(model)
+
+    # The front: glass in the middle, thumbs to the left and right. The stick is a hole here, because it sits on the inside.
+    c = bevel(canvas(200, 112), 0, 0, 100, 56, radius, body)
+    slab(c, 23, 4, 54, 47, 3, LINE)
+    slab(c, 24, 5, 52, 45, 2, "#262238")
+    c.r(27, 8, 46, 37, GLASS)
+    reflections(c, 27, 8, 46, 37, GLASS)
+    c.r(46, 47, 8, 1, "#6d688c")
+    c.oval(13, 20, 8, 8, LINE).oval(13, 20, 7, 7, "#1e1a32")
+    c.r(10, 37, 7, 13, LINE).r(7, 40, 13, 7, LINE).r(11, 38, 5, 11, "#3a3556").r(8, 41, 11, 5, "#3a3556").r(11, 38, 5, 1, "#6d688c").r(8, 41, 3, 1, "#6d688c")
+    for (x, y), fill in zip(((87, 12), (87, 26), (81, 19), (93, 19)), (buttons[0], buttons[0], buttons[1], buttons[1])):
+        c.oval(x, y, 3.6, 3.6, LINE).oval(x, y, 2.6, 2.6, fill).dot(x - 1, y - 1, shade(color(fill), 0.5))
+    for i in range(6):
+        c.r(82 + i % 3 * 4, 40 + i // 3 * 4, 2, 2, shade(color(body), -0.45))
+    out("handheld_screen", c)
+
+    c = canvas(200, 112)
+    frame(c, 0, 0, 100, 56, radius, body, floor, [(4, 11, 18, 18), (26, 5, 43, 31), (73, 6, 22, 36), (36, 41, 28, 14)])
+    c.line([(22, 20), (26, 20)], "#d08a50").line([(69, 14), (73, 14)], "#c8503c").line([(69, 16), (73, 16)], "#1e1a32")
+    c.b(8, 38, 14, 10, "#5a5470").r(10, 40, 10, 1, "#77719a").r(10, 42, 10, 1, "#77719a").r(10, 44, 10, 1, "#77719a")
+    out("handheld_frame", c)
+
+    c = battery(canvas(44, 72), 0, 0, 22, 36, *cell)
+    out("handheld_battery", c)
+    out("handheld_motherboard", board(canvas(86, 62), [(0, 0, 43, 31)], pcb, chips))
+    c = canvas(36, 36).b(0, 0, 18, 18, "#77719a").r(2, 2, 2, 2, GOLD).r(14, 14, 2, 2, GOLD).r(14, 2, 2, 2, GOLD).r(2, 14, 2, 2, GOLD)
+    out("handheld_stick", stick_top(c, 9, 9, 7, cap))
+    out("handheld_cap", stick_top(canvas(36, 36), 9, 9, 7, cap))
+    c = canvas(56, 28).b(0, 0, 28, 14, "#a09cba").r(3, 5, 22, 9, LINE).r(4, 6, 20, 8, "#262238").r(2, 2, 24, 1, "#d8d4ea")
+    for x in range(5, 23, 2):
+        c.r(x, 7, 1, 4, GOLD)
+    out("handheld_cartridgeslot", c)
+    c = canvas(56, 8).r(0, 0, 28, 4, LINE).r(1, 1, 26, 3, "#120e20").r(2, 0, 24, 1, shade(color(body), -0.4))
+    out("handheld_slot_outside", c)
+
+    c = Canvas(24, 15)
+    slab(c, 0, 0, 24, 15, 4, LINE)
+    slab(c, 1, 1, 22, 13, 3, body)
+    c.r(3, 1, 18, 1, shade(color(body), 0.3)).r(7, 3, 10, 8, LINE).r(8, 4, 8, 6, "#8cc0e8").line([(9, 9), (13, 4)], "#d8ecff")
+    c.r(3, 4, 3, 3, LINE).dot(4, 5, cap).r(19, 4, 2, 2, buttons[0]).r(19, 8, 2, 2, buttons[1]).r(3, 9, 3, 1, LINE)
+    save(c, f"phones/{model}/icon")
+
+
+def draw_tv_console(model, body, front, light, floor, pcb, top, grain=False):
+    out = writer(model)
+
+    def add_front(c, has_slot):
+        """The edge towards the player: a slot, a light and two sockets for controllers."""
+        c.r(1, 55, 104, 14, front).r(1, 55, 104, 1, shade(color(front), 0.35)).r(1, 68, 104, 1, shade(color(front), -0.35)).r(0, 54, 106, 1, LINE)
+        if grain:
+            for i in range(14):
+                c.r(4 + i * 23 % 96, 58 + i * 5 % 10, 6, 1, shade(color(front), -0.12))
+        if has_slot:
+            c.r(20, 59, 46, 5, LINE).r(21, 60, 44, 3, "#120e20").r(21, 63, 44, 1, shade(color(front), 0.3))
+        c.oval(74, 62, 3, 3, LINE).oval(74, 62, 2, 2, light).dot(73, 61, shade(color(light), 0.6))
+        for x in (82, 93):
+            c.r(x, 58, 9, 7, shade(color(front), 0.25)).r(x + 1, 59, 7, 5, "#1a1728").r(x + 2, 61, 5, 1, GOLD)
+        return c
+
+    c = bevel(canvas(212, 140), 0, 0, 106, 70, 5, body)
+    top(c, body, light)
+    out("console_closed", add_front(c, True))
+
+    c = frame(canvas(212, 140), 0, 0, 106, 70, 5, body, floor, [(5, 7, 30, 46), (39, 7, 61, 46)])
+    c.line([(35, 14), (39, 14)], "#c8503c", 2).line([(35, 20), (39, 20)], "#e0b848", 2).line([(35, 26), (39, 26)], "#1e1a32", 2)
+    out("console_frame", add_front(c, False))
+    vents = canvas(16, 56)
+    for y in range(0, 26, 4):
+        vents.r(1, y, 7, 2, "#1e1a32").r(1, y + 2, 7, 1, shade(color(body), 0.35))
+    out("console_vents", vents)
+
+    c = canvas(60, 92).b(0, 0, 30, 46, "#a09cba")
+    for y in range(26, 40, 3):
+        c.r(5, y, 20, 1, LINE).r(5, y + 1, 20, 1, "#c4c1da")
+    c.r(4, 5, 22, 16, LINE).r(5, 6, 20, 14, "#e8c050").r(5, 6, 20, 1, "#fff0b0").line([(16, 7), (12, 13), (17, 13), (13, 19)], LINE, 2)
+    c.r(22, 1, 7, 3, GOLD).r(24, 42, 3, 2, "#c8503c")
+    out("console_powersupply", c)
+
+    c = board(canvas(122, 92), [(0, 0, 61, 46)], pcb, [(4, 5, 9, 12), (4, 22, 8, 7), (4, 33, 12, 8), (50, 6, 7, 10), (50, 20, 7, 10), (44, 37, 12, 5), (22, 39, 14, 4)])
+    c.r(20, 13, 21, 21, LINE).r(21, 14, 19, 19, shade(color(pcb), 0.2)).r(24, 17, 13, 13, LINE).r(25, 18, 11, 11, "#c4c1da").r(25, 18, 11, 1, "#f4eef8").r(27, 21, 6, 1, "#8d8aa6").r(27, 23, 4, 1, "#8d8aa6")
+    out("console_motherboard", c)
+
+    c = canvas(62, 62).b(0, 0, 31, 31, "#4a4668").oval(15.5, 15.5, 14, 14, LINE).oval(15.5, 15.5, 13, 13, "#262238")
+    for i in range(7):
+        a = i * math.tau / 7
+        c.line([(15 + math.cos(a + k * 0.12) * (4 + k * 1.3), 15 + math.sin(a + k * 0.12) * (4 + k * 1.3)) for k in range(7)], "#d08a68", 3)
+    c.oval(15.5, 15.5, 5, 5, LINE).oval(15.5, 15.5, 4, 4, "#e8b088").oval(15, 15, 2, 2, "#fff0dc")
+    for x, y in ((2, 2), (27, 2), (2, 27), (27, 27)):
+        c.r(x, y, 2, 2, "#cfcbe4")
+    out("console_fan", c)
+
+    # The lid from below, with the drive hanging in it.
+    c = bevel(canvas(212, 140), 0, 0, 106, 70, 5, shade(color(body), -0.22))
+    slab(c, 4, 4, 98, 62, 3, LINE)
+    slab(c, 5, 5, 96, 60, 3, shade(color(floor), -0.35))
+    for x in range(12, 100, 12):
+        c.r(x, 6, 1, 58, shade(color(floor), -0.5))
+    c.b(16, 9, 74, 52, "#b4b0cc").oval(53, 34, 23, 23, LINE).oval(53, 34, 22, 22, "#5a5470").oval(53, 34, 21, 21, "#6d688c")
+    c.r(56, 31, 24, 7, LINE).r(57, 32, 22, 5, "#3a3556").b(64, 29, 9, 11, "#8d8aa6").oval(68, 34, 2, 2, "#8fd0ff").dot(67, 33, "#ffffff")
+    c.oval(53, 34, 6, 6, LINE).oval(53, 34, 5, 5, "#d8d4ea").oval(53, 34, 2, 2, "#3a3556")
+    c.r(20, 13, 14, 6, "#f4eef8").r(22, 15, 9, 1, "#8d8aa6").r(22, 17, 6, 1, "#8d8aa6").r(18, 56, 14, 3, GOLD)
+    for x, y in ((18, 11), (86, 11), (86, 57)):
+        c.r(x, y, 2, 2, "#4a4668")
+    out("console_discdrive", c)
+
+    c = Canvas(24, 15).b(0, 0, 24, 15, body).r(1, 9, 22, 5, front).r(1, 9, 22, 1, shade(color(front), 0.35)).r(3, 11, 11, 1, "#120e20")
+    c.r(16, 11, 2, 2, light).r(19, 11, 3, 2, "#3a3556")
+    if model == "lumo-crest":
+        c.line([(13, 1), (10, 8)], "#1e2440", 3).line([(15, 1), (12, 8)], light)
+    elif model == "qelvo-block":
+        for x in range(3, 15, 3):
+            c.line([(x + 3, 2), (x, 7)], "#17141f").dot(x + 2, 4, light)
+    else:
+        c.r(4, 3, 9, 1, LINE).r(4, 5, 9, 1, LINE).r(17, 3, 3, 4, light)
+    save(c, f"phones/{model}/icon")
+
+
+def test_corner():
+    """What belongs to the Console corner: a small old TV, a controller, and the disc that somebody forgot."""
+    c = Canvas(96, 80)
+    c.line([(40, 11), (26, 0)], LINE, 2).line([(48, 11), (64, 1)], LINE, 2).r(25, 0, 3, 3, "#cfcbe4").r(63, 0, 3, 3, "#cfcbe4")
+    bevel(c, 0, 9, 96, 66, 5, "#c89a6c")
+    c.r(8, 75, 12, 4, LINE).r(76, 75, 12, 4, LINE)
+    slab(c, 5, 14, 68, 56, 5, LINE)
+    slab(c, 6, 15, 66, 54, 4, "#4a3c44")
+    slab(c, 9, 18, 60, 48, 3, "#17142a")
+    for y in (24, 37):
+        c.oval(83, y, 5, 5, LINE).oval(83, y, 4, 4, "#8a5c44").r(83, y - 4, 1, 4, "#ffe6b0")
+    for y in range(48, 66, 3):
+        c.r(78, y, 11, 1, "#7a5238")
+    save(c, "devices/test_tv", 2)
+
+    c = Canvas(44, 26)
+    slab(c, 0, 4, 44, 16, 7, LINE)
+    slab(c, 1, 5, 42, 14, 6, "#a85a50")
+    c.oval(8, 18, 7, 7, LINE).oval(8, 18, 6, 6, "#a85a50").oval(35, 18, 7, 7, LINE).oval(35, 18, 6, 6, "#a85a50").r(8, 11, 28, 8, "#a85a50").r(5, 5, 34, 1, "#d08a78")
+    stick_top(c, 12, 12, 5, "#3a3556")
+    for (x, y), fill in zip(((32, 8), (32, 14), (29, 11), (35, 11)), (GOLD, "#7ad0c0", "#e8e0f0", "#ffa04c")):
+        c.r(x - 1, y - 1, 3, 3, LINE).r(x - 1, y - 1, 2, 2, fill)
+    c.r(21, 0, 2, 5, LINE).r(20, 10, 4, 2, "#ffa04c")
+    save(c, "devices/test_pad", 2)
+
+    c = Canvas(38, 38).oval(18.5, 18.5, 18.5, 18.5, LINE).oval(18.5, 18.5, 17.5, 17.5, "#c4c1da")
+    for y in range(38):
+        for x in range(38):
+            far = math.hypot(x - 18.5, y - 18.5)
+            if 7 < far < 16.5:
+                turn = math.atan2(y - 18.5, x - 18.5) % math.pi
+                c.dot(x, y, "#8fd0c0" if 0.5 < turn < 0.8 else "#e8b0c8" if 0.8 <= turn < 1.1 else "#f4eef8" if 1.1 <= turn < 1.4 else "#aaa6c6")
+    c.oval(18.5, 18.5, 11, 11, "#4f9c5c").oval(18.5, 18.5, 5, 5, "#d8d4ea").oval(18.5, 18.5, 2.5, 2.5, LINE)
+    c.r(14, 9, 3, 3, "#f4eef8").r(20, 9, 3, 3, "#f4eef8").dot(15, 10, LINE).dot(21, 10, LINE).r(15, 28, 7, 1, "#f4eef8")   # a frog, with a helmet on the inside
+    save(c, "devices/disc", 2)
 
 
 # --- Tools. The same sizes as the old ones, because the desk is laid out for them. ---
@@ -570,12 +928,23 @@ def multimeter():
     save(c, "tools/multimeter")
 
 
+def paste():
+    """A syringe with thermal paste. As big as the tube of glue, because it lies in the same place."""
+    c = Canvas(18, 35).r(8, 0, 2, 4, LINE).r(8, 1, 1, 3, "#e8e4f4").b(6, 4, 6, 3, "#4a7ab4")
+    c.b(3, 7, 12, 20, "#d8dcee").r(5, 9, 8, 13, "#a9a7bc").r(5, 9, 2, 13, "#c9c7da").r(5, 22, 8, 2, LINE)
+    for y in range(10, 22, 3):
+        c.r(11, y, 3, 1, LINE)
+    c.b(1, 26, 16, 3, "#4a7ab4").r(7, 29, 4, 4, LINE).r(8, 29, 2, 4, "#d8dcee").b(4, 32, 10, 3, "#4a7ab4")
+    save(c, "tools/paste", 2)
+
+
 def tools():
-    for draw in (heat_gun, pry_pick, screwdriver, tweezers, multimeter, glue, brush):
+    for draw in (heat_gun, pry_pick, screwdriver, tweezers, multimeter, glue, paste, brush):
         draw()
 
 
 if __name__ == "__main__":
     phones()
     big_devices()
+    consoles()
     tools()

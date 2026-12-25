@@ -14,6 +14,20 @@ BOARDS = {
     "pomelo-x": ("#3c5c8c", [(0, 0, 256, 108), (156, 100, 100, 96)], [(46, 58), (124, 58), (206, 58), (206, 148)]),
     "qelvo-4-pro": ("#2c5a5c", [(0, 0, 134, 100), (126, 20, 136, 80)], [(34, 62), (99, 62), (164, 62), (229, 62)]),
     "pomelo-slate": ("#3c5c8c", [(0, 0, 152, 198)], [(40, 56), (112, 56), (40, 148), (112, 148)]),
+    "pomelo-mini": ("#3c5c8c", [(0, 0, 252, 104), (0, 96, 132, 100)], [(56, 58), (192, 58), (40, 148), (100, 148)]),
+    "lumo-kite": ("#5a4a86", [(140, 0, 116, 196), (0, 92, 152, 104)], [(198, 56), (198, 148), (46, 146), (116, 146)]),
+    "pomelo-royal": ("#3a4a78", [(0, 0, 262, 104)], [(34, 62), (99, 62), (164, 62), (229, 62)]),
+    "qelvo-tile": ("#3f7a54", [(0, 0, 152, 198)], [(40, 56), (112, 56), (40, 148), (112, 148)]),
+    "lumo-sketch": ("#5a4a86", [(0, 0, 152, 198)], [(40, 56), (112, 56), (40, 148), (112, 148)]),
+    "qelvo-brick": ("#8a5a2c", [(0, 0, 262, 172)], [(64, 58), (190, 58), (64, 134), (190, 134)]),
+    "pomelo-leaf": ("#3c5c8c", [(0, 0, 262, 172)], [(64, 58), (190, 58), (64, 134), (190, 134)]),
+    "pomelo-petal": ("#2c5a5c", [(0, 0, 152, 198)], [(40, 56), (112, 56), (40, 148), (112, 148)]),
+    "lumo-quill": ("#5a4a86", [(0, 0, 262, 172)], [(64, 58), (190, 58), (64, 134), (190, 134)]),
+    "qelvo-pip": ("#3f7a54", [(0, 0, 262, 190)], [(64, 58), (190, 58), (64, 146), (190, 146)]),
+    "lumo-dash": ("#5a4a86", [(0, 0, 262, 190)], [(64, 58), (190, 58), (64, 146), (190, 146)]),
+    "pomelo-hearth": ("#2c5a5c", [(0, 0, 262, 196)], [(64, 58), (190, 58), (64, 150), (190, 150)]),
+    "qelvo-block": ("#6a4a34", [(0, 0, 262, 196)], [(64, 58), (190, 58), (64, 150), (190, 150)]),
+    "lumo-crest": ("#33427a", [(0, 0, 262, 196)], [(64, 58), (190, 58), (64, 150), (190, 150)]),
     "lumo-book": ("#3f7a54", [(0, 0, 262, 172)], [(64, 58), (190, 58), (64, 134), (190, 134)]),
 }
 
@@ -36,7 +50,7 @@ def closeup(model):
                     c.dot(x, y, edge)
 
     # The bare places where nothing is drawn: the chips, their legs, and what is printed above them.
-    above = 52 if model == "qelvo-4-pro" else 41                             # two lines of text there, because it's narrow
+    above = 52 if model in ("qelvo-4-pro", "pomelo-royal") else 41                             # two lines of text there, because it's narrow
     taken = [(x - 34, y - above, x + 34, y + 27) for x, y in places]
     free = lambda x, y, a, b: all(inside(i, j, 4) for i in (x, x + a) for j in (y, y + b)) and \
         not any(x < k and x + a > i and y < n and y + b > j for i, j, k, n in taken)
@@ -67,7 +81,7 @@ def closeup(model):
             c.r(x, y, a + 1, b + 1, dark).r(x - 1, y - 1, a + 1, b + 1, LINE).r(x, y, a - 1, b - 1, "#c9a26a" if x % 4 else "#3a3450")
             c.r(x, y, a - 1, 1, SILVER).r(x, y + b - 2, a - 1, 1, SILVER) if tall else c.r(x, y, 1, b - 1, SILVER).r(x + a - 2, y, 1, b - 1, SILVER)
     x, y, a, b = shape[-1]
-    for hx, hy in ((8, 8), (x + a - 9, y + b - 9)):                          # holes for the screws, where the small picture has them too
+    for hx, hy in ((shape[0][0] + 8, 8), (x + a - 9, y + b - 9)):                          # holes for the screws, where the small picture has them too
         c.oval(hx, hy, 6, 6, GOLD).oval(hx, hy, 4, 4, dark).oval(hx, hy, 3, 3, "#1b1e3c")
     for x, y in places:                                                      # the empty places, seen when a chip is gone
         c.r(x - 30, y - 16, 60, 32, shade(base, -0.28)).r(x - 29, y - 15, 58, 30, shade(base, -0.14))
@@ -81,7 +95,7 @@ def chips():
     for i, (name, fill) in enumerate((("power", "#3d3860"), ("charging", "#4d3546"), ("memory", "#2f4256"), ("sound", "#46402f"))):
         c = Canvas(60, 32, seed=i)
         c.b(0, 0, 60, 32, fill)
-        c.oval(7, 8, 2, 2, shade(color(fill), -0.4))                         # the mark that says how to turn it
+        c.oval(7, 8, 3, 3, LINE).oval(7, 8, 2, 2, "#f4f0ff")                        # the mark that says how to turn it
         c.r(3, 29, 54, 1, shade(color(fill), -0.3))
         for x in range(4, 56):
             for y in range(3, 28):
