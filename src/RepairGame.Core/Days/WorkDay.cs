@@ -1,4 +1,5 @@
 using RepairGame.Core.Accessories;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Bookings;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Refurbishing;
@@ -80,6 +81,7 @@ public partial class WorkDay
         Report = new DayReport(dayNumber, workshop.Reputation);
         DeliveredThisMorning = workshop.DeliverPendingOrders();
         workshop.Accessories.Deliver();
+        workshop.Chips.Deliver();
         workshop.DaysOff.RemoveBefore(dayNumber);
         CollectLateOrder();
 
@@ -457,6 +459,15 @@ public partial class WorkDay
         return new HandsOnRepair(job, _workshop, _random);
     }
 
+    /// <summary>The motherboard has to be out of the device, and the shop needs the soldering station.</summary>
+    public BoardRepair OpenBoard(RepairJob job)
+    {
+        if (!BenchJobs.Contains(job))
+            throw new InvalidOperationException("That device is not in the shop.");
+
+        return new BoardRepair(job, _workshop);
+    }
+
     public RepairBench OpenBench(RepairJob job)
     {
         if (!BenchJobs.Contains(job))
@@ -480,6 +491,20 @@ public partial class WorkDay
         var refund = 0;
         for (var i = 0; i < quantity; i++)
             refund += _workshop.CancelOrderedPart(part);
+
+        Report.RecordPartsOrdered(-refund);
+        return refund;
+    }
+
+    public void OrderChips(BoardChip chip, int quantity) =>
+        Report.RecordPartsOrdered(_workshop.OrderChips(chip, quantity));
+
+    /// <returns>The money that came back.</returns>
+    public int CancelOrderedChips(BoardChip chip, int quantity)
+    {
+        var refund = 0;
+        for (var i = 0; i < quantity; i++)
+            refund += _workshop.CancelOrderedChip(chip);
 
         Report.RecordPartsOrdered(-refund);
         return refund;

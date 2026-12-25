@@ -1,0 +1,279 @@
+using RepairGame.Core.Days;
+using RepairGame.Core.Devices;
+using RepairGame.Core.Economy;
+using RepairGame.Core.Jobs;
+using RepairGame.Core.Repairs;
+using RepairGame.Core.Saving;
+using RepairGame.Core.Shop;
+using RepairGame.Core.Stock;
+
+namespace RepairGame.Core.Tests.Repairs;
+
+public class BoardRepairTests
+{
+    private const float JustRight = 1f;
+
+    private readonly Workshop _workshop = CreateWorkshop();
+
+    private static Workshop CreateWorkshop()
+    {
+        var workshop = new Workshop(new Wallet(20000), PriceList.Default(), new Reputation(80));
+        workshop.BuyUpgrade(UpgradeType.MicroSolderingStation);
+        return workshop;
+    }
+
+    private static RepairJob CreateJob(ComponentType fault = ComponentType.Motherboard, string name = "Kevin", DeviceModel? model = null) =>
+        new(name, "It won't turn on.", Device.CreateWithFault(model ?? DeviceCatalog.PomeloX, fault), 500);
+
+    private BoardRepair Open(RepairJob job)
+    {
+        var hands = new HandsOnRepair(job, _workshop, new Random(1));
+        hands.RemoveCover();
+        hands.Heat();
+        hands.Open();
+        hands.RemoveShield();
+        hands.TakeOut(ComponentType.Battery);
+        hands.TakeOut(ComponentType.Motherboard);
+        return new BoardRepair(job, _workshop);
+    }
+
+    private static void TouchAllLegs(BoardRepair repair, BoardChip chip)
+    {
+        for (var leg = 0; leg < Board.LegsPerChip; leg++)
+            Assert.Equal(RepairOutcome.Done, repair.Solder(chip, leg, JustRight).Outcome);
+    }
+
+    private static void SwapChip(BoardRepair repair, BoardChip chip)
+    {
+        TouchAllLegs(repair, chip);
+        Assert.Equal(RepairOutcome.Done, repair.LiftOff(chip).Outcome);
+        Assert.Equal(RepairOutcome.Done, repair.Place(chip, chip).Outcome);
+        TouchAllLegs(repair, chip);
+    }
+
+    public static TheoryData<string> Models => new(DeviceCatalog.All.Select(m => m.Id));
+
+    [Theory]
+    [MemberData(nameof(Models))]
+    public void SwappingTheBadChip_MendsTheBoardInEveryModel(string modelId)
+    {
+        var job = CreateJob(model: DeviceCatalog.Get(modelId));
+        var repair = Open(job);
+        var bad = repair.Board.Faulty!.Value;
+
+        SwapChip(repair, bad);
+
+        var board = job.Device.GetComponent(ComponentType.Motherboard);
+        Assert.True(board.IsMended);
+        Assert.False(board.IsBroken);
+        Assert.False(board.IsReplaced);
+        Assert.True(job.IsCleanJob);
+        Assert.Equal(1, _workshop.GetExperience(ComponentType.Motherboard));
+        Assert.Equal(ChipDrawer.StartingCount - 1, _workshop.Chips.GetCount(bad));
+
+        var hands = new HandsOnRepair(job, _workshop, new Random(1));
+        hands.PutBack(ComponentType.Motherboard);
+        hands.PutBack(ComponentType.Battery);
+        HandsOnRepairTests.PutTogether(hands);
+        Assert.True(job.Device.IsWorking);
+    }
+
+    [Fact]
+    public void OnlyTheBadChip_ShowsTooLittle()
+    {
+        var repair = Open(CreateJob());
+
+        foreach (var chip in Enum.GetValues<BoardChip>())
+            Assert.Equal(repair.Board.Faulty != chip, repair.Read(chip) == BoardRepair.PrintedVolts(chip));
+    }
+
+    [Fact]
+    public void EveryChipCanBeTheBadOne_AndSomeLookBurnt()
+    {
+        var boards = Enumerable.Range(0, 60).Select(i => Open(CreateJob(name: new string('a', i + 1))).Board).ToList();
+
+        Assert.Equal(Enum.GetValues<BoardChip>().Length, boards.Select(b => b.Faulty).Distinct().Count());
+        Assert.InRange(boards.Count(b => b.LooksBurnt), 10, 40);
+    }
+
+    [Fact]
+    public void TheIron_HasToTouchLongEnoughButNotTooLong()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+
+        Assert.Contains("short", repair.Solder(bad, 0, BoardRepair.MeltSeconds - 0.1f).Message);
+        Assert.Contains("smokes", repair.Solder(bad, 0, BoardRepair.SmokeSeconds + 0.1f).Message);
+        Assert.True(repair.Board.Get(bad).IsSoldered(0));
+
+        Assert.Equal(RepairOutcome.Done, repair.Solder(bad, 0, BoardRepair.MeltSeconds).Outcome);
+        Assert.False(repair.Board.Get(bad).IsSoldered(0));
+    }
+
+    [Fact]
+    public void AChip_IsStuckUntilEveryLegIsLoose()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+        repair.Solder(bad, 0, JustRight);
+
+        Assert.Equal(RepairOutcome.NotPossible, repair.LiftOff(bad).Outcome);
+        Assert.Equal(RepairOutcome.NotPossible, repair.Place(bad, bad).Outcome);
+    }
+
+    [Fact]
+    public void ANewChip_OnlyFitsInItsOwnPlace()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+        var other = Enum.GetValues<BoardChip>().First(c => c != bad);
+        TouchAllLegs(repair, bad);
+        repair.LiftOff(bad);
+
+        Assert.Equal(RepairOutcome.NotPossible, repair.Place(other, bad).Outcome);
+        Assert.Equal(ChipDrawer.StartingCount, _workshop.Chips.GetCount(other));
+    }
+
+    [Fact]
+    public void SolderedLegsOfANewChip_StaySoldered()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+        SwapChip(repair, bad);
+
+        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(bad, 0, JustRight).Outcome);
+        Assert.True(repair.Board.IsWorking);
+    }
+
+    [Fact]
+    public void SwappingAChipThatWorked_WastesItAndDoesNotHelp()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        SwapChip(repair, Enum.GetValues<BoardChip>().First(c => c != repair.Board.Faulty));
+
+        Assert.True(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+        Assert.Equal(1, job.WastedParts);
+        Assert.Equal(0, _workshop.GetExperience(ComponentType.Motherboard));
+    }
+
+    [Fact]
+    public void ABoardThatWorks_StopsWorkingWithALooseLeg()
+    {
+        var job = CreateJob(ComponentType.Battery);
+        var repair = Open(job);
+        var board = job.Device.GetComponent(ComponentType.Motherboard);
+        Assert.Null(repair.Board.Faulty);
+
+        repair.Solder(BoardChip.Power, 0, JustRight);
+        Assert.True(board.IsBroken);
+
+        repair.Solder(BoardChip.Power, 0, JustRight);
+        Assert.False(board.IsBroken);
+    }
+
+    [Fact]
+    public void AMendedBoard_CanBreakAgain()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        SwapChip(repair, repair.Board.Faulty!.Value);
+
+        job.Break(ComponentType.Motherboard);
+
+        Assert.False(job.Device.GetComponent(ComponentType.Motherboard).IsMended);
+        Assert.NotNull(new BoardRepair(job, _workshop).Board.Faulty);
+        Assert.True(new BoardRepair(job, _workshop).Board.LooksBurnt);
+    }
+
+    [Fact]
+    public void ANewBoard_HasNoBadChip()
+    {
+        var job = CreateJob();
+        Open(job);
+        _workshop.Inventory.Add(PartKey.For(job.Device.Model, ComponentType.Motherboard), 1);
+        new HandsOnRepair(job, _workshop, new Random(1)).Fit(ComponentType.Motherboard);
+
+        Assert.Null(job.Device.Board);
+        Assert.False(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+    }
+
+    [Fact]
+    public void TheStation_NeedsTheUpgradeAndTheBoard()
+    {
+        Assert.Throws<InvalidOperationException>(() => new BoardRepair(CreateJob(), _workshop));
+
+        var job = CreateJob();
+        Open(job);
+        var poorShop = new Workshop(new Wallet(0), PriceList.Default());
+        Assert.Throws<InvalidOperationException>(() => new BoardRepair(job, poorShop));
+    }
+
+    [Fact]
+    public void AChip_CostsMuchLessThanAnyBoard() =>
+        Assert.All(DeviceCatalog.All, model =>
+            Assert.True(ChipDrawer.Price * 3 < _workshop.GetPartCost(model, ComponentType.Motherboard)));
+
+    [Fact]
+    public void OrderedChips_ArriveTheNextMorning_AndCanBeCancelled()
+    {
+        var day = CreateDay(1);
+        var balance = _workshop.Wallet.Balance;
+
+        day.OrderChips(BoardChip.Memory, 3);
+        Assert.Equal(ChipDrawer.Price, day.CancelOrderedChips(BoardChip.Memory, 1));
+        Assert.Equal(balance - 2 * ChipDrawer.Price, _workshop.Wallet.Balance);
+        Assert.Equal(2 * ChipDrawer.Price, day.Report.PartsCost);
+        Assert.Equal(ChipDrawer.StartingCount, _workshop.Chips.GetCount(BoardChip.Memory));
+
+        CreateDay(2);
+        Assert.Equal(ChipDrawer.StartingCount + 2, _workshop.Chips.GetCount(BoardChip.Memory));
+        Assert.Equal(0, _workshop.Chips.OrderedCount);
+    }
+
+    private WorkDay CreateDay(int number) => new(number, _workshop, new RepairJobGenerator(new Random(1), PriceList.Default()), new Random(1));
+
+    [Fact]
+    public void HalfFinishedWork_IsSaved()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        var bad = repair.Board.Faulty!.Value;
+        TouchAllLegs(repair, bad);
+        repair.LiftOff(bad);
+        repair.Place(bad, bad);
+        repair.Solder(bad, 2, JustRight);
+        _workshop.DropOff(job, 3, 600);
+        _workshop.OrderChips(BoardChip.Sound, 2);
+
+        var loaded = SaveAndLoad();
+        var device = loaded.RepairShelf[0].Job.Device;
+        var spot = device.Board!.Get(bad);
+
+        Assert.True(spot.IsNew);
+        Assert.Equal([false, false, true, false, false, false], Enumerable.Range(0, Board.LegsPerChip).Select(spot.IsSoldered));
+        Assert.Null(device.Board.Faulty);
+        Assert.True(device.GetComponent(ComponentType.Motherboard).IsBroken);
+        Assert.Equal(ChipDrawer.StartingCount - 1, loaded.Chips.GetCount(bad));
+        Assert.Equal(2, loaded.Chips.GetOrdered(BoardChip.Sound));
+    }
+
+    [Fact]
+    public void SavesFromBeforeTheChips_GetTheOnesThatAreIncluded()
+    {
+        var old = SaveGameMapper.Capture(_workshop, 1, 0, []) with { Chips = null };
+        var loaded = SaveGameMapper.RestoreWorkshop(SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(old)), PriceList.Default());
+
+        Assert.All(Enum.GetValues<BoardChip>(), chip => Assert.Equal(ChipDrawer.StartingCount, loaded.Chips.GetCount(chip)));
+    }
+
+    private Workshop SaveAndLoad() => SaveGameMapper.RestoreWorkshop(
+        SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(SaveGameMapper.Capture(_workshop, 1, 0, []))), PriceList.Default());
+
+    [Fact]
+    public void DadsJournal_KnowsWhatEveryChipNeeds()
+    {
+        var pages = File.ReadAllText("journal.json");
+        Assert.All(Enum.GetValues<BoardChip>(), chip => Assert.Contains($"{chip}: {BoardRepair.PrintedVolts(chip)}", pages));
+    }
+}

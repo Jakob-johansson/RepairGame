@@ -3,6 +3,7 @@ using RepairGame.Core.Apps;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Home;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
@@ -37,7 +38,7 @@ public record SaveGame(
     string? ActiveErrand = null,
     IReadOnlyList<string>? CompletedErrands = null,
     bool HasCoffee = false,
-    int CatVisits = 0,
+    int CatVisits = 0, // Golfen, who has the place of the only cat there was before
     IReadOnlyList<SavedAccessory>? Accessories = null,
     IReadOnlyList<SavedBooking>? Bookings = null,
     int CatPettedOnDay = 0,
@@ -64,11 +65,17 @@ public record SaveGame(
     SavedActiveOrder? ActiveOrder = null,
     int LastOrderDay = 0,
     IReadOnlyList<string>? CompletedOrders = null,
-    IReadOnlyList<ComponentType>? CleanedParts = null)
+    IReadOnlyList<ComponentType>? CleanedParts = null,
+    PlayerProfile? Player = null,
+    IReadOnlyList<SavedChips>? Chips = null,
+    int? BalderVisits = null,
+    int? BalderPettedOnDay = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
 }
+
+public record SavedChips(BoardChip Chip, int InStock, int Ordered);
 
 public record SavedActiveOrder(string Id, int DueDay, int PricePerDevice, IReadOnlyList<SavedDevice> Devices);
 
@@ -119,7 +126,12 @@ public record SavedDevice(
     bool IsOpen,
     bool IsShieldOn,
     IReadOnlyList<ComponentType> Disconnected,
-    IReadOnlyList<ComponentType> Removed);
+    IReadOnlyList<ComponentType> Removed,
+    SavedBoard? Board = null);
+
+public record SavedBoard(BoardChip? Faulty, bool LooksBurnt, IReadOnlyList<SavedChipSpot> Spots);
+
+public record SavedChipSpot(BoardChip Chip, bool IsEmpty, bool IsNew, IReadOnlyList<bool> SolderedLegs);
 
 public record SavedComponent(
     ComponentType Type,
@@ -129,4 +141,5 @@ public record SavedComponent(
     bool IsReplaced,
     bool IsMeasured = false,
     bool IsCorroded = false,
-    bool IsCracked = false);
+    bool IsCracked = false,
+    bool IsMended = false);

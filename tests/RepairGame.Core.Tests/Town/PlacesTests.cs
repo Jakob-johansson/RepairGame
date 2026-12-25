@@ -9,7 +9,7 @@ using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Tests.Town;
 
-/// <summary>The cafe, the bar with its quiz, the park and the cat who lives there.</summary>
+/// <summary>The cafe, the bar with its quiz, the park and the cats who live there.</summary>
 public class PlacesTests
 {
     private const int Friday = 5;
@@ -161,36 +161,50 @@ public class PlacesTests
         }
     }
 
-    // --- Biscuit ---
+    // --- Golfen and Balder ---
 
     [Fact]
-    public void Biscuit_MovesInAfterAFewDays()
+    public void Cat_MovesInAfterAFewDays()
     {
         var workshop = CreateWorkshop();
-        var cat = workshop.Biscuit;
+        var cat = workshop.Golfen;
 
-        Assert.False(cat.IsInPark(CreateDay(Biscuit.FirstSeenOnDay - 1, workshop)));
+        Assert.False(cat.IsInPark(CreateDay(Cat.FirstSeenOnDay - 1, workshop)));
 
-        for (var i = 0; i < Biscuit.VisitsBeforeMovingIn; i++)
+        for (var i = 0; i < Cat.VisitsBeforeMovingIn; i++)
         {
-            Assert.True(cat.IsInPark(CreateDay(Biscuit.FirstSeenOnDay + i, workshop)));
-            cat.Pet(Biscuit.FirstSeenOnDay + i);
+            Assert.True(cat.IsInPark(CreateDay(Cat.FirstSeenOnDay + i, workshop)));
+            cat.Pet(Cat.FirstSeenOnDay + i);
         }
 
         Assert.True(cat.HasMovedIn);
         Assert.False(cat.IsInPark(CreateDay(10, workshop)));
-        Assert.True(SaveAndLoad(workshop).Biscuit.HasMovedIn);
+        Assert.True(SaveAndLoad(workshop).Golfen.HasMovedIn);
+        Assert.False(SaveAndLoad(workshop).Balder.HasMovedIn); // one cat at a time
     }
 
     [Fact]
-    public void Biscuit_CanBePettedOncePerDay()
+    public void Cat_CanBePettedOncePerDay()
     {
-        var cat = new Biscuit();
+        var cat = new Cat("Golfen");
         cat.Pet(4);
 
         Assert.False(cat.CanPet(4));
         Assert.Throws<InvalidOperationException>(() => cat.Pet(4));
         Assert.True(cat.CanPet(5));
+    }
+
+    [Fact]
+    public void OldSaveWithOneCat_GetsBoth()
+    {
+        var before = CreateWorkshop();
+        for (var day = 4; day < 4 + Cat.VisitsBeforeMovingIn; day++)
+            before.Golfen.Pet(day);
+        var save = SaveGameMapper.Capture(before, 9, 0) with { BalderVisits = null, BalderPettedOnDay = null };
+
+        var workshop = SaveGameMapper.RestoreWorkshop(save, PriceList.Default());
+        Assert.True(workshop.Golfen.HasMovedIn);
+        Assert.True(workshop.Balder.HasMovedIn);
     }
 
     [Fact]
@@ -202,7 +216,7 @@ public class PlacesTests
 
         var workshop = SaveGameMapper.RestoreWorkshop(SaveGameSerializer.FromJson(old), PriceList.Default());
         Assert.False(workshop.HasCoffee);
-        Assert.Equal(0, workshop.Biscuit.Visits);
+        Assert.Equal(0, workshop.Golfen.Visits);
     }
 
     // --- Weather ---

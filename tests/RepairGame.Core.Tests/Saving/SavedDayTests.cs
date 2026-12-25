@@ -188,8 +188,10 @@ public class SavedDayTests
     [Fact]
     public void CatThatWasPettedToday_IsStillDone()
     {
-        _workshop.Biscuit.Pet(5);
+        _workshop.Balder.Pet(5);
 
-        Assert.False(SaveAndLoad(StartDay(_workshop, 5, 1)).Workshop.Biscuit.CanPet(5));
+        var loaded = SaveAndLoad(StartDay(_workshop, 5, 1)).Workshop;
+        Assert.False(loaded.Balder.CanPet(5));
+        Assert.True(loaded.Golfen.CanPet(5));
     }
 }

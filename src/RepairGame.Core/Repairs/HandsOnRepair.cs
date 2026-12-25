@@ -137,7 +137,8 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
             return problem;
 
         Install(type);
-        return Done(Device.GetComponent(type).IsReplaced ? $"The new {type} is back in." : $"The old {type} is back in.");
+        return Done(Device.GetComponent(type).IsMended ? $"The mended {type} is back in."
+            : Device.GetComponent(type).IsReplaced ? $"The new {type} is back in." : $"The old {type} is back in.");
     }
 
     /// <summary>

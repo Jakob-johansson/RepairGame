@@ -68,7 +68,7 @@ public class RepairJob
         IsTricky = isRescue || HasSecondComplaint || Diagnosis.VagueWish(this) is not null || device.Components.Any(c => c.IsCorroded);
 
         // A job from a save may already be repaired, so replaced parts count too.
-        FirstFault = device.Components.FirstOrDefault(c => c.IsFaulty || c.IsDirty || c.IsReplaced)?.Type;
+        FirstFault = device.Components.FirstOrDefault(c => c.IsFaulty || c.IsDirty || c.IsReplaced || c.IsMended)?.Type;
     }
 
     /// <summary>
@@ -85,6 +85,8 @@ public class RepairJob
     {
         Device.GetComponent(type).Break();
         Accidents++;
+        if (type == ComponentType.Motherboard)
+            Device.Board = null; // something new has broken on it
     }
 
     /// <summary>The player agreed to do it for less.</summary>

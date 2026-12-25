@@ -6,6 +6,7 @@ using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Home;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Stock;
@@ -25,15 +26,22 @@ public class Workshop
     private readonly List<DroppedOffJob> _repairShelf = new();
     private readonly List<OwnPhone> _ownPhones = new();
 
+    /// <summary>The person behind the counter. A new look is saved with everything else.</summary>
+    public PlayerProfile Player { get; set; } = new();
+
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
     public Inventory Inventory { get; }
     public ShopUpgrades Upgrades { get; } = new();
     public Relationships Relationships { get; } = new();
-    public Biscuit Biscuit { get; } = new();
+    public Cat Golfen { get; } = new("Golfen");
+    public Cat Balder { get; } = new("Balder");
     public BookingCalendar Bookings { get; } = new();
     public DaysOff DaysOff { get; } = new();
     public ShopNotes Notes { get; } = new();
+    /// <summary>For the soldering station.</summary>
+    public ChipDrawer Chips { get; } = new();
+
     public AccessoryShelf Accessories { get; internal set; } = AccessoryShelf.StartingStock();
 
     /// <summary>What the player has bought for the flat upstairs.</summary>
@@ -215,6 +223,32 @@ public class Workshop
         return price;
     }
 
+    // --- Chips ---
+
+    public static int GetChipCost(int quantity) => ChipDrawer.Price * quantity;
+
+    public bool CanOrderChips(int quantity) =>
+        quantity > 0 && Upgrades.Has(UpgradeType.MicroSolderingStation) && Wallet.CanAfford(GetChipCost(quantity));
+
+    internal int OrderChips(BoardChip chip, int quantity)
+    {
+        if (!CanOrderChips(quantity))
+            throw new InvalidOperationException("That can't be ordered.");
+
+        var cost = GetChipCost(quantity);
+        Wallet.Spend(cost);
+        Chips.Order(chip, quantity);
+        return cost;
+    }
+
+    /// <returns>The money that came back.</returns>
+    internal int CancelOrderedChip(BoardChip chip)
+    {
+        Chips.CancelOrdered(chip);
+        Wallet.Earn(ChipDrawer.Price);
+        return ChipDrawer.Price;
+    }
+
     // --- Parts over the counter at Nilla's ---
 
     public int GetDealerPrice(PartKey part) =>
@@ -325,7 +359,7 @@ public class Workshop
     {
         // Swapping a part that worked teaches nobody anything.
         if (job.Device.GetComponent(type).IsBroken)
-            _experience[type] = GetExperience(type) + 1;
+            LearnFrom(type);
         else
             job.WastedParts++;
 
@@ -335,7 +369,9 @@ public class Workshop
 
     private readonly Dictionary<ComponentType, int> _experience = new();
 
-    /// <summary>How many broken parts of this kind the player has swapped.</summary>
+    internal void LearnFrom(ComponentType type) => _experience[type] = GetExperience(type) + 1;
+
+    /// <summary>How many broken parts of this kind the player has swapped, or mended at the soldering station.</summary>
     public int GetExperience(ComponentType type) => _experience.GetValueOrDefault(type);
 
     internal IReadOnlyDictionary<ComponentType, int> Experience => _experience;
@@ -614,6 +650,8 @@ public class Workshop
         Upgrades.Add(type);
         Diary.Remember($"Bought: {upgrade.Name}.");
 
+        if (type == UpgradeType.MicroSolderingStation)
+            Chips.AddStarterChips();
         if (type == UpgradeType.TabletKit)
             Inventory.AddStarterParts(DeviceCatalog.PomeloSlate);
         if (type == UpgradeType.LaptopBench)

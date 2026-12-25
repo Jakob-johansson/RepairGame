@@ -43,7 +43,7 @@ public static class SaveGameMapper
         workshop.ActiveErrand?.Id,
         workshop.CompletedErrands.ToList(),
         workshop.HasCoffee,
-        workshop.Biscuit.Visits,
+        workshop.Golfen.Visits,
         AccessoryCatalog.All
             .Select(a => new SavedAccessory(
                 a.Type, workshop.Accessories.GetCount(a.Type), workshop.Accessories.GetOrdered(a.Type)))
@@ -52,7 +52,9 @@ public static class SaveGameMapper
             .Select(b => new SavedBooking(
                 b.Job.CustomerName, b.Job.Complaint, b.Job.Price, b.Day, b.Minute, b.IsAccepted, ToSaved(b.Job.Device)))
             .ToList(),
-        workshop.Biscuit.LastPettedDay,
+        workshop.Golfen.LastPettedDay,
+        BalderVisits: workshop.Balder.Visits,
+        BalderPettedOnDay: workshop.Balder.LastPettedDay,
         LongTableDay: workshop.LongTableDay,
         DaysOff: workshop.DaysOff.All.ToList(),
         NotedParts: workshop.Notes.Parts.Select(p => new SavedPart(p.Key.ModelId, p.Key.Component, p.Value)).ToList(),
@@ -75,7 +77,11 @@ public static class SaveGameMapper
             : null,
         LastOrderDay: workshop.LastOrderDay,
         CompletedOrders: workshop.CompletedOrders.ToList(),
-        CleanedParts: workshop.Cleaned.ToList());
+        CleanedParts: workshop.Cleaned.ToList(),
+        Player: workshop.Player,
+        Chips: Enum.GetValues<BoardChip>()
+            .Select(c => new SavedChips(c, workshop.Chips.GetCount(c), workshop.Chips.GetOrdered(c)))
+            .ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -125,17 +131,31 @@ public static class SaveGameMapper
             phone.MemoryId = saved.MemoryId;
         }
 
+        workshop.Player = save.Player ?? workshop.Player;
         workshop.RentDebt = save.RentDebt;
         workshop.HasCoffee = save.HasCoffee;
         workshop.LongTableDay = save.LongTableDay;
-        workshop.Biscuit.Visits = save.CatVisits;
-        workshop.Biscuit.LastPettedDay = save.CatPettedOnDay;
+        workshop.Golfen.Visits = save.CatVisits;
+        workshop.Golfen.LastPettedDay = save.CatPettedOnDay;
+        // There was only one cat before, so in an old save Balder has come just as far as that one.
+        workshop.Balder.Visits = save.BalderVisits ?? save.CatVisits;
+        workshop.Balder.LastPettedDay = save.BalderPettedOnDay ?? save.CatPettedOnDay;
 
         // Saves from before there were accessories get the ones Dad left.
         if (save.Accessories is { } accessories)
             workshop.Accessories = AccessoryShelf.Restore(
                 accessories.ToDictionary(a => a.Type, a => a.InStock),
                 accessories.ToDictionary(a => a.Type, a => a.Ordered));
+
+        foreach (var saved in save.Chips ?? [])
+        {
+            workshop.Chips.Add(saved.Chip, saved.InStock);
+            workshop.Chips.Order(saved.Chip, saved.Ordered);
+        }
+
+        // Whoever bought the station before there were any chips gets the ones that are included now.
+        if (save.Chips is null && workshop.Upgrades.Has(UpgradeType.MicroSolderingStation))
+            workshop.Chips.AddStarterChips();
 
         foreach (var saved in save.Bookings ?? [])
             workshop.Bookings.Add(new Booking(
@@ -206,20 +226,26 @@ public static class SaveGameMapper
     internal static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,
         device.Components
-            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked))
+            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended))
             .ToList(),
         device.Assembly.IsHeated,
         device.Assembly.IsOpen,
         device.Assembly.IsShieldOn,
         device.Assembly.Disconnected.ToList(),
-        device.Assembly.Removed.ToList());
+        device.Assembly.Removed.ToList(),
+        device.Board is { } board
+            ? new SavedBoard(board.Faulty, board.LooksBurnt, Enum.GetValues<BoardChip>()
+                .Select(chip => (Chip: chip, Spot: board.Get(chip)))
+                .Select(p => new SavedChipSpot(p.Chip, p.Spot.IsEmpty, p.Spot.IsNew, p.Spot.SolderedLegs.ToList()))
+                .ToList())
+            : null);
 
     internal static Device FromSaved(SavedDevice saved)
     {
         var device = new Device(
             DeviceCatalog.Get(saved.ModelId),
             saved.Components.Select(c =>
-                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked)));
+                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended)));
 
         // Opening clears the heat, so the order matters here.
         if (saved.IsOpen)
@@ -233,6 +259,9 @@ public static class SaveGameMapper
             device.Assembly.Disconnect(type);
         foreach (var type in saved.Removed)
             device.Assembly.Remove(type);
+        if (saved.Board is { } board)
+            device.Board = new Board(board.Faulty, board.LooksBurnt,
+                board.Spots.Select(s => (s.Chip, new ChipSpot(s.IsEmpty, s.IsNew, s.SolderedLegs))));
 
         return device;
     }

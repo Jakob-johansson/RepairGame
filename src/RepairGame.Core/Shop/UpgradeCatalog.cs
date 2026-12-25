@@ -10,7 +10,7 @@ public static class UpgradeCatalog
         new(UpgradeType.SmartMeter, "Smart meter", "Repairing by hand: the meter tells you if a part is good or bad.", 1800, 38),
         new(UpgradeType.AppScanner, "App scanner", "Marks suspicious apps when you help customers with their devices.", 1200, 38),
         new(UpgradeType.BulkSupplier, "Bulk supplier deal", "Parts cost 20% less.", 3000, 45),
-        new(UpgradeType.MicroSolderingStation, "Micro-soldering station", "Take on motherboard repairs.", 6000, 50),
+        new(UpgradeType.MicroSolderingStation, "Micro-soldering station", "Take on motherboard repairs, and solder new chips instead of buying new boards. 2 of each chip are included.", 6000, 50),
         new(UpgradeType.TabletKit, "Tablet kit", "Take on tablets. A battery and a port are included.", 4500, 50),
         new(UpgradeType.LaptopBench, "Laptop bench", "Take on laptops. A battery and a port are included.", 9000, 60),
         new(UpgradeType.MarketStall, "Market stall", "3 more phones for sale, and more buyers. Rent +400 kr.", 8000, 60),
