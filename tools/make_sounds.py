@@ -70,7 +70,14 @@ def mix(*parts):
     return result
 
 
+# These are real recordings now (see CREDITS.txt next to them). Take a name away from here to get the made one back.
+RECORDED = {"purr", "page", "coin", "pay", "door"}
+
+
 def save(name, samples, loops=False):
+    if name in RECORDED:
+        return
+
     # Ends in silence, so there is no click at the end. A loop has no end.
     fade = 0 if loops else min(len(samples), int(RATE * 0.01))
     for i in range(fade):
@@ -133,10 +140,10 @@ def bell(freq, volume):
 
 
 def purr_breath(seconds, pitch, volume, rnd):
-    """One breath of a happy cat: soft air that flutters about 25 times a second. Never sharp pulses, that sounds like a growl."""
+    """One breath of a happy cat: soft air that flutters about 21 times a second. Never sharp pulses, that sounds like a growl."""
     samples, phase = [], 0.0
     for air in to_peak(band(seconds, 110 * pitch, 480 * pitch, 1, 0.001, 0, rnd), 1):
-        phase += (25 * pitch + rnd.uniform(-3, 3)) / RATE
+        phase += (21 * pitch + rnd.uniform(-2, 2)) / RATE
         flutter = 0.5 + 0.5 * math.sin(math.tau * phase)
         warmth = math.sin(math.tau * phase * 6) * 0.22
         samples.append((air + warmth) * (0.3 + 0.7 * flutter) * volume)
@@ -191,16 +198,25 @@ for number in range(1, 5):
     # Soft hairs, back and forth.
     save(f"brush_{number}", mix((0, swell(band(0.14, 220, 750 * pitch, 0.13, 0.001, 0, rnd))), (0.12, swell(band(0.12, 260, 950 * pitch, 0.09, 0.001, 0, rnd)))))
 
-    # One turn of the wrist: the handle in the hand, and the thread that gives way twice.
-    save(f"screw_{number}", mix((0, swell(band(0.26, 160, 600 * pitch, 0.1, 0.001, 0, rnd))),
-                                *[(at + rnd.uniform(0, 0.02), mix((0, thud(190 * pitch, 0.13, 70)), (0, band(0.02, 400, 1500, 0.05, 0.001, 200, rnd)))) for at in (0.05, 0.16)]))
+    [rnd.uniform(-1, 1) for _ in range(int(RATE * 0.26) + 2 * int(RATE * 0.02) + 2)]  # keeps the sounds below as they are
+
+    # One turn of the wrist: small dry clicks from the thread, closer at first. No hiss at all, that sounds like a brush.
+    turn = random.Random(f"screw{number}")
+    clicks, at = [], 0.0
+    for i in range(6):
+        note = 880 * pitch * turn.uniform(0.95, 1.05)
+        loud = 0.6 + 0.4 * math.sin(math.pi * (i + 1) / 7)
+        clicks.append((at, mix((0, tone(note, 0.03, 0.09 * loud, 170)), (0, tone(note * 2.7, 0.015, 0.03 * loud, 320)), (0, thud(210 * pitch, 0.1 * loud, 90)))))
+        at += 0.038 + i * 0.004 + turn.uniform(0, 0.006)
+    save(f"screw_{number}", mix(*clicks))
+
     # Thick glue out of a tube.
     save(f"squeeze_{number}", swell(band(0.4, 120, 420 * pitch, 0.13, 0.001, 0, rnd)))
     # The glue below the screen lets go in one place.
     save(f"loosen_{number}", mix((0, swell(band(0.07, 250, 900 * pitch, 0.1, 0.001, 0, rnd))), (0.045, thud(165 * pitch, 0.24, 60))))
 
 rnd = random.Random("cat")                                     # in, out, in, out, and a little quieter every time
-save("purr", mix((0, purr_breath(0.6, 1.12, 0.16, rnd)), (0.55, purr_breath(0.8, 1, 0.2, rnd)), (1.35, purr_breath(0.6, 1.12, 0.12, rnd)), (1.9, purr_breath(0.9, 1, 0.14, rnd))))
+save("purr", mix((0, purr_breath(1.1, 1.08, 0.065, rnd)), (1.05, purr_breath(1.5, 1, 0.08, rnd)), (2.6, purr_breath(1.1, 1.08, 0.05, rnd)), (3.65, purr_breath(1.6, 1, 0.06, rnd))))
 
 rnd = random.Random("work")
 save("screw_done", mix((0, thud(150, 0.3, 55)), (0, band(0.03, 400, 1500, 0.09, 0.001, 150, rnd))))
@@ -225,6 +241,10 @@ save("snap", mix((0, band(0.012, 900, 4000, 0.16, 0.001, 260, rnd)), (0.03, band
 band(0.36, 260, 1000, 0.2, rnd=rnd), band(0.2, 260, 1100, 0.2, rnd=rnd)  # not used, keeps "tap" as it is
 save("tap", mix((0, tone(620, 0.04, 0.12, 95)), (0, band(0.012, 800, 3000, 0.07, 0.001, 260, rnd))))
 save("notice", mix((0, tone(740, 0.22, 0.09, 14)), (0.09, tone(988, 0.3, 0.08, 11))))
+
+# In a customer's phone: something that goes away, and something they wanted to keep. Both are small and soft.
+save("app_gone", mix((0, tone(520, 0.13, 0.13, 22, slide=-1900)), (0.09, thud(140, 0.12, 60))))
+save("oops", mix((0, tone(392, 0.2, 0.13, 13)), (0.15, tone(311, 0.35, 0.13, 9))))
 
 own = random.Random("soldering")                               # the station: solder that melts, one that burns, and the quiet hiss of the iron
 save("melt", mix((0, band(0.22, 1600, 5000, 0.12, 0.004, 16, own)), (0.01, tone(1250, 0.12, 0.05, 26, slide=-900))))

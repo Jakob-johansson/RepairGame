@@ -266,7 +266,7 @@ def big_devices():
 
     body = "#c8909c"
     c = bevel(canvas(140, 204), 0, 0, 70, 102, 5, body)
-    out("tablet_frame", frame(canvas(140, 204), 0, 0, 70, 102, 5, body, "#8a7c94", [(5, 26, 39, 63), (47, 7, 19, 38), (28, 93, 14, 7)]))
+    out("tablet_frame", frame(canvas(140, 204), 0, 0, 70, 102, 5, body, "#8a7c94", [(5, 26, 39, 63), (47, 7, 19, 38), (30, 94, 10, 6)]))
     slab(c, 3, 3, 64, 96, 3, LINE)
     slab(c, 6, 6, 58, 90, 1, GLASS)
     reflections(c, 6, 6, 58, 90, GLASS)
@@ -275,15 +275,21 @@ def big_devices():
     out("tablet_screen", c)
     out("tablet_battery", battery(canvas(78, 126), 0, 0, 39, 63, "#3a344c", "#e07a6c", "fruit"))
     out("tablet_motherboard", board(canvas(38, 76), [(0, 0, 19, 38)], "#3c5c8c", [(4, 5, 11, 10), (4, 21, 6, 8), (12, 21, 4, 8)]))
-    c = canvas(28, 14).b(0, 1, 14, 6, "#c0b8cc").r(3, 3, 8, 2, LINE).r(4, 4, 6, 1, GOLD)
+    c = canvas(20, 12).b(0, 1, 10, 5, "#c0b8cc").r(2, 3, 6, 2, LINE).r(3, 3, 4, 1, GOLD)
     out("tablet_chargingport", c)
     out("tablet_shield", shield(canvas(128, 174), 0, 0, 64, 87, "#a89cb0", "#f0b8a0"))
 
     metal = "#a09cba"
-    c = bevel(canvas(210, 92), 0, 0, 105, 46, 3, "#5c5678").r(3, 3, 99, 39, LINE).r(4, 4, 97, 37, GLASS)
-    reflections(c, 4, 4, 97, 37, GLASS)
-    c.dot(52, 2, "#6a9cdc")
+    c = bevel(canvas(210, 126), 0, 0, 105, 63, 3, "#5c5678").r(4, 4, 97, 52, LINE).r(5, 5, 95, 50, GLASS)
+    reflections(c, 5, 5, 95, 50, GLASS)
+    c.dot(52, 2, "#6a9cdc").r(49, 58, 7, 1, "#8d8aa6")
     out("laptop_screen", c)
+
+    # Two metal barrels on a dark bar. They hold the screen and the base together.
+    c = canvas(210, 10).r(4, 1, 97, 4, LINE).r(4, 2, 97, 1, "#3e3858")
+    for x in (14, 73):
+        c.r(x, 0, 18, 5, LINE).r(x + 1, 0, 16, 4, "#77719a").r(x + 1, 1, 16, 1, "#b4b0cc").r(x + 5, 0, 1, 4, "#4a4668").r(x + 12, 0, 1, 4, "#4a4668")
+    out("laptop_hinge", c)
 
     def keys(c, x, y, w, h):
         c.r(x, y, w, h, LINE)
@@ -296,16 +302,20 @@ def big_devices():
                 xx += wide + 1
         return c
 
-    c = keys(bevel(canvas(210, 114), 0, 0, 105, 57, 3, metal), 5, 4, 77, 29)
-    c.r(34, 37, 34, 16, LINE).r(35, 38, 32, 14, shade(color(metal), -0.12)).r(35, 38, 32, 1, shade(color(metal), 0.2)).r(4, 51, 9, 2, "#e07a6c")
+    c = keys(bevel(canvas(210, 138), 0, 0, 105, 69, 3, metal), 8, 8, 88, 33)
+    c.r(34, 44, 37, 17, LINE).r(35, 45, 35, 15, shade(color(metal), -0.12)).r(35, 45, 35, 1, shade(color(metal), 0.2)).r(9, 57, 9, 2, "#e07a6c")
     out("laptop_closed", c)
-    out("laptop_frame", frame(canvas(210, 114), 0, 0, 105, 57, 3, metal, "#6a6484", [(6, 5, 56, 27), (67, 5, 27, 27), (6, 35, 65, 18), (86, 38, 15, 8)]))
-    c = canvas(130, 36).b(0, 0, 65, 18, "#2c2840")
+    c = frame(canvas(210, 138), 0, 0, 105, 69, 3, metal, "#6a6484", [(6, 6, 60, 32), (70, 7, 27, 27), (6, 43, 72, 20), (91, 49, 13, 7)])
+    c.r(66, 19, 5, 3, LINE).r(66, 20, 5, 1, "#d08a50")         # the heat goes from the board to the fan, and out through the side
+    for y in range(8, 34, 2):
+        c.r(98, y, 6, 1, "#1e1a32").r(98, y + 1, 6, 1, "#b4b0cc")
+    out("laptop_frame", c)
+    c = canvas(144, 40).b(0, 0, 72, 20, "#2c2840")
     for i in range(3):
-        c.r(3 + i * 20, 5, 18, 10, LINE).r(4 + i * 20, 6, 16, 8, "#3e3858").r(4 + i * 20, 6, 16, 1, "#5c5678")
-    c.r(3, 2, 14, 1, "#e07a6c").r(47, 0, 12, 3, GOLD).r(20, 2, 20, 1, "#8d8aa6")
+        c.r(3 + i * 22, 5, 21, 12, LINE).r(4 + i * 22, 6, 19, 10, "#3e3858").r(4 + i * 22, 6, 19, 1, "#5c5678")
+    c.r(3, 2, 14, 1, "#e07a6c").r(54, 0, 12, 3, GOLD).r(20, 2, 20, 1, "#8d8aa6")
     out("laptop_battery", c)
-    out("laptop_motherboard", board(canvas(112, 54), [(0, 0, 56, 27)], "#3f7a54", [(5, 5, 14, 13), (24, 5, 9, 7), (37, 5, 14, 5), (37, 13, 14, 5), (24, 17, 7, 6)]))
+    out("laptop_motherboard", board(canvas(120, 64), [(0, 0, 60, 32)], "#3f7a54", [(5, 6, 15, 14), (25, 6, 9, 8), (39, 6, 15, 5), (39, 14, 15, 5), (25, 20, 8, 7), (39, 23, 11, 5)]))
     c = canvas(54, 54).b(0, 0, 27, 27, "#5c5678").oval(13.5, 13.5, 11.5, 11.5, LINE).oval(13.5, 13.5, 10.5, 10.5, "#262238")
     for i in range(9):
         a = i * math.tau / 9
@@ -313,9 +323,9 @@ def big_devices():
         c.line(points, "#8d8aa6", 2)
     c.oval(13.5, 13.5, 4, 4, LINE).oval(13.5, 13.5, 3, 3, "#b4b0cc").dot(12, 12, "#f4eef8")
     out("laptop_fan", c)
-    c = canvas(30, 16).b(0, 1, 15, 7, "#c0b8cc").r(3, 3, 9, 3, LINE).r(4, 4, 7, 1, GOLD)
+    c = canvas(26, 14).b(0, 0, 13, 7, "#c0b8cc").r(4, 2, 9, 3, LINE).r(5, 3, 8, 1, GOLD)
     out("laptop_chargingport", c)
-    out("laptop_keyboard", keys(canvas(150, 58), 0, 0, 75, 29).r(34, 0, 8, 1, GOLD))
+    out("laptop_keyboard", keys(canvas(176, 66), 0, 0, 88, 33).r(40, 0, 8, 1, GOLD))
 
 
 # --- Tools. The same sizes as the old ones, because the desk is laid out for them. ---
@@ -418,17 +428,6 @@ def screwdriver():
     rings(c, 12, 6, range(65, 91, 4), "#3d3860")
     c.r(5, 98, 1, 4, "#ffd0c4").r(6, 49, 1, 3, "#ffd0c4")
     finish(c, "screwdriver")
-
-
-def spudger():
-    """A nylon stick with a flat end to lift with and a point for the small cables."""
-    c = Canvas(16, 110)
-    nylon = "#575089"
-    turned(c, 8, [(3, 5), (5, 6), (10, 6), (20, 4), (30, 3), (84, 3), (98, 2), (106, 1), (107, 1)], nylon, 0.7)
-    c.r(3, 4, 9, 2, tone(color(nylon), 0.5)).r(3, 6, 9, 1, tone(color(nylon), -0.3))     # worn thin at the end
-    rings(c, 8, 3, range(46, 72, 4), nylon)
-    c.r(5, 36, 6, 5, "#e0a848").r(5, 36, 6, 1, "#f8d88c").r(5, 40, 6, 1, "#9a6a34").r(10, 37, 1, 3, "#b07c38")
-    finish(c, "spudger")
 
 
 def tweezers():
@@ -572,7 +571,7 @@ def multimeter():
 
 
 def tools():
-    for draw in (heat_gun, pry_pick, screwdriver, spudger, tweezers, multimeter, glue, brush):
+    for draw in (heat_gun, pry_pick, screwdriver, tweezers, multimeter, glue, brush):
         draw()
 
 

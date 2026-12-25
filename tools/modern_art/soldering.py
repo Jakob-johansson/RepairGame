@@ -3,46 +3,78 @@ from bench import GOLD, finish, lay_down, rings, tone, turned
 from canvas import LINE, OUT, Canvas, color, mix, shade
 from extras import light_up, shadow
 
-GREEN = "#2f6a58"
-COPPER = "#4f9478"
 SILVER = "#b9b7cf"
 
-# Where the middle of every chip is on the close-up. The game has the same numbers.
-CHIPS = {"power": (70, 56), "charging": (180, 56), "memory": (70, 153), "sound": (180, 153)}
+# The boards up close have the same shape and colour as in the device (see bench.py), only thicker where the chips
+# need more room. The strip and the L are lying the same way as in the phone when that fits on the mat.
+# The chips are power, charging, memory and sound, and the numbers are their middles. BenchView.Station.cs has the same ones.
+BOARDS = {
+    None: ("#2f6a58", [(0, 0, 250, 196)], [(70, 56), (180, 56), (70, 148), (180, 148)]),
+    "qelvo-3": ("#3f7a54", [(0, 0, 256, 112), (100, 104, 156, 90)], [(56, 58), (190, 58), (142, 150), (214, 150)]),
+    "pomelo-x": ("#3c5c8c", [(0, 0, 256, 108), (156, 100, 100, 96)], [(46, 58), (124, 58), (206, 58), (206, 148)]),
+    "qelvo-4-pro": ("#2c5a5c", [(0, 0, 134, 100), (126, 20, 136, 80)], [(34, 62), (99, 62), (164, 62), (229, 62)]),
+    "pomelo-slate": ("#3c5c8c", [(0, 0, 152, 198)], [(40, 56), (112, 56), (40, 148), (112, 148)]),
+    "lumo-book": ("#3f7a54", [(0, 0, 262, 172)], [(64, 58), (190, 58), (64, 134), (190, 134)]),
+}
 
 
-def closeup():
+def closeup(model):
     """Two screen pixels per pixel, like the rooms."""
-    w, h = 250, 210
+    fill, shape, places = BOARDS[model]
+    w, h = max(x + a for x, _, a, _ in shape), max(y + b for _, y, _, b in shape)
     c = Canvas(w, h, seed=11)
-    c.b(0, 0, w, h, GREEN)
-    base = color(GREEN)
-    for y in range(3, h - 3):
-        for x in range(3, w - 3):
-            if (x * 3 + y * 5) % 23 == 0:
-                c.dot(x, y, shade(base, -0.07))
-    # Copper lines between the chips, always with cut corners.
-    for i in range(4):
-        c.line([(104, 46 + i * 5), (146, 46 + i * 5)], COPPER)
-        c.line([(104, 143 + i * 5), (120, 143 + i * 5), (128, 151 + i * 5), (146, 151 + i * 5)], COPPER)
-        c.line([(8 + i * 4, 60 + i * 3), (8 + i * 4, 140 - i * 3), (34, 158 - i * 4)], COPPER)
-        c.line([(242 - i * 4, 60 + i * 3), (242 - i * 4, 140 - i * 3), (216, 158 - i * 4)], COPPER)
-        c.line([(119 + i * 4, 66), (119 + i * 4, 100 + i * 3), (112 + i * 4, 107 + i * 3), (112 + i * 4, 138)], COPPER)
-    # Small parts that nobody has to repair.
-    for x, y, tall in ((118, 20, 0), (130, 20, 0), (124, 30, 0), (20, 190, 1), (30, 190, 1), (222, 190, 1), (124, 186, 0), (124, 194, 0), (112, 84, 1), (142, 84, 1)):
-        a, b = (4, 9) if tall else (9, 4)
-        c.r(x, y, a + 1, b + 1, shade(base, -0.4)).r(x - 1, y - 1, a + 1, b + 1, LINE).r(x, y, a - 1, b - 1, "#c9a26a")
-        c.r(x, y, a - 1, 1, SILVER).r(x, y + b - 2, a - 1, 1, SILVER) if tall else c.r(x, y, 1, b - 1, SILVER).r(x + a - 2, y, 1, b - 1, SILVER)
-    for x, y in ((9, 9), (w - 10, 9), (9, h - 10), (w - 10, h - 10)):       # holes for the screws
-        c.oval(x, y, 6, 6, GOLD).oval(x, y, 4, 4, shade(base, -0.3)).oval(x, y, 3, 3, "#1b1e3c")
-    for x, y in CHIPS.values():                                             # the empty places, seen when a chip is gone
+    base = color(fill)
+    copper, dark, edge = shade(base, 0.26), shade(base, -0.4), shade(base, 0.2)
+    inside = lambda x, y, m=0: any(a + m <= x < a + k - m and b + m <= y < b + n - m for a, b, k, n in shape)
+    for x, y, a, b in shape:
+        c.r(x, y, a, b, LINE)
+    for y in range(h):
+        for x in range(w):
+            if all(inside(x + i, y + j) for i in (-2, 0, 2) for j in (-2, 0, 2)):
+                c.dot(x, y, shade(base, -0.07) if (x * 3 + y * 5) % 23 == 0 else base)
+                if not inside(x, y - 3):
+                    c.dot(x, y, edge)
+
+    # The bare places where nothing is drawn: the chips, their legs, and what is printed above them.
+    above = 52 if model == "qelvo-4-pro" else 41                             # two lines of text there, because it's narrow
+    taken = [(x - 34, y - above, x + 34, y + 27) for x, y in places]
+    free = lambda x, y, a, b: all(inside(i, j, 4) for i in (x, x + a) for j in (y, y + b)) and \
+        not any(x < k and x + a > i and y < n and y + b > j for i, j, k, n in taken)
+
+    # Copper lines from chip to chip, always with cut corners.
+    for (x1, y1), (x2, y2) in zip(places, places[1:]):
+        for i in range(4):
+            if y1 == y2:
+                points = [(x1 + 30, y1 - 7 + i * 5), (x2 - 30, y2 - 7 + i * 5)]
+            else:
+                middle = (y1 + 27 + y2 - 41) // 2 + i * 3 - 5
+                points = [(x1 - 8 + i * 5, y1 + 26), (x1 - 8 + i * 5, middle), (x2 - 8 + i * 5, middle), (x2 - 8 + i * 5, y2 - 26)]
+            for (ax, ay), (bx, by) in zip(points, points[1:]):
+                for t in range(max(abs(bx - ax), abs(by - ay)) + 1):
+                    n = max(abs(bx - ax), abs(by - ay)) or 1
+                    px, py = round(ax + (bx - ax) * t / n), round(ay + (by - ay) * t / n)
+                    if inside(px, py, 4) or all(inside(px + d, py) and inside(px, py + d) for d in (-5, 5)):
+                        c.dot(px, py, copper)
+
+    # Small parts that nobody has to repair, wherever there's room.
+    for y in range(8, h - 14, 13):
+        for x in range(9, w - 14, 15):
+            if (x * 7 + y * 3) % 5 > 2 or not free(x - 1, y - 1, 12, 12) or \
+                    any(c.get(i, j)[:3] == copper[:3] for i in range(x - 2, x + 11) for j in range(y - 2, y + 11)):
+                continue
+            tall = (x + y) % 2
+            a, b = (4, 9) if tall else (9, 4)
+            c.r(x, y, a + 1, b + 1, dark).r(x - 1, y - 1, a + 1, b + 1, LINE).r(x, y, a - 1, b - 1, "#c9a26a" if x % 4 else "#3a3450")
+            c.r(x, y, a - 1, 1, SILVER).r(x, y + b - 2, a - 1, 1, SILVER) if tall else c.r(x, y, 1, b - 1, SILVER).r(x + a - 2, y, 1, b - 1, SILVER)
+    x, y, a, b = shape[-1]
+    for hx, hy in ((8, 8), (x + a - 9, y + b - 9)):                          # holes for the screws, where the small picture has them too
+        c.oval(hx, hy, 6, 6, GOLD).oval(hx, hy, 4, 4, dark).oval(hx, hy, 3, 3, "#1b1e3c")
+    for x, y in places:                                                      # the empty places, seen when a chip is gone
         c.r(x - 30, y - 16, 60, 32, shade(base, -0.28)).r(x - 29, y - 15, 58, 30, shade(base, -0.14))
         for i in range(5):
-            c.r(x - 22 + i * 10, y - 1, 4, 2, COPPER)
-    for i in range(3):                                                      # the edge that goes into the phone
-        c.r(100 + i * 18, h - 8, 12, 6, GOLD).r(100 + i * 18, h - 8, 12, 1, "#ffe6a4")
+            c.r(x - 22 + i * 10, y - 1, 4, 2, copper)
     light_up(c, 330, 84)
-    c.save(OUT / "bench" / "board_closeup.png")
+    c.save(OUT / ("bench/board_closeup.png" if model is None else f"phones/{model}/board_closeup.png"))
 
 
 def chips():
@@ -120,12 +152,11 @@ def desk():
 
     # The mat the board lies on.
     shadow(things, 158, 40, 270, 224)
-    things.b(154, 32, 272, 230, "#37508a")
+    things.b(154, 32, 272, 230, "#453f6c")
     for x in range(160, 422, 12):
-        things.r(x, 34, 1, 226, "#304678")
+        things.r(x, 34, 1, 226, "#3c3760")
     for y in range(40, 258, 12):
-        things.r(156, y, 268, 1, "#304678")
-    shadow(things, 169, 47, 250, 210)
+        things.r(156, y, 268, 1, "#3c3760")
 
     unit(things, 442, 38)
     # The coil the iron rests in, and a roll of solder.
@@ -158,7 +189,8 @@ def iron():
 
 
 if __name__ == "__main__":
-    closeup()
+    for board in BOARDS:
+        closeup(board)
     chips()
     station_on_the_bench()
     desk()

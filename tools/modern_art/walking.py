@@ -6,7 +6,7 @@ from canvas import LINE, Canvas, color, shade
 
 W, H = 40, 66
 STEPS = 8
-STRIDE = 9          # how far a foot gets in front of and behind the body
+STRIDE = 6.5        # how far a foot gets in front of and behind the body
 GROUND = 61         # the row where the ankle is when the foot is on the ground
 LEG = 14.6           # hip to ankle when the leg is in the air
 BOB = (1, 1, 0, 0)  # the body is lowest when both feet are down
@@ -94,6 +94,40 @@ def side_steps(stand, colors):
         arm(c, 18.5, 36 + bob, -swing, top, skin)
         frames.append(c)
     return frames
+
+
+def reaching(stand, colors):
+    """Standing still with an arm out."""
+    c = Canvas(W, H)
+    c.px = [row[:] for row in stand.px]
+    c.shift = stand.shift
+    arm(c, 19.5, 36, 1.35, color(colors["top"]), color(colors["skin"]))
+    return c
+
+
+def sitting(stand, colors, drinks):
+    """On a chair, 15 pixels above the floor, holding a cup. The hand is on the table, or at the mouth."""
+    skin, top, pants, shoes = (color(colors[k]) for k in ("skin", "top", "pants", "shoes"))
+    c, down = Canvas(W, H), 4
+    c.shift, c.is_sitting = stand.shift + down, True
+    for x, tone in ((2, -0.26), (0, -0.07)):
+        shoe(c, 29 + x, GROUND, 0, shade(shoes, -0.2 if x else 0))
+        limb(c, [(20 + x, 48), (29 + x, 48), (29 + x, GROUND - 1.5)], shade(pants, tone), 5, 0 if x else 0.07)
+    for y in range(46):
+        for x in range(W):
+            p = stand.get(x, y)
+            if p[3] and not (y > 34 and (x < 17 or x > 27)):
+                c.px[y + down][x] = p
+    for y in range(35, 46):
+        c.r(14, y + down, 1, 1, LINE).r(15, y + down, 3, 1, LINE if y == 45 else shade(top, -0.1))
+    arm(c, 17.5 if drinks else 19.5, 36 + down, 1.95 if drinks else 1.45, top, skin)
+    return c
+
+
+def cup(c, drinks):
+    """Not a part of the person, so it's added after the clothes have got their colours."""
+    x, y = (29, 32) if drinks else (32, 39)
+    c.r(x - 1, y - 1, 6, 6, LINE).r(x, y, 4, 4, "#e8dcc8").r(x, y, 4, 1, "#7a4a34")
 
 
 def front_steps(stand):

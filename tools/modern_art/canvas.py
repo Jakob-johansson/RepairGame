@@ -2,6 +2,7 @@
 import math
 import random
 import struct
+import time
 import zlib
 from pathlib import Path
 
@@ -60,8 +61,14 @@ class Image:
         raw = b"".join(b"\0" + b"".join(bytes(p) for p in row) for row in self.px)
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 6, 0, 0, 0))
-                         + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+        data = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+        for _ in range(20):                                         # Godot reads new pictures at once, and locks them for a moment
+            try:
+                return path.write_bytes(data)
+            except OSError:
+                time.sleep(0.2)
+        path.write_bytes(data)
 
     def get(self, x, y):
         return self.px[y][x] if 0 <= x < self.w and 0 <= y < self.h else (0, 0, 0, 0)
@@ -306,6 +313,7 @@ def _font():
         "f": ".## #.. ### #.. #.. #.. #..", "s": "... ... .## #.. .#. ..# ##.", "o": ".... .... .##. #..# #..# #..# .##.",
         "0": ".##. #..# #..# #..# #..# #..# .##.", "1": ".# ## .# .# .# .# .#", "2": "###. ...# ...# .##. #... #... ####",
         "3": "###. ...# ...# .##. ...# ...# ###.", "4": "#..# #..# #..# #### ...# ...# ...#", "5": "#### #... ###. ...# ...# ...# ###.",
+        "6": ".### #... #... ###. #..# #..# .##.", "7": "#### ...# ...# ..#. ..#. .#.. .#..", "8": ".##. #..# #..# .##. #..# #..# .##.", "9": ".##. #..# #..# .### ...# ...# ###.",
         " ": ".. .. .. .. .. .. ..", "-": "... ... ... ### ... ... ...", "'": "# # . . . . .", ".": ". . . . . . #",
     }
     return {k: v.split(" ") for k, v in rows.items()}
