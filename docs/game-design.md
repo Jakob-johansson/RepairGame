@@ -119,16 +119,50 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 | Screen | Day 3, or 35 reputation |
 | Camera | 45 reputation |
 | Motherboard | The **Micro-soldering station** upgrade (6 000 kr, needs 50 reputation) |
-| Tablets (Pomelo Slate) | The **Tablet kit** upgrade (4 500 kr, needs 50 reputation) |
-| Laptops (Lumo Book), with keyboard and fan | The **Laptop bench** upgrade (9 000 kr, needs 60 reputation) |
+| Tablets | The **Tablet kit** upgrade (4 500 kr, needs 50 reputation) |
+| Laptops, with keyboard and fan | The **Laptop bench** upgrade (9 000 kr, needs 60 reputation) |
+| Game consoles, with stick, slot, disc drive, fan and power supply | The **Console corner** upgrade (6 500 kr, needs 52 reputation) |
+
+There are nineteen models. Seven are there from day 1, and twelve are released during the first month, at most one a day.
+A new model is in the morning news, and its first battery and port are included. Tablets, laptops and consoles wait until the shop has the tools for them.
+
+| | Budget | Mid | Flagship |
+|---|---|---|---|
+| Phones | Qelvo 3, Pomelo Mini (day 5) | Pomelo X, Lumo Kite (day 9) | Qelvo 4 Pro, Pomelo Royal (day 15) |
+| Tablets | Qelvo Tile (day 12) | Pomelo Slate, Pomelo Petal (day 28) | Lumo Sketch (day 20) |
+| Laptops | Qelvo Brick (day 17) | Lumo Book, Lumo Quill (day 32) | Pomelo Leaf (day 24) |
+| Handheld consoles | Qelvo Pip | | Lumo Dash (day 22) |
+| TV consoles | Qelvo Block (day 16) | Pomelo Hearth | Lumo Crest (day 30) |
+
+**Consoles** have faults of their own, and not all of them need a new part:
+
+| Fault | How it's fixed |
+|---|---|
+| Crumbs in the game slot, dust in the vents | The brush, without opening it |
+| The stick has lost its middle | Drag it until the dot stays in the ring. A worn stick never does, and needs a new one |
+| A disc is stuck | Pull it out with the pick, slowly |
+| Too hot, but every number is fine | The paste below the fan has dried: wipe it off, press out a drop as big as a pea, and put the fan back |
+
+Every console can be tested on the bench with a small game, *Cat Fish*. TV consoles use Dad's old TV for it.
+
+**Apps for the player's phone** are downloaded from the AppShop:
+
+| App | Price | What it does |
+|---|---|---|
+| Scanner | 99 kr | Finds cheap ads on Rummage, also ones posted during the day. It only knows prices, so a scam can look like a bargain |
+| Stockr | 49 kr | Every part that has run out, with a button to order it |
+| TownMap | Free | Where people the player has met are, and opening hours |
+| CatCam | 19 kr | What Golfen and Balder are doing |
 
 The **Booking page** upgrade (1 200 kr, 35 reputation) brings one or two requests every morning, for one of the next two days.
 At most three a day can be accepted, and they pay 10% more. Saying no is free.
 
 **Soldering** is what the micro-soldering station is for. A broken motherboard has one bad chip out of four
 (power, charging, memory, sound). Take the board out, drag it to the station, and find the chip that shows less than what is printed next to it.
-Melt its six legs loose, lift it off, and solder a new one in its place. Let go of the iron when the solder shines: too short does nothing,
-and too long smokes and that leg has to be done again. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
+Melt its six legs loose, lift it off, and solder a new one in its place. Let go of the iron when the solder shines: too short does nothing.
+The thick leg takes longer, and the dot on the new chip has to be by the white mark. **A board can take two mistakes, and the third one kills it.**
+Then only a new board helps. The mistakes are: holding on until it smokes, soldering while the board glows (it needs a few seconds of rest),
+tearing off a chip that is still stuck, and soldering a chip on the wrong way around. The window grows a little with every board that is mended. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
 Two of each chip are included. More are ordered on the Chips page and arrive the next morning. Swapping the whole board still works.
 A broken board that was swapped out isn't thrown away: it waits at the station, and when it's mended it's a spare part in the drawer. That can be done
 any evening, also with nothing on the bench. Every model has a board of its own, with the same shape and colour as the one in the device.
@@ -138,13 +172,14 @@ morning). Honest sellers write what's wrong. About one ad in three is a scam: an
 The list only shows the title and the price, but the ad itself always has the words that give it away, and the price never does. What was bought comes in the
 mail the next morning, and after a scam the page quotes what the ad did say.
 
-**Accessories** are ordered at the computer and hang on the hooks the next morning. The hint follows from the repair:
+**Accessories** are ordered at the computer and stand on the shelf behind the counter the next morning, where the stock can be seen. The hint follows from the repair:
 
 | Repair | Suggest | Costs | Sells for |
 |---|---|---|---|
 | Battery | Power bank | 110 kr | 249 kr |
 | Laptop: screen, keyboard, fan or board | Laptop sleeve | 75 kr | 199 kr |
 | Laptop: help with apps | Mouse | 60 kr | 149 kr |
+| TV console | Controller | 95 kr | 229 kr |
 | Screen, or a phone from the window | Screen guard | 25 kr | 79 kr |
 | Charging port | Cable | 35 kr | 99 kr |
 | Everything else | Case | 45 kr | 129 kr |
@@ -277,6 +312,15 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Small surprises outside the door from people who like the player
 - [x] The youth workshop, as the long goal
 - [x] A Christmas market, and an end to the first year (see `story-spoilers.md`)
+- [x] A shelf behind the counter that shows the extras that are left
+- [x] A day report with a receipt, what happened in the shop, and what to remember for tomorrow
+- [x] A paper with the news on mornings when something has happened
+- [x] An app shop in the phone, with a market scanner and three more apps
+- [x] Nine more models: three phones, three tablets and three laptops
+- [x] Game consoles: two handhelds and three for the TV, with faults of their own and a small game to test them with
+- [x] Harder soldering, where a board can die
+- [x] The stock list at the shelf is a table, with one tab for each kind of device and one for the player's own
+- [x] Parts for one kind of device at a time on the parts website and in the notes
 - [ ] Repairs by hand, with diagnosis that gets easier over time. Playable next to the old way, to be compared
 - [x] Help with apps on phones, tablets and laptops. Ideas for later: a battery drained by an app, and photos in the wrong folder
 - [x] Online bookings: customers book a time and say what's wrong, so parts can be ordered in advance
