@@ -30,7 +30,6 @@ public class AppHelp
     public const int BrightEnough = 3;
 
     public const int DamagePerApp = 3;
-    public const int DamageForPhotos = 8;
 
     private readonly List<PhoneApp> _apps;
     private readonly HashSet<PhoneApp> _stopped = new();
@@ -39,6 +38,7 @@ public class AppHelp
     public AppProblem Problem { get; }
     public IReadOnlyList<PhoneApp> Apps => _apps;
     public double TrashGb { get; private set; }
+    /// <summary>False when they have been moved to a USB stick.</summary>
     public bool HasPhotos { get; private set; } = true;
 
     /// <summary>1 is tiny, <see cref="MaxTextSize"/> is one word at a time.</summary>
@@ -111,14 +111,14 @@ public class AppHelp
         return new AppResult("The photo trash is empty. They were thrown away already.");
     }
 
-    public AppResult DeletePhotos()
+    /// <summary>The customer keeps every photo, but it takes a while. See <see cref="Days.WorkDay.MovePhotos"/>.</summary>
+    internal AppResult MovePhotos()
     {
         if (!HasPhotos)
-            throw new InvalidOperationException("The photos are already gone.");
+            throw new InvalidOperationException("The photos have already been moved.");
 
         HasPhotos = false;
-        Damage += DamageForPhotos;
-        return new AppResult("\"My photos! All of them?!\"", IsMistake: true);
+        return new AppResult("\"All of them? Even the blurry ones? Oh, thank you!\"");
     }
 
     public void SetTextSize(int size) => TextSize = Math.Clamp(size, 1, MaxTextSize);

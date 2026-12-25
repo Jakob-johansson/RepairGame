@@ -25,24 +25,39 @@ public class BoardRepair
         [BoardChip.Sound] = 3.3
     };
 
-    private readonly RepairJob _job;
+    // Either the board belongs to a device on the bench, or it's an old one that has been swapped out.
+    private readonly RepairJob? _job;
+    private readonly OldBoard? _oldBoard;
     private readonly Workshop _workshop;
 
-    private Component Part => _job.Device.GetComponent(ComponentType.Motherboard);
+    private Component? Part => _job?.Device.GetComponent(ComponentType.Motherboard);
 
     public Board Board { get; }
 
-    internal BoardRepair(RepairJob job, Workshop workshop)
+    /// <summary>An old board that works again lies in the drawer with the other spare parts, so there's nothing more to do here.</summary>
+    public bool IsInDrawer { get; private set; }
+
+    private BoardRepair(Workshop workshop, Board board)
     {
         if (!workshop.Upgrades.Has(UpgradeType.MicroSolderingStation))
             throw new InvalidOperationException("The shop has no soldering station.");
+
+        _workshop = workshop;
+        Board = board;
+    }
+
+    internal BoardRepair(OldBoard oldBoard, Workshop workshop) : this(workshop, oldBoard.Board) => _oldBoard = oldBoard;
+
+    internal BoardRepair(RepairJob job, Workshop workshop) : this(workshop, GetBoard(job))
+    {
         if (job.Device.Assembly.IsInstalled(ComponentType.Motherboard))
             throw new InvalidOperationException("The motherboard has to be out of the device.");
 
         _job = job;
-        _workshop = workshop;
-        Board = job.Device.Board ??= CreateBoard(job);
+        job.Device.Board = Board;
     }
+
+    internal static Board GetBoard(RepairJob job) => job.Device.Board ?? CreateBoard(job);
 
     // The same device always has the same broken chip. Whatever the player broke by accident leaves marks.
     private static Board CreateBoard(RepairJob job)
@@ -87,6 +102,8 @@ public class BoardRepair
     public RepairResult Solder(BoardChip chip, int leg, float seconds)
     {
         var spot = Board.Get(chip);
+        if (IsInDrawer)
+            return NotPossible("This one is done. It lies in the drawer.");
         if (spot.IsEmpty)
             return NotPossible($"There's no chip here. Drag a new {chip} chip from the drawer.");
         if (spot is { IsNew: true } && spot.IsSoldered(leg))
@@ -99,6 +116,8 @@ public class BoardRepair
         spot.SetSoldered(leg, !spot.IsSoldered(leg));
         CheckBoard();
 
+        if (IsInDrawer)
+            return Done("The last leg sits, and the board gets power. Now it's a spare part!");
         if (spot.IsSoldered(leg))
             return Done(Board.IsWorking ? "The last leg sits, and the board gets power. It's alive!"
                 : spot.IsFastened ? $"The {chip} chip sits."
@@ -133,7 +152,7 @@ public class BoardRepair
         _workshop.Chips.Take(chip);
         if (Board.Faulty == chip)
             _workshop.LearnFrom(ComponentType.Motherboard);
-        else
+        else if (_job is not null)
             _job.WastedParts++;
 
         Board.PutNewChip(chip);
@@ -143,9 +162,17 @@ public class BoardRepair
     /// <summary>A board only works when every chip does, also one that was fine before the player started on it.</summary>
     private void CheckBoard()
     {
-        if (Board.IsWorking && Part.IsBroken)
+        if (_oldBoard is not null)
+        {
+            if (Board.IsWorking)
+            {
+                _workshop.MoveToDrawer(_oldBoard);
+                IsInDrawer = true;
+            }
+        }
+        else if (Board.IsWorking && Part!.IsBroken)
             Part.Mend();
-        else if (!Board.IsWorking && !Part.IsBroken)
+        else if (!Board.IsWorking && !Part!.IsBroken)
             Part.TakeApart();
     }
 

@@ -115,7 +115,6 @@ public partial class WorkDay
         .GroupBy(part => part)
         .Select(g => (Part: g.Key, Missing: g.Count()
             - _workshop.Inventory.GetCount(g.Key)
-            - _workshop.Tray.Count(p => p == g.Key)
             - _workshop.PendingOrders.Concat(_workshop.Storage).Where(o => o.Part == g.Key).Sum(o => o.Quantity)
             - _workshop.Notes.GetCount(g.Key)))
         .Where(p => p.Missing > 0)

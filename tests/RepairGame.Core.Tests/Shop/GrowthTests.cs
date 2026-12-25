@@ -39,18 +39,18 @@ public class GrowthTests
     public void Laptop_IsOpenedWithTheScrewdriverAndHasNoShield()
     {
         var workshop = CreateWorkshop();
-        var bench = new RepairBench(
+        var bench = new HandsOnRepair(
             new RepairJob("Lisa", "", Device.CreateWithFault(DeviceCatalog.LumoBook, ComponentType.Fan), 100), workshop, new Random(1));
 
-        Assert.Equal(RepairOutcome.NotPossible, bench.Use(Tool.HeatGun).Outcome);
-        Assert.Equal(RepairOutcome.NotPossible, bench.Use(Tool.PryTool).Outcome);
+        Assert.Equal(RepairOutcome.NotPossible, bench.Heat().Outcome);
+        Assert.Equal(RepairOutcome.NotPossible, bench.Open().Outcome);
 
-        Assert.Equal(RepairOutcome.Done, bench.Use(Tool.Screwdriver).Outcome);
+        Assert.Equal(RepairOutcome.Done, bench.RemoveCover().Outcome);
         Assert.True(bench.Job.Device.Assembly.IsOpen);
-        Assert.Equal(RepairOutcome.Done, bench.Use(Tool.Multimeter, ComponentType.Fan).Outcome);
+        Assert.Equal(RepairOutcome.Done, bench.Measure(ComponentType.Fan).Outcome);
 
-        bench.Use(Tool.Spudger, ComponentType.Battery);
-        Assert.Equal(RepairOutcome.NotPossible, bench.Use(Tool.Screwdriver).Outcome);
+        bench.TakeOut(ComponentType.Battery);
+        Assert.Equal(RepairOutcome.NotPossible, bench.PutCoverOn().Outcome);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class GrowthTests
     {
         var workshop = CreateWorkshop();
         var phone = workshop.BuyPhone(new PhoneOffer(Device.CreateWithFault(DeviceCatalog.LumoBook, ComponentType.Keyboard), "", ""));
-        new RepairBench(phone.Job, workshop, new Random(1)).Use(Tool.Screwdriver);
+        new HandsOnRepair(phone.Job, workshop, new Random(1)).RemoveCover();
 
         var assembly = SaveAndLoad(workshop).OwnPhones[0].Device.Assembly;
 

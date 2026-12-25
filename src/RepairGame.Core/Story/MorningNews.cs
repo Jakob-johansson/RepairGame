@@ -1,4 +1,5 @@
 using RepairGame.Core.Days;
+using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Town;
 
@@ -14,15 +15,17 @@ public static class MorningNews
 
         // An empty storage room is only worth mentioning when nothing else has happened.
         var headline = FindHeadline(day, workshop, seen);
-        var isQuiet = headline is null && surprise is null && day.LateOrder is null;
+        var isQuiet = headline is null && surprise is null && day.LateOrder is null && day.ArrivedAds.Count == 0;
+        var mail = day.ArrivedAds.Count > 0 ? string.Join(" ", day.ArrivedAds.Select(a => a.Arrival)) : null;
         var deliveries = day.DeliveredThisMorning.Count > 0 || isQuiet ? DescribeDeliveries(day) : null;
-        var parts = new[] { "Good morning!", headline, surprise, day.LateOrder, deliveries, DescribeRequests(workshop) };
+        var parts = new[] { "Good morning!", headline, surprise, day.LateOrder, mail, deliveries, DescribeRequests(workshop) };
         return string.Join(" ", parts.Where(p => p is not null));
     }
 
     // Only one, or nobody would read it. The first that fits wins.
     private static string? FindHeadline(WorkDay day, Workshop workshop, IReadOnlySet<string> seen) =>
         LongTable.IsPlannedFor(workshop, day.DayNumber, seen) ? "Tonight is the night. After closing, people are coming to the shop."
+        : day.DayNumber == UsedAdGenerator.FirstDay ? "Rummage is open to everybody now: ads for used phones, on the computer. Read them all the way through."
         : day.DayNumber == MarketDistrict.OpensOnDay ? "The road to the market square is open."
         : day.DayNumber == FixItFast.BuildsFromDay ? "Somebody is hammering at the end of the street."
         : day.DayNumber == FixItFast.OpensOnDay ? "A trumpet woke you up. FixItFast opens today, at the end of the street."

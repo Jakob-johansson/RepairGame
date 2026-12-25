@@ -206,6 +206,7 @@ public class PlanningTests
     [Fact]
     public void MissingParts_AreOnlyTheOnesTheMeterHasFound()
     {
+        _workshop.Upgrades.Add(UpgradeType.SmartMeter);
         _workshop.Inventory.Take(Battery);
         var first = CreateJob();
         var second = CreateJob();
@@ -230,11 +231,7 @@ public class PlanningTests
 
     private static void Test(WorkDay day, RepairJob job)
     {
-        var bench = day.OpenBench(job);
-        bench.Use(Tool.HeatGun, null);
-        bench.Use(Tool.PryTool, null);
-        bench.Use(Tool.Screwdriver, null);
-        bench.Use(Tool.Multimeter, ComponentType.Battery);
+        TestRepairs.TakeApart(day.OpenBench(job)).Measure(ComponentType.Battery);
         Assert.True(job.Device.GetComponent(ComponentType.Battery).IsTested);
     }
 
@@ -308,7 +305,6 @@ public class PlanningTests
         day.RestUntilEvening();
         _workshop.Notes.AddPart(Battery, 2);
         _workshop.Notes.AddText("Ask Nilla about screws");
-        _workshop.Fetch(Battery);
         _workshop.ScrapParts = 4;
 
         var save = SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(
@@ -321,7 +317,6 @@ public class PlanningTests
         Assert.Equal([Today, Today + 3], workshop.DaysOff.All);
         Assert.Equal(2, workshop.Notes.GetCount(Battery));
         Assert.Equal(["Ask Nilla about screws"], workshop.Notes.Texts);
-        Assert.Equal([Battery], workshop.Tray);
         Assert.Equal(4, workshop.ScrapParts);
     }
 

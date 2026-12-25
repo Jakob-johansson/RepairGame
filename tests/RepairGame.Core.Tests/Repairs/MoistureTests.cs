@@ -31,7 +31,7 @@ public class MoistureTests
 
         var repair = Open(job);
         Assert.Equal(RepairOutcome.Done, repair.Clean(ComponentType.Battery).Outcome);
-        HandsOnRepairTests.PutTogether(repair);
+        TestRepairs.PutTogether(repair);
 
         Assert.True(job.IsDone);
         Assert.True(job.IsCleanJob);
@@ -55,7 +55,7 @@ public class MoistureTests
         var repair = Open(job);
         repair.TakeOut(ComponentType.Battery);
         repair.Fit(ComponentType.Battery);
-        HandsOnRepairTests.PutTogether(repair);
+        TestRepairs.PutTogether(repair);
 
         Assert.True(job.IsDone);
         Assert.Equal(1, job.WastedParts);
@@ -92,22 +92,6 @@ public class MoistureTests
         repair.Measure(ComponentType.Battery);
         repair.Clean(ComponentType.Battery);
         Assert.False(job.Device.GetComponent(ComponentType.Battery).IsMeasured);
-    }
-
-    [Fact]
-    public void TheOldWay_CanBrushToo_AndTheGuideKnows()
-    {
-        var job = CreateJob(ComponentType.Battery);
-        var bench = new RepairBench(job, _workshop, new Random(1));
-        for (var i = 0; i < 30 && !job.Device.IsWorking; i++)
-        {
-            var step = RepairGuide.NextStep(job.Device, _ => false, _ => false);
-            Assert.NotNull(step.Tool);
-            bench.Use(step.Tool!.Value, step.Target);
-        }
-
-        Assert.True(job.IsDone);
-        Assert.Equal(1, _workshop.Inventory.GetCount(PartKey.For(job.Device.Model, ComponentType.Battery)));
     }
 
     [Fact]

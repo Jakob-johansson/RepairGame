@@ -138,7 +138,7 @@ public class DialogueTests
 
         // The code asks for these by name.
         Assert.Contains("tutorial_intro", ids);
-        Assert.Contains("tutorial_bench", ids);
+        Assert.Contains("tutorial_hands", ids);
         Assert.Contains(library.All, d => d.Id == IngaStory.PickupDialogue && d.Customer == IngaStory.CustomerName);
 
         // Longer lines don't fit in the box.

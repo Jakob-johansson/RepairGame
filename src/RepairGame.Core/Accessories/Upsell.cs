@@ -13,7 +13,8 @@ public static class Upsell
     public const double WrongChance = 0.1;
 
     public static Accessory BestFor(RepairJob job, bool isBuyingPhone = false) =>
-        isBuyingPhone ? Accessory.ScreenGuard
+        AccessoryCatalog.IsLaptop(job.Device.Model) ? BestForLaptop(job, isBuyingPhone)
+        : isBuyingPhone ? Accessory.ScreenGuard
         : job.FirstFault switch
         {
             ComponentType.Screen => Accessory.ScreenGuard,
@@ -22,10 +23,21 @@ public static class Upsell
             _ => Accessory.Case
         };
 
+    private static Accessory BestForLaptop(RepairJob job, bool isBuying) => job.FirstFault switch
+    {
+        _ when isBuying => Accessory.Sleeve,
+        ComponentType.ChargingPort => Accessory.Cable,
+        ComponentType.Battery => Accessory.PowerBank,
+        null when job.AppHelp is not null => Accessory.Mouse,
+        _ => Accessory.Sleeve
+    };
+
     public static string HintFor(RepairJob job, bool isBuyingPhone = false) =>
         isBuyingPhone ? "I hope this one stays free from scratches."
         : job.FirstFault switch
         {
+            ComponentType.Screen when AccessoryCatalog.IsLaptop(job.Device.Model) => "It shares a bag with my lunch box. Is that bad?",
+            null when job.AppHelp is not null && AccessoryCatalog.IsLaptop(job.Device.Model) => "The touchpad and I are not on speaking terms.",
             ComponentType.Screen => "It shares a pocket with my keys. Is that bad?",
             ComponentType.ChargingPort => "I have to wiggle the plug at home, too.",
             ComponentType.Battery => "I'm on the bus all day, far from any socket.",

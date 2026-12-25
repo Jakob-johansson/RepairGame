@@ -265,7 +265,7 @@ public class WorkDayTests
         var (day, workshop) = CreateDay(quickFixChance: 1);
         day.AcceptQuickFix();
         var job = day.QuickFixJob!;
-        day.OpenBench(job).Use(Tool.Brush, ComponentType.ChargingPort);
+        day.OpenBench(job).Clean(ComponentType.ChargingPort);
         var balance = workshop.Wallet.Balance;
         var reputation = workshop.Reputation.Value;
 

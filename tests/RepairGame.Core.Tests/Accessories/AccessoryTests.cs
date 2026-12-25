@@ -139,6 +139,28 @@ public class AccessoryTests
         Assert.Equal(expected, Upsell.BestFor(new RepairJob("Lisa", "", job.Device, 1)));
     }
 
+    [Theory]
+    [InlineData(ComponentType.Screen, Accessory.Sleeve)]
+    [InlineData(ComponentType.Fan, Accessory.Sleeve)]
+    [InlineData(ComponentType.Battery, Accessory.PowerBank)]
+    [InlineData(ComponentType.ChargingPort, Accessory.Cable)]
+    public void Laptops_NeverGetAPhoneCase(ComponentType fault, Accessory expected)
+    {
+        var device = Device.CreateWithFault(DeviceCatalog.LumoBook, fault, FaultType.Broken);
+        var job = new RepairJob("Kevin", "", device, 500);
+
+        Assert.Equal(expected, Upsell.BestFor(job));
+        Assert.DoesNotContain("pocket", Upsell.HintFor(job));
+        Assert.True(AccessoryCatalog.Fits(Upsell.BestFor(job), device.Model));
+        Assert.False(AccessoryCatalog.Fits(Accessory.Case, device.Model));
+        Assert.False(AccessoryCatalog.Fits(Accessory.ScreenGuard, device.Model));
+        Assert.Equal(Accessory.Sleeve, Upsell.BestFor(job, isBuyingPhone: true));
+    }
+
+    [Fact]
+    public void EveryDevice_HasFourThingsToSuggest() =>
+        Assert.All(DeviceCatalog.All, m => Assert.Equal(4, AccessoryCatalog.All.Count(a => AccessoryCatalog.Fits(a.Type, m))));
+
     [Fact]
     public void ListeningToTheHint_SellsMuchMore()
     {

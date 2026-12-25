@@ -49,7 +49,7 @@ public record SaveGame(
     IReadOnlyList<int>? DaysOff = null,
     IReadOnlyList<SavedPart>? NotedParts = null,
     IReadOnlyList<string>? Notes = null,
-    IReadOnlyList<SavedPart>? Tray = null,
+    IReadOnlyList<SavedPart>? Tray = null, // only in saves from when parts were carried on a tray
     int ScrapParts = 0,
     IReadOnlyList<SavedExperience>? Experience = null,
     IReadOnlyList<SavedAppExperience>? AppExperience = null,
@@ -69,7 +69,9 @@ public record SaveGame(
     PlayerProfile? Player = null,
     IReadOnlyList<SavedChips>? Chips = null,
     int? BalderVisits = null,
-    int? BalderPettedOnDay = null)
+    int? BalderPettedOnDay = null,
+    IReadOnlyList<SavedOldBoard>? OldBoards = null,
+    IReadOnlyList<SavedAd>? BoughtAds = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
@@ -128,6 +130,11 @@ public record SavedDevice(
     IReadOnlyList<ComponentType> Disconnected,
     IReadOnlyList<ComponentType> Removed,
     SavedBoard? Board = null);
+
+public record SavedAd(
+    string ModelId, AdKind Kind, string Title, string Text, string Seller, string SellerInfo, int Price, string Sign, SavedDevice? Device);
+
+public record SavedOldBoard(string ModelId, SavedBoard Board);
 
 public record SavedBoard(BoardChip? Faulty, bool LooksBurnt, IReadOnlyList<SavedChipSpot> Spots);
 

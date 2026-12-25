@@ -12,6 +12,9 @@ public partial class WorkDay
     public const int AppHelpDiscount = 20;
     public const int LowestAppHelpPrice = 29;
 
+    /// <summary>Copying the photos frees a lot of space, and the queue has to wait meanwhile.</summary>
+    public const int PhotoMinutes = 15;
+
     /// <summary>The phone at the counter that the player is looking around in, or null.</summary>
     public AppHelp? AppHelp => QuickFixJob?.AppHelp;
 
@@ -29,6 +32,17 @@ public partial class WorkDay
             QuickFixJob!.LowerPrice(Math.Max(LowestAppHelpPrice, QuickFixJob.Price - AppHelpDiscount));
 
         return answer;
+    }
+
+    /// <summary>Moves the customer's photos to a USB stick that they get to keep.</summary>
+    public AppResult MovePhotos()
+    {
+        if (AppHelp is not { IsApproved: false } help)
+            throw new InvalidOperationException("Nobody is waiting for help with their phone.");
+
+        var result = help.MovePhotos();
+        Advance(PhotoMinutes);
+        return result;
     }
 
     // Everybody who gets a working phone back is happy, unless something else disappeared from it.

@@ -6,15 +6,21 @@ using RepairGame.Core.Stock;
 namespace RepairGame.Core.Repairs;
 
 /// <summary>
-/// The other way to repair: heat, pry, unscrew, and then the parts are moved by hand. Laptops only have screws.
+/// A repair, step by step: heat, pry, unscrew, and then the parts are moved by hand. Laptops only have screws.
 /// Cables come along with the part, and new parts are taken straight from the drawer.
 /// Then it goes together again: shield, glue and screen, or the cover and its screws.
-/// It works on the same device as <see cref="RepairBench"/>, so the player can switch in the middle of a repair.
 /// </summary>
 public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
 {
+    /// <summary>The risk of frying the motherboard when a part is taken out with the battery still in.</summary>
+    public const double ShortCircuitChance = 0.3;
+
+    public RepairJob Job => job;
     private Device Device => job.Device;
     private DeviceAssembly Assembly => Device.Assembly;
+
+    /// <summary>How many new parts of this kind there are in the drawer.</summary>
+    public int GetStock(ComponentType type) => workshop.Inventory.GetCount(PartKey.For(Device.Model, type));
 
     /// <summary>The part that is folded or put back last, on top of all the others.</summary>
     public static ComponentType CoverOf(DeviceModel model) => model.IsScrewed ? ComponentType.Keyboard : ComponentType.Screen;
@@ -114,7 +120,7 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
 
         var sparks = type is not (ComponentType.Battery or ComponentType.Motherboard)
             && Assembly.IsConnected(ComponentType.Battery)
-            && random.NextDouble() < RepairBench.ShortCircuitChance;
+            && random.NextDouble() < ShortCircuitChance;
 
         Assembly.Disconnect(type);
         Assembly.Remove(type);
@@ -153,12 +159,17 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
             return NotPossible($"Take the old {type} out first.");
         if (Device.GetComponent(type).IsReplaced)
             return NotPossible($"You already have a new {type} on the mat.");
-        if (!workshop.Inventory.Has(PartKey.For(Device.Model, type)))
+        if (GetStock(type) == 0)
             return NotPossible($"There's no {type} for this one in the drawer.");
 
-        workshop.ReplaceFromStock(job, type);
+        var oldPart = workshop.ReplaceComponent(job, type);
         Install(type);
-        return Done($"Click! The new {type} sits.");
+        return Done($"Click! The new {type} sits." + oldPart switch
+        {
+            OldPart.Kept => " The old one is kept, a new chip can mend it.",
+            OldPart.Spare => " Nothing was wrong with the old one, so it's in the drawer.",
+            _ => ""
+        });
     }
 
     /// <summary>True when no part is missing, so it can be put together again.</summary>
@@ -223,9 +234,9 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
         if (!Device.Model.IsScrewed && !Assembly.IsShieldOn)
             return NotPossible("The shield goes on first. Screw it back (3).");
         if (!Device.Model.IsScrewed && !Assembly.IsGlued)
-            return NotPossible("It won't stick. The edge needs new glue (7).");
+            return NotPossible("It won't stick. The edge needs new glue (5).");
 
-        // The old way can leave parts that are in place but not plugged in.
+        // Saves from older versions can have parts that are in place but not plugged in.
         foreach (var type in Device.Model.Components)
             Assembly.Connect(type);
         Assembly.Close();

@@ -79,6 +79,17 @@ public class PlayerProfileTests
     }
 
     [Fact]
+    public void Load_TheUsualFigureFromBefore_GetsItsNewColors()
+    {
+        var before = new PlayerProfile("Robin", HairColor: "#54362f", SkinColor: "#e6a578", TopColor: "#33323f", PantsColor: "#38498a", ShoeColor: "#bcb8c2");
+        var chosen = before with { TopColor = "#4c7454" };
+
+        Assert.Equal(new PlayerProfile("Robin"), Wardrobe.Renew(before));
+        Assert.Equal(chosen, Wardrobe.Renew(chosen));
+        AssertIsInWardrobe(new PlayerProfile());
+    }
+
+    [Fact]
     public void Dialogues_OnlyUseWordsThatCanBeFilledIn()
     {
         var text = File.ReadAllText("dialogue.json");

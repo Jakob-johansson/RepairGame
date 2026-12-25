@@ -10,5 +10,5 @@ public record SaveSummary(PlayerProfile Player, int Day, int Balance)
     public const int MaxGames = 4;
 
     public static SaveSummary Of(SaveGame save) =>
-        new(save.Player ?? new PlayerProfile(), save.CompletedDays + 1, save.Balance);
+        new(Wardrobe.Renew(save.Player ?? new PlayerProfile()), save.CompletedDays + 1, save.Balance);
 }

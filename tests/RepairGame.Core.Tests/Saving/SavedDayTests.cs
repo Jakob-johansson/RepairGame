@@ -83,7 +83,7 @@ public class SavedDayTests
         if (day.CanCompleteQuickFix)
             day.CompleteQuickFix();
         else if (day.QuickFixJob is { } job)
-            day.OpenBench(job).Use(Tool.Brush, job.FirstFault!.Value);
+            day.OpenBench(job).Clean(job.FirstFault!.Value);
 
         if (day.IsHaggling && choices.Next(2) == 0)
             day.MatchRivalPrice();
@@ -117,7 +117,7 @@ public class SavedDayTests
         var day = StartDay(_workshop, 2, 1);
         day.OpenShop(CreateJob(ComponentType.ChargingPort, FaultType.Dirty));
         day.AcceptQuickFix();
-        day.OpenBench(day.QuickFixJob!).Use(Tool.Brush, ComponentType.ChargingPort);
+        day.OpenBench(day.QuickFixJob!).Clean(ComponentType.ChargingPort);
 
         var (workshop, loaded) = SaveAndLoad(day);
 
@@ -134,8 +134,8 @@ public class SavedDayTests
         day.OpenShop(CreateJob(ComponentType.Battery));
         var job = day.AcceptDropOff(PickupPromise.Tomorrow).Job;
         var bench = day.OpenBench(job);
-        bench.Use(Tool.HeatGun, null);
-        bench.Use(Tool.PryTool, null);
+        bench.Heat();
+        bench.Open();
         Assert.True(job.Device.Assembly.IsOpen);
 
         var loaded = SaveAndLoad(day).Day;

@@ -8,6 +8,7 @@ using RepairGame.Core.Home;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Player;
 using RepairGame.Core.Refurbishing;
+using RepairGame.Core.Repairs;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
@@ -292,38 +293,8 @@ public class Workshop
 
     // --- Repairs ---
 
-    /// <summary>How many new parts fit on the tray at the bench.</summary>
-    public const int TraySize = 3;
-
-    private readonly List<PartKey> _tray = new();
-
-    /// <summary>New parts the player has fetched from the shelf. Only these can be put into a device.</summary>
-    public IReadOnlyList<PartKey> Tray => _tray;
-
     /// <summary>Old parts that have been swapped out. Nilla buys them.</summary>
     public int ScrapParts { get; internal set; }
-
-    public bool CanFetch(PartKey part) => _tray.Count < TraySize && Inventory.Has(part);
-
-    public void Fetch(PartKey part)
-    {
-        if (!CanFetch(part))
-            throw new InvalidOperationException("The tray is full, or there is no such part on the shelf.");
-
-        Inventory.Take(part);
-        _tray.Add(part);
-    }
-
-    /// <summary>Puts a part from the tray back on the shelf.</summary>
-    public void PutBack(PartKey part)
-    {
-        if (!_tray.Remove(part))
-            throw new InvalidOperationException("That part is not on the tray.");
-
-        Inventory.Add(part, 1);
-    }
-
-    internal void RestoreTray(IEnumerable<PartKey> parts) => _tray.AddRange(parts);
 
     internal int SellScrap()
     {
@@ -333,38 +304,58 @@ public class Workshop
         return price;
     }
 
-    public bool CanReplace(RepairJob job, ComponentType type) =>
-        !job.Device.GetComponent(type).IsReplaced
-        && _tray.Contains(PartKey.For(job.Device.Model, type));
+    private readonly List<OldBoard> _oldBoards = new();
 
-    public void ReplaceComponent(RepairJob job, ComponentType type)
+    /// <summary>Broken motherboards that were swapped out. They wait at the soldering station.</summary>
+    public IReadOnlyList<OldBoard> OldBoards => _oldBoards;
+
+    internal void AddOldBoard(OldBoard board) => _oldBoards.Add(board);
+
+    /// <summary>The old board works again, so it's as good as a new one.</summary>
+    internal void MoveToDrawer(OldBoard board)
+    {
+        _oldBoards.Remove(board);
+        Inventory.Add(PartKey.For(board.Model, ComponentType.Motherboard), 1);
+    }
+
+    /// <summary>Not every board is worth a chip. Nilla takes it with the other old parts.</summary>
+    public void Scrap(OldBoard board)
+    {
+        if (_oldBoards.Remove(board))
+            ScrapParts++;
+    }
+
+    /// <summary>Swaps the part for a new one from the shelf.</summary>
+    /// <returns>What happened to the old one.</returns>
+    public OldPart ReplaceComponent(RepairJob job, ComponentType type)
     {
         if (job.Device.GetComponent(type).IsReplaced)
             throw new InvalidOperationException($"{type} has already been replaced.");
 
-        if (!_tray.Remove(PartKey.For(job.Device.Model, type)))
-            throw new InvalidOperationException($"There is no new {type} on the tray.");
-
-        Replace(job, type);
-    }
-
-    /// <summary>Without going past the tray.</summary>
-    internal void ReplaceFromStock(RepairJob job, ComponentType type)
-    {
         Inventory.Take(PartKey.For(job.Device.Model, type));
-        Replace(job, type);
-    }
 
-    private void Replace(RepairJob job, ComponentType type)
-    {
         // Swapping a part that worked teaches nobody anything.
         if (job.Device.GetComponent(type).IsBroken)
             LearnFrom(type);
         else
             job.WastedParts++;
 
+        var oldBoard = type == ComponentType.Motherboard ? new OldBoard(job.Device.Model, BoardRepair.GetBoard(job)) : null;
         job.Device.ReplaceComponent(type);
-        ScrapParts++;
+
+        if (oldBoard is null)
+        {
+            ScrapParts++;
+            return OldPart.Scrap;
+        }
+
+        _oldBoards.Add(oldBoard);
+        if (!oldBoard.Board.IsWorking)
+            return OldPart.Kept;
+
+        // There was nothing wrong with its chips. At most the contacts needed a brush.
+        MoveToDrawer(oldBoard);
+        return OldPart.Spare;
     }
 
     private readonly Dictionary<ComponentType, int> _experience = new();
@@ -445,6 +436,20 @@ public class Workshop
 
         Wallet.Spend(offer.Price);
         return AddOwnPhone(offer.Device, offer.Clue, offer.Price);
+    }
+
+    private readonly List<UsedAd> _boughtAds = new();
+
+    /// <summary>Paid for on the computer, and in the mailbox tomorrow.</summary>
+    public IReadOnlyList<UsedAd> BoughtAds => _boughtAds;
+
+    internal void AddBoughtAd(UsedAd ad) => _boughtAds.Add(ad);
+
+    internal List<UsedAd> TakeBoughtAds()
+    {
+        var arrived = _boughtAds.ToList();
+        _boughtAds.Clear();
+        return arrived;
     }
 
     internal OwnPhone AddOwnPhone(Device device, string clue, int boughtFor)

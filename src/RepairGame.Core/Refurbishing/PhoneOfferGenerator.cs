@@ -106,7 +106,7 @@ public class PhoneOfferGenerator
         return new PhoneOffer(device, talk, "", price);
     }
 
-    private ComponentType PickFault(IEnumerable<ComponentType> components)
+    internal ComponentType PickFault(IEnumerable<ComponentType> components)
     {
         var options = components.ToList();
         var roll = _random.Next(options.Sum(c => Weights[c]));

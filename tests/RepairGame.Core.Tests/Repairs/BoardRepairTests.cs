@@ -74,7 +74,7 @@ public class BoardRepairTests
         var hands = new HandsOnRepair(job, _workshop, new Random(1));
         hands.PutBack(ComponentType.Motherboard);
         hands.PutBack(ComponentType.Battery);
-        HandsOnRepairTests.PutTogether(hands);
+        TestRepairs.PutTogether(hands);
         Assert.True(job.Device.IsWorking);
     }
 
@@ -196,6 +196,88 @@ public class BoardRepairTests
 
         Assert.Null(job.Device.Board);
         Assert.False(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+    }
+
+    private OldBoard SwapWholeBoard(RepairJob job)
+    {
+        Open(job);
+        _workshop.Inventory.Add(PartKey.For(job.Device.Model, ComponentType.Motherboard), 1);
+        new HandsOnRepair(job, _workshop, new Random(1)).Fit(ComponentType.Motherboard);
+        return Assert.Single(_workshop.OldBoards);
+    }
+
+    private int BoardsInDrawer => _workshop.Inventory.GetCount(PartKey.For(DeviceCatalog.PomeloX, ComponentType.Motherboard));
+
+    [Fact]
+    public void ASwappedBoard_IsKeptWithItsBadChip()
+    {
+        var job = CreateJob();
+        var badChip = Open(job).Board.Faulty;
+
+        var old = SwapWholeBoard(job);
+
+        Assert.Equal(DeviceCatalog.PomeloX, old.Model);
+        Assert.Equal(badChip, old.Board.Faulty);
+        Assert.Equal(0, _workshop.ScrapParts);
+        Assert.False(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+    }
+
+    [Fact]
+    public void AnOldBoard_ThatIsMended_BecomesASparePart()
+    {
+        var job = CreateJob();
+        var repair = new BoardRepair(SwapWholeBoard(job), _workshop);
+
+        SwapChip(repair, repair.Board.Faulty!.Value);
+
+        Assert.True(repair.IsInDrawer);
+        Assert.Equal(1, BoardsInDrawer);
+        Assert.Empty(_workshop.OldBoards);
+        Assert.Equal(0, job.WastedParts);
+        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(BoardChip.Power, 0, JustRight).Outcome);
+    }
+
+    [Fact]
+    public void ABoardWithoutABadChip_GoesStraightToTheDrawer()
+    {
+        var job = CreateJob(ComponentType.Battery);
+        Open(job);
+        _workshop.Inventory.Add(PartKey.For(job.Device.Model, ComponentType.Motherboard), 1);
+
+        new HandsOnRepair(job, _workshop, new Random(1)).Fit(ComponentType.Motherboard);
+
+        Assert.Empty(_workshop.OldBoards);
+        Assert.Equal(1, BoardsInDrawer);
+        Assert.Equal(1, job.WastedParts);
+    }
+
+    [Fact]
+    public void AnOldBoard_CanBeScrapped()
+    {
+        var old = SwapWholeBoard(CreateJob());
+
+        _workshop.Scrap(old);
+        _workshop.Scrap(old);
+
+        Assert.Empty(_workshop.OldBoards);
+        Assert.Equal(1, _workshop.ScrapParts);
+    }
+
+    [Fact]
+    public void AHalfDoneOldBoard_IsSaved()
+    {
+        var old = SwapWholeBoard(CreateJob());
+        var bad = old.Board.Faulty!.Value;
+        var repair = new BoardRepair(old, _workshop);
+        TouchAllLegs(repair, bad);
+        repair.LiftOff(bad);
+
+        var restored = SaveAndLoad();
+
+        var board = Assert.Single(restored.OldBoards);
+        Assert.Equal(old.Model, board.Model);
+        Assert.Equal(bad, board.Board.Faulty);
+        Assert.True(board.Board.Get(bad).IsEmpty);
     }
 
     [Fact]

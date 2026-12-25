@@ -3,6 +3,9 @@ using RepairGame.Core.Bookings;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
+using RepairGame.Core.Refurbishing;
+using RepairGame.Core.Repairs;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
@@ -59,7 +62,6 @@ public static class SaveGameMapper
         DaysOff: workshop.DaysOff.All.ToList(),
         NotedParts: workshop.Notes.Parts.Select(p => new SavedPart(p.Key.ModelId, p.Key.Component, p.Value)).ToList(),
         Notes: workshop.Notes.Texts.ToList(),
-        Tray: workshop.Tray.Select(p => new SavedPart(p.ModelId, p.Component, 1)).ToList(),
         ScrapParts: workshop.ScrapParts,
         Experience: workshop.Experience.Select(e => new SavedExperience(e.Key, e.Value)).ToList(),
         AppExperience: workshop.AppExperience.Select(e => new SavedAppExperience(e.Key, e.Value)).ToList(),
@@ -81,6 +83,10 @@ public static class SaveGameMapper
         Player: workshop.Player,
         Chips: Enum.GetValues<BoardChip>()
             .Select(c => new SavedChips(c, workshop.Chips.GetCount(c), workshop.Chips.GetOrdered(c)))
+            .ToList(),
+        OldBoards: workshop.OldBoards.Select(b => new SavedOldBoard(b.Model.Id, ToSaved(b.Board))).ToList(),
+        BoughtAds: workshop.BoughtAds
+            .Select(a => new SavedAd(a.Model.Id, a.Kind, a.Title, a.Text, a.Seller, a.SellerInfo, a.Price, a.Sign, a.Device is null ? null : ToSaved(a.Device)))
             .ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
@@ -131,7 +137,7 @@ public static class SaveGameMapper
             phone.MemoryId = saved.MemoryId;
         }
 
-        workshop.Player = save.Player ?? workshop.Player;
+        workshop.Player = Wardrobe.Renew(save.Player ?? workshop.Player);
         workshop.RentDebt = save.RentDebt;
         workshop.HasCoffee = save.HasCoffee;
         workshop.LongTableDay = save.LongTableDay;
@@ -141,10 +147,11 @@ public static class SaveGameMapper
         workshop.Balder.Visits = save.BalderVisits ?? save.CatVisits;
         workshop.Balder.LastPettedDay = save.BalderPettedOnDay ?? save.CatPettedOnDay;
 
-        // Saves from before there were accessories get the ones Dad left.
+        // What an older save doesn't know about is still there, just like Dad left it.
         if (save.Accessories is { } accessories)
             workshop.Accessories = AccessoryShelf.Restore(
-                accessories.ToDictionary(a => a.Type, a => a.InStock),
+                AccessoryCatalog.All.ToDictionary(
+                    a => a.Type, a => accessories.FirstOrDefault(s => s.Type == a.Type)?.InStock ?? AccessoryShelf.StartingCount),
                 accessories.ToDictionary(a => a.Type, a => a.Ordered));
 
         foreach (var saved in save.Chips ?? [])
@@ -169,8 +176,14 @@ public static class SaveGameMapper
         foreach (var text in save.Notes ?? [])
             workshop.Notes.AddText(text);
 
-        workshop.RestoreTray((save.Tray ?? []).Select(p => new PartKey(p.ModelId, p.Component)));
+        foreach (var part in save.Tray ?? [])
+            workshop.Inventory.Add(new PartKey(part.ModelId, part.Component), part.Quantity);
         workshop.ScrapParts = save.ScrapParts;
+        foreach (var ad in save.BoughtAds ?? [])
+            workshop.AddBoughtAd(new UsedAd(DeviceCatalog.Get(ad.ModelId), ad.Kind, ad.Title, ad.Text, ad.Seller, ad.SellerInfo, ad.Price, ad.Sign,
+                ad.Device is null ? null : FromSaved(ad.Device)));
+        foreach (var old in save.OldBoards ?? [])
+            workshop.AddOldBoard(new OldBoard(DeviceCatalog.Get(old.ModelId), FromSaved(old.Board)));
         workshop.RestoreExperience(save.Experience ?? []);
         workshop.RestoreAppExperience(save.AppExperience ?? []);
 
@@ -233,12 +246,20 @@ public static class SaveGameMapper
         device.Assembly.IsShieldOn,
         device.Assembly.Disconnected.ToList(),
         device.Assembly.Removed.ToList(),
-        device.Board is { } board
-            ? new SavedBoard(board.Faulty, board.LooksBurnt, Enum.GetValues<BoardChip>()
-                .Select(chip => (Chip: chip, Spot: board.Get(chip)))
-                .Select(p => new SavedChipSpot(p.Chip, p.Spot.IsEmpty, p.Spot.IsNew, p.Spot.SolderedLegs.ToList()))
-                .ToList())
-            : null);
+        device.Board is { } board ? ToSaved(board) : null);
+
+    private static SavedBoard ToSaved(Board board) => new(
+        board.Faulty,
+        board.LooksBurnt,
+        Enum.GetValues<BoardChip>()
+            .Select(chip => (Chip: chip, Spot: board.Get(chip)))
+            .Select(p => new SavedChipSpot(p.Chip, p.Spot.IsEmpty, p.Spot.IsNew, p.Spot.SolderedLegs.ToList()))
+            .ToList());
+
+    private static Board FromSaved(SavedBoard saved) => new(
+        saved.Faulty,
+        saved.LooksBurnt,
+        saved.Spots.Select(s => (s.Chip, new ChipSpot(s.IsEmpty, s.IsNew, s.SolderedLegs))));
 
     internal static Device FromSaved(SavedDevice saved)
     {
@@ -260,8 +281,7 @@ public static class SaveGameMapper
         foreach (var type in saved.Removed)
             device.Assembly.Remove(type);
         if (saved.Board is { } board)
-            device.Board = new Board(board.Faulty, board.LooksBurnt,
-                board.Spots.Select(s => (s.Chip, new ChipSpot(s.IsEmpty, s.IsNew, s.SolderedLegs))));
+            device.Board = FromSaved(board);
 
         return device;
     }

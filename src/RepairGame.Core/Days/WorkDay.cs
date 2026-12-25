@@ -84,6 +84,7 @@ public partial class WorkDay
         workshop.Chips.Deliver();
         workshop.DaysOff.RemoveBefore(dayNumber);
         CollectLateOrder();
+        CollectBoughtAds();
 
         _workshop.Reputation.RecordCustomersSentHome(_workshop.Bookings.RemoveOld(dayNumber));
         if (_workshop.Upgrades.Has(UpgradeType.BookingPage))
@@ -330,7 +331,8 @@ public partial class WorkDay
     public string? AccessoryHint =>
         AccessoryCustomer is { } job ? Upsell.HintFor(job, IsBuyingPhone(job)) : null;
 
-    public bool CanSuggest(Accessory accessory) => AccessoryCustomer is not null && _workshop.Accessories.Has(accessory);
+    public bool CanSuggest(Accessory accessory) =>
+        AccessoryCustomer is { } job && AccessoryCatalog.Fits(accessory, job.Device.Model) && _workshop.Accessories.Has(accessory);
 
     /// <summary>Suggests something from the hooks. Every customer is only asked once.</summary>
     /// <returns>True if they bought it.</returns>
@@ -450,8 +452,7 @@ public partial class WorkDay
 
     // --- Bench and parts ---
 
-    /// <summary>The same device, repaired by hand instead of tool by tool.</summary>
-    public HandsOnRepair OpenHandsOn(RepairJob job)
+    public HandsOnRepair OpenBench(RepairJob job)
     {
         if (!BenchJobs.Contains(job))
             throw new InvalidOperationException("That device is not in the shop.");
@@ -468,12 +469,13 @@ public partial class WorkDay
         return new BoardRepair(job, _workshop);
     }
 
-    public RepairBench OpenBench(RepairJob job)
+    /// <summary>A board that was swapped out earlier.</summary>
+    public BoardRepair OpenBoard(OldBoard board)
     {
-        if (!BenchJobs.Contains(job))
-            throw new InvalidOperationException("That device is not in the shop.");
+        if (!_workshop.OldBoards.Contains(board))
+            throw new InvalidOperationException("That board is not in the shop.");
 
-        return new RepairBench(job, _workshop, _random);
+        return new BoardRepair(board, _workshop);
     }
 
     public PartOrder OrderParts(PartKey part, int quantity)
