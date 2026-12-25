@@ -1,3 +1,4 @@
+using RepairGame.Core.Devices;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
@@ -38,7 +39,7 @@ public partial class WorkDay
                 continue;
 
             var phone = _workshop.AddOwnPhone(ad.Device, ad.Text, ad.Cost);
-            if (_random.NextDouble() < PhoneMemories.Chance)
+            if (phone.Device.Model.Category != DeviceCategory.Console && _random.NextDouble() < PhoneMemories.Chance)
                 phone.MemoryId = PhoneMemories.Next(_workshop)?.Id;
         }
     }

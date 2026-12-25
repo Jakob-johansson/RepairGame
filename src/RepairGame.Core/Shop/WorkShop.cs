@@ -43,6 +43,9 @@ public class Workshop
     /// <summary>For the soldering station.</summary>
     public ChipDrawer Chips { get; } = new();
 
+    /// <summary>What the player has downloaded to their own phone.</summary>
+    public OwnApps Apps { get; } = new();
+
     public AccessoryShelf Accessories { get; internal set; } = AccessoryShelf.StartingStock();
 
     /// <summary>What the player has bought for the flat upstairs.</summary>
@@ -343,7 +346,8 @@ public class Workshop
         var oldBoard = type == ComponentType.Motherboard ? new OldBoard(job.Device.Model, BoardRepair.GetBoard(job)) : null;
         job.Device.ReplaceComponent(type);
 
-        if (oldBoard is null)
+        // Nobody can mend a board that died at the station.
+        if (oldBoard is null || oldBoard.Board.IsRuined)
         {
             ScrapParts++;
             return OldPart.Scrap;
@@ -644,6 +648,48 @@ public class Workshop
             && Wallet.CanAfford(upgrade.Cost);
     }
 
+    // --- New models ---
+
+    private readonly HashSet<string> _knownModels = DeviceCatalog.All.Where(m => m.FirstDay == 1).Select(m => m.Id).ToHashSet();
+
+    internal IReadOnlySet<string> KnownModels => _knownModels;
+    internal void Learn(string modelId) => _knownModels.Add(modelId);
+
+    /// <summary>False until the model has been released and the shop has got its first parts.</summary>
+    public bool Knows(DeviceModel model) => _knownModels.Contains(model.Id);
+
+    /// <summary>
+    /// At most one new model a morning, and never one the shop has no tools for.
+    /// The first battery and port are included, so nobody has to be turned away the same day.
+    /// </summary>
+    internal DeviceModel? ReleaseNewModel(int dayNumber)
+    {
+        var model = DeviceCatalog.All
+            .Where(m => !Knows(m) && m.FirstDay <= dayNumber && RepairServices.CanRepair(m.Category, this))
+            .MinBy(m => m.FirstDay);
+        if (model is null)
+            return null;
+
+        Learn(model.Id);
+        Inventory.AddStarterParts(model);
+        return model;
+    }
+
+    // --- Apps on the player's phone ---
+
+    public bool CanInstall(OwnApp app) => !Apps.Has(app) && Wallet.CanAfford(AppShop.Get(app).Price);
+
+    /// <summary>Downloads an app. It is there at once, and stays.</summary>
+    public void Install(OwnApp app)
+    {
+        if (!CanInstall(app))
+            throw new InvalidOperationException($"{app} can't be downloaded.");
+
+        if (AppShop.Get(app).Price is > 0 and var price)
+            Wallet.Spend(price);
+        Apps.Add(app);
+    }
+
     public void BuyUpgrade(UpgradeType type)
     {
         var upgrade = UpgradeCatalog.Get(type);
@@ -661,5 +707,13 @@ public class Workshop
             Inventory.AddStarterParts(DeviceCatalog.PomeloSlate);
         if (type == UpgradeType.LaptopBench)
             Inventory.AddStarterParts(DeviceCatalog.LumoBook);
+        if (type == UpgradeType.ConsoleCorner)
+        {
+            foreach (var model in DeviceCatalog.All.Where(m => m.Category == DeviceCategory.Console && m.FirstDay == 1))
+            {
+                Learn(model.Id); // saves from before there were consoles
+                Inventory.AddStarterParts(model);
+            }
+        }
     }
 }

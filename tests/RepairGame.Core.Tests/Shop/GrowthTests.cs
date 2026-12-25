@@ -76,7 +76,7 @@ public class GrowthTests
         workshop.BuyUpgrade(UpgradeType.LaptopBench);
         workshop.BuyUpgrade(UpgradeType.TabletKit);
 
-        Assert.Equal(DeviceCatalog.All, RepairServices.OfferedModels(workshop));
+        Assert.Equal(DeviceCatalog.All.Where(m => m.FirstDay == 1 && m.Category != DeviceCategory.Console), RepairServices.OfferedModels(workshop));
         Assert.True(RepairServices.IsOffered(ComponentType.Fan, 9, workshop));
         Assert.True(workshop.Inventory.Has(PartKey.For(DeviceCatalog.LumoBook, ComponentType.Battery)));
         Assert.True(workshop.Inventory.Has(PartKey.For(DeviceCatalog.PomeloSlate, ComponentType.ChargingPort)));

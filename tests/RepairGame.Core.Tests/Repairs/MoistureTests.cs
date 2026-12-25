@@ -71,6 +71,10 @@ public class MoistureTests
     [InlineData(ComponentType.Camera)]
     [InlineData(ComponentType.Keyboard)]
     [InlineData(ComponentType.Fan)]
+    [InlineData(ComponentType.Stick)]
+    [InlineData(ComponentType.CartridgeSlot)]
+    [InlineData(ComponentType.DiscDrive)]
+    [InlineData(ComponentType.PowerSupply)]
     public void TheMeter_ShowsThreeDifferentThings(ComponentType type)
     {
         var model = DeviceCatalog.All.First(m => m.Components.Contains(type));

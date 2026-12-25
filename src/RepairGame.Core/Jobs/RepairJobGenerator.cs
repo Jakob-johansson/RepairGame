@@ -64,7 +64,11 @@ public class RepairJobGenerator
         [ComponentType.Motherboard] = new[] { "It won't turn on at all.", "It restarts randomly." },
         [ComponentType.Camera] = new[] { "All my photos are blurry.", "The camera app just shows black." },
         [ComponentType.Keyboard] = new[] { "Half the keys are dead. The important half.", "It types the same letter all the time." },
-        [ComponentType.Fan] = new[] { "It gets hot enough to fry an egg.", "It rattles, and then it shuts down." }
+        [ComponentType.Fan] = new[] { "It gets hot enough to fry an egg.", "It rattles, and then it shuts down." },
+        [ComponentType.Stick] = new[] { "The hero only walks to the left.", "The stick came off. I was losing." },
+        [ComponentType.CartridgeSlot] = new[] { "I have to blow on every game. Now I'm dizzy.", "It wiggles when I put a game in, and then it freezes." },
+        [ComponentType.DiscDrive] = new[] { "It eats discs, but it never plays them.", "It sounds like a coffee grinder when I put a disc in." },
+        [ComponentType.PowerSupply] = new[] { "It was thunder last night. Since then it's dead.", "It smells like toast, and we didn't make any." }
     };
 
     /// <summary>How often a broken screen has cracked glass, and doesn't only flicker.</summary>
@@ -89,6 +93,34 @@ public class RepairJobGenerator
         "FixItFast had it yesterday. They gave me a balloon.",
         "FixItFast repaired it. There was a screw left over."
     };
+
+    private static readonly string[] DustySlotComplaints =
+    {
+        "My little brother fed it a biscuit.",
+        "The games won't go all the way in."
+    };
+
+    private static readonly string[] OffCentreComplaints =
+    {
+        "He walks by himself. Even when I'm in the kitchen.",
+        "Everything drifts to the right. The game, I mean."
+    };
+
+    private static readonly string[] StuckDiscComplaints =
+    {
+        "There is a disc in it. It's my sister's. She's coming on Sunday.",
+        "It won't give the disc back. I said please."
+    };
+
+    private static readonly string[] DryPasteComplaints =
+    {
+        "It turns itself off after twenty minutes. Always at the boss.",
+        "The cat sleeps on it. She says it's better than the radiator.",
+        Diagnosis.LoudHotQuiet
+    };
+
+    /// <summary>How often a hot console has nothing broken in it, only paste that has dried.</summary>
+    public const double DryPasteChance = 0.5;
 
     private static readonly string[] DustyFanComplaints =
     {
@@ -126,14 +158,14 @@ public class RepairJobGenerator
         var models = offeredModels ?? DeviceCatalog.Phones;
         var model = models[_random.Next(models.Count)];
 
-        if (canNeedAppHelp && AppHelpChance > 0 && _random.NextDouble() < AppHelpChance)
+        if (canNeedAppHelp && model.Category != DeviceCategory.Console && AppHelpChance > 0 && _random.NextDouble() < AppHelpChance)
             return CreateAppHelp(model, priceMultiplier, busyCustomers);
 
         if (canBeVague && SeasonalChance > 0 && _random.NextDouble() < SeasonalChance
             && CreateSeasonal(model, offeredRepairs, priceMultiplier, busyCustomers, dayNumber) is { } seasonal)
             return seasonal;
 
-        var canQuickFix = model.Components.Contains(ComponentType.ChargingPort);
+        var canQuickFix = model.Components.Contains(HandsOnRepair.DustyPartOf(model));
         if (canQuickFix && _random.NextDouble() < _quickFixChance)
             return CreateQuickFix(model, priceMultiplier, busyCustomers);
 
@@ -238,9 +270,17 @@ public class RepairJobGenerator
     private RepairJob CreateQuickFix(DeviceModel model, double priceMultiplier, IReadOnlyCollection<string>? busyCustomers)
     {
         // Laptops collect dust in the fan, everything else gets lint in the port.
-        var hasFan = model.Components.Contains(ComponentType.Fan);
-        var device = Device.CreateWithFault(model, hasFan ? ComponentType.Fan : ComponentType.ChargingPort, FaultType.Dirty);
-        var complaint = Pick(hasFan ? DustyFanComplaints : QuickFixComplaints);
+        // On consoles half of them are something else that doesn't need opening.
+        var (part, fault, complaints) = model switch
+        {
+            { IsHandheld: true } when _random.Next(2) == 0 => (ComponentType.Stick, FaultType.OffCentre, OffCentreComplaints),
+            { IsHandheld: true } => (ComponentType.CartridgeSlot, FaultType.Dirty, DustySlotComplaints),
+            { HasPaste: true } when _random.Next(2) == 0 => (ComponentType.DiscDrive, FaultType.StuckDisc, StuckDiscComplaints),
+            { IsScrewed: true } => (ComponentType.Fan, FaultType.Dirty, DustyFanComplaints),
+            _ => (ComponentType.ChargingPort, FaultType.Dirty, QuickFixComplaints)
+        };
+        var device = Device.CreateWithFault(model, part, fault);
+        var complaint = Pick(complaints);
         var price = (int)Math.Round(_priceList.QuickFixPrice * priceMultiplier);
 
         return new RepairJob(PickCustomerName(busyCustomers), complaint, device, price);
@@ -251,6 +291,10 @@ public class RepairJobGenerator
         IReadOnlyCollection<string>? busyCustomers, bool canBeVague)
     {
         var brokenType = repairable[_random.Next(repairable.Count)];
+        if (model.HasPaste && brokenType == ComponentType.Fan && _random.NextDouble() < DryPasteChance)
+            return new RepairJob(PickCustomerName(busyCustomers), Pick(DryPasteComplaints),
+                Device.CreateWithFault(model, brokenType, FaultType.DryPaste), (int)Math.Round(_priceList.GetRepairPrice(model, brokenType) * priceMultiplier));
+
         var device = Device.CreateWithFault(model, brokenType);
         var vague = Diagnosis.VagueComplaintsFor(brokenType, model);
         var isVague = canBeVague && vague.Count > 0 && VagueChance > 0 && _random.NextDouble() < VagueChance;

@@ -7,6 +7,18 @@ public record DeviceModel(
     PriceTier Tier,
     IReadOnlyList<ComponentType> Components)
 {
-    /// <summary>Laptops have a screwed-on cover. Phones and tablets are glued, with a shield inside.</summary>
-    public bool IsScrewed => Category == DeviceCategory.Laptop;
+    /// <summary>The first day anybody in town owns one. Models that Dad already repaired are there from day 1.</summary>
+    public int FirstDay { get; init; } = 1;
+
+    /// <summary>Laptops and consoles have a screwed-on cover. Phones and tablets are glued, with a shield inside.</summary>
+    public bool IsScrewed => Category is DeviceCategory.Laptop or DeviceCategory.Console;
+
+    /// <summary>A console with its own screen, and not one that needs a TV.</summary>
+    public bool IsHandheld => Category == DeviceCategory.Console && Components.Contains(ComponentType.Screen);
+
+    /// <summary>The fan sits right on the chip, with paste between them that has to be new every time.</summary>
+    public bool HasPaste => Category == DeviceCategory.Console && Components.Contains(ComponentType.Fan);
+
+    /// <summary>Where the power comes from. It goes out first and in last.</summary>
+    public ComponentType PowerPart => Components.Contains(ComponentType.PowerSupply) ? ComponentType.PowerSupply : ComponentType.Battery;
 }

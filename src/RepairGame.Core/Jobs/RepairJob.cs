@@ -63,12 +63,14 @@ public class RepairJob
         Device = device;
         Price = price;
         IsQuickFix = appHelp is not null
-            || device.Components.Any(c => c.IsDirty) && device.Components.All(c => !c.IsFaulty);
+            || device.Components.Any(c => c.IsDirty || c.Need is FaultType.OffCentre or FaultType.StuckDisc)
+                && device.Components.All(c => !c.IsFaulty && !c.IsReplaced && c.Need != FaultType.DryPaste);
 
-        IsTricky = isRescue || HasSecondComplaint || Diagnosis.VagueWish(this) is not null || device.Components.Any(c => c.IsCorroded);
+        IsTricky = isRescue || HasSecondComplaint || Diagnosis.VagueWish(this) is not null
+            || device.Components.Any(c => c.IsCorroded || c.Need == FaultType.DryPaste);
 
         // A job from a save may already be repaired, so replaced parts count too.
-        FirstFault = device.Components.FirstOrDefault(c => c.IsFaulty || c.IsDirty || c.IsReplaced || c.IsMended)?.Type;
+        FirstFault = device.Components.FirstOrDefault(c => c.HasFault || c.IsReplaced || c.IsMended)?.Type;
     }
 
     /// <summary>

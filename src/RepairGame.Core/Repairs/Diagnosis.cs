@@ -27,8 +27,15 @@ public static class Diagnosis
         [ComponentType.Motherboard] = new("V", 1, 1.7, 1.9, 0.6, 1.3, 1.5, 1.6),
         [ComponentType.Camera] = new("V", 1, 2.7, 2.9, 1.2, 2.2, 2.4, 2.6),
         [ComponentType.Keyboard] = new(" ohm", 0, 90, 110, 20, 60, 72, 84),
-        [ComponentType.Fan] = new(" ohm", 0, 18, 24, 2, 10, 13, 16)
+        [ComponentType.Fan] = new(" ohm", 0, 18, 24, 2, 10, 13, 16),
+        [ComponentType.Stick] = new(" kohm", 1, 9.0, 11.0, 2.0, 6.0, 7.2, 8.4),
+        [ComponentType.CartridgeSlot] = new("V", 1, 3.2, 3.4, 1.1, 2.4, 2.8, 3.0),
+        [ComponentType.DiscDrive] = new(" ohm", 0, 28, 36, 4, 15, 19, 25),
+        [ComponentType.PowerSupply] = new("V", 1, 11.8, 12.2, 4.0, 9.0, 10.3, 11.4)
     };
+
+    /// <summary>Can also be dry paste, and that is the only one the meter can't find.</summary>
+    internal const string LoudHotQuiet = "It gets loud, then hot, then quiet.";
 
     /// <summary>What people say when they don't know what's wrong. Every line fits more than one part.</summary>
     private static readonly (string Text, CustomerWish Wish, ComponentType[] Fits)[] VagueComplaints =
@@ -39,8 +46,14 @@ public static class Diagnosis
         ("The camera app crashes.", CustomerWish.Camera, [ComponentType.Camera, ComponentType.Motherboard]),
         ("It gets hot, and then it dies.", CustomerWish.Heat, [ComponentType.Battery, ComponentType.Fan, ComponentType.Motherboard]),
         ("The screen goes dark now and then.", CustomerWish.Screen, [ComponentType.Screen, ComponentType.Battery, ComponentType.Motherboard]),
-        ("It doesn't care what I press.", CustomerWish.Screen, [ComponentType.Screen, ComponentType.Keyboard, ComponentType.Motherboard]),
-        ("It only wakes up on the charger.", CustomerWish.Charging, [ComponentType.Battery, ComponentType.ChargingPort])
+        ("It doesn't care what I press.", CustomerWish.Screen, [ComponentType.Screen, ComponentType.Keyboard, ComponentType.Stick, ComponentType.Motherboard]),
+        ("It only wakes up on the charger.", CustomerWish.Charging, [ComponentType.Battery, ComponentType.ChargingPort]),
+
+        // Consoles
+        ("It says there is no game in it. There is.", CustomerWish.Game, [ComponentType.CartridgeSlot, ComponentType.Motherboard]),
+        ("It just spins and thinks.", CustomerWish.Game, [ComponentType.DiscDrive, ComponentType.Motherboard]),
+        ("The light blinks, and then nothing.", CustomerWish.NoPower, [ComponentType.PowerSupply, ComponentType.Motherboard]),
+        (LoudHotQuiet, CustomerWish.Heat, [ComponentType.PowerSupply, ComponentType.Fan, ComponentType.Motherboard])
     ];
 
     /// <summary>The number on the meter. The same part always shows the same number, until it's swapped.</summary>
@@ -93,7 +106,7 @@ public static class Diagnosis
             return null;
 
         var part = fits[random.Next(fits.Count)];
-        return $"{RepairJob.Guess} the {(part == ComponentType.ChargingPort ? "charging port" : part.ToString().ToLowerInvariant())}.";
+        return $"{RepairJob.Guess} the {part.Name()}.";
     }
 
     /// <summary>The symptom a vague customer talks about, or null if the customer said something clearer.</summary>

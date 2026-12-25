@@ -111,7 +111,7 @@ public class CustomerTests
                 foreach (var model in new[] { DeviceCatalog.All.MaxBy(m => m.Name.Length)!, Qelvo })
                 {
                     var book = new CustomerBook();
-                    book.Record(Job("Linnea", model, model.Components.Contains(type) ? type : ComponentType.Battery), end, 1);
+                    book.Record(Job("Linnea", model, model.Components.Contains(type) ? type : model.PowerPart), end, 1);
                     Assert.InRange(book.Greet(Job("Linnea", Pomelo), 5)!.Length, 1, 90);
                 }
     }

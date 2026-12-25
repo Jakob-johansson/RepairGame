@@ -87,7 +87,10 @@ public static class SaveGameMapper
         OldBoards: workshop.OldBoards.Select(b => new SavedOldBoard(b.Model.Id, ToSaved(b.Board))).ToList(),
         BoughtAds: workshop.BoughtAds
             .Select(a => new SavedAd(a.Model.Id, a.Kind, a.Title, a.Text, a.Seller, a.SellerInfo, a.Price, a.Sign, a.Device is null ? null : ToSaved(a.Device)))
-            .ToList());
+            .ToList(),
+        KnownModels: workshop.KnownModels.ToList(),
+        Apps: workshop.Apps.Installed.ToList(),
+        NotScanned: workshop.Apps.NotScanned.ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -184,6 +187,12 @@ public static class SaveGameMapper
                 ad.Device is null ? null : FromSaved(ad.Device)));
         foreach (var old in save.OldBoards ?? [])
             workshop.AddOldBoard(new OldBoard(DeviceCatalog.Get(old.ModelId), FromSaved(old.Board)));
+        foreach (var model in save.KnownModels ?? [])
+            workshop.Learn(model);
+        foreach (var app in save.Apps ?? [])
+            workshop.Apps.Add(app);
+        foreach (var category in save.NotScanned ?? [])
+            workshop.Apps.SetScanning(category, false);
         workshop.RestoreExperience(save.Experience ?? []);
         workshop.RestoreAppExperience(save.AppExperience ?? []);
 
@@ -239,7 +248,7 @@ public static class SaveGameMapper
     internal static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,
         device.Components
-            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended))
+            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended, c.Need))
             .ToList(),
         device.Assembly.IsHeated,
         device.Assembly.IsOpen,
@@ -253,20 +262,22 @@ public static class SaveGameMapper
         board.LooksBurnt,
         Enum.GetValues<BoardChip>()
             .Select(chip => (Chip: chip, Spot: board.Get(chip)))
-            .Select(p => new SavedChipSpot(p.Chip, p.Spot.IsEmpty, p.Spot.IsNew, p.Spot.SolderedLegs.ToList()))
-            .ToList());
+            .Select(p => new SavedChipSpot(p.Chip, p.Spot.IsEmpty, p.Spot.IsNew, p.Spot.SolderedLegs.ToList(), p.Spot.IsTurned, p.Spot.BurntLegs.ToList()))
+            .ToList(),
+        board.Damage);
 
     private static Board FromSaved(SavedBoard saved) => new(
         saved.Faulty,
         saved.LooksBurnt,
-        saved.Spots.Select(s => (s.Chip, new ChipSpot(s.IsEmpty, s.IsNew, s.SolderedLegs))));
+        saved.Spots.Select(s => (s.Chip, new ChipSpot(s.IsEmpty, s.IsNew, s.SolderedLegs, s.IsTurned, s.BurntLegs))))
+        { Damage = saved.Damage };
 
     internal static Device FromSaved(SavedDevice saved)
     {
         var device = new Device(
             DeviceCatalog.Get(saved.ModelId),
             saved.Components.Select(c =>
-                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended)));
+                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended, c.Need)));
 
         // Opening clears the heat, so the order matters here.
         if (saved.IsOpen)

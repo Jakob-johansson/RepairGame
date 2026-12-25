@@ -34,12 +34,16 @@ public class UsedAdGenerator(Random random)
     private static readonly Dictionary<ComponentType, string[]> Faults = new()
     {
         [ComponentType.Battery] = ["Dies at 40 percent, every single time.", "Only lives as long as the cable is in."],
-        [ComponentType.Screen] = ["It met my bathroom floor. The glass lost.", "The screen went black, but it still rings."],
+        [ComponentType.Screen] = ["It met my bathroom floor. The glass lost.", "The screen went black, but it still makes sounds."],
         [ComponentType.ChargingPort] = ["You have to hold the cable just right, or it won't charge.", "It stopped charging. New cable, same thing."],
         [ComponentType.Motherboard] = ["Stone dead. My neighbour changed the battery, and it's still dead.", "It turned itself off in March and has not been back since."],
         [ComponentType.Camera] = ["Every photo looks like it's foggy outside.", "The camera shows a black square, and nothing else."],
         [ComponentType.Keyboard] = ["There was an accident with juice. Half the letters are on strike.", "The E, the R and the space bar have given up."],
-        [ComponentType.Fan] = ["Sounds like a hair dryer, gets hot and turns itself off.", "It rattles, and then it gets too hot to hold."]
+        [ComponentType.Fan] = ["Sounds like a hair dryer, gets hot and turns itself off.", "It rattles, and then it gets too hot to hold."],
+        [ComponentType.Stick] = ["Everybody in the game runs to the left. All the time.", "The stick is worn down. We played a lot that winter."],
+        [ComponentType.CartridgeSlot] = ["It can't find the game. The game is right there.", "The slot is loose. You can shake the game in, sometimes."],
+        [ComponentType.DiscDrive] = ["It takes the disc, thinks for a while and gives it back.", "The drive has started to growl. At me, I think."],
+        [ComponentType.PowerSupply] = ["Lightning, one evening in July. It hasn't said a word since.", "There was a pop, and then a smell. Now there's nothing."]
     };
 
     private static readonly string[] HonestTitles = ["{m}, needs repair", "{m} for somebody handy", "{m}, broken", "{m}, sold as it is", "Broken {m}, cheap"];
@@ -62,6 +66,14 @@ public class UsedAdGenerator(Random random)
         return Shuffle(ads);
     }
 
+    /// <summary>Somebody who is in a hurry to sell, or in a hurry to fool someone.</summary>
+    internal UsedAd GenerateBargain(IReadOnlyList<DeviceModel> models)
+    {
+        var model = models[random.Next(models.Count)];
+        var ad = random.NextDouble() < ScamChance ? CreateScam(Pick(Scams), model, Pick(Sellers)) : CreateBroken(model, Pick(Sellers));
+        return ad with { Price = RoundPrice(UsedPhonePrices.Broken(model) * (0.55 + random.NextDouble() * 0.25)) };
+    }
+
     private UsedAd CreateScam(Scam scam, DeviceModel model, string seller) => new(
         model,
         scam.Kind,
@@ -77,9 +89,14 @@ public class UsedAdGenerator(Random random)
     {
         if (random.NextDouble() < WorkingChance)
             return new UsedAd(model, AdKind.Honest, Fill("{m}, works fine", model),
-                "Nothing wrong with it. I got a new one for my birthday, so this one only lies in a drawer. You can call it before you buy it.",
+                "Nothing wrong with it. I got a new one for my birthday, so this one only lies in a drawer. You can try it before you buy it.",
                 seller, DescribeSeller(), RoundPrice(UsedPhonePrices.Working(model) * (0.62 + random.NextDouble() * 0.14)), "", Device.CreateWorking(model));
 
+        return CreateBroken(model, seller);
+    }
+
+    private UsedAd CreateBroken(DeviceModel model, string seller)
+    {
         var offers = new PhoneOfferGenerator(random);
         var first = offers.PickFault(model.Components);
         ComponentType? second = random.NextDouble() < TwoFaultsChance ? offers.PickFault(model.Components.Where(c => c != first)) : null;
@@ -97,7 +114,7 @@ public class UsedAdGenerator(Random random)
 
     private static int RoundPrice(double price) => (int)Math.Round(price / 10) * 10;
 
-    private string Pick(string[] options) => options[random.Next(options.Length)];
+    private T Pick<T>(T[] options) => options[random.Next(options.Length)];
 
     private List<T> Shuffle<T>(IEnumerable<T> items) => items.OrderBy(_ => random.Next()).ToList();
 }

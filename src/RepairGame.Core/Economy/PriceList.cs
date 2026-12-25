@@ -29,7 +29,11 @@ public class PriceList
             [ComponentType.Motherboard] = (900, 1599),
             [ComponentType.Camera] = (250, 599),
             [ComponentType.Keyboard] = (200, 549),
-            [ComponentType.Fan] = (120, 429)
+            [ComponentType.Fan] = (120, 429),
+            [ComponentType.Stick] = (70, 349),
+            [ComponentType.CartridgeSlot] = (90, 379),
+            [ComponentType.DiscDrive] = (280, 699),
+            [ComponentType.PowerSupply] = (190, 529)
         },
         new()
         {

@@ -14,7 +14,7 @@ public static class RepairLog
     private static string Describe(Workshop workshop, ComponentType type)
     {
         var repairs = workshop.GetExperience(type);
-        var name = type == ComponentType.ChargingPort ? "Port" : type == ComponentType.Motherboard ? "Board" : type.ToString();
+        var name = type == ComponentType.ChargingPort ? "Port" : type == ComponentType.Motherboard ? "Board" : char.ToUpperInvariant(type.Name()[0]) + type.Name()[1..];
 
         var verb = type == ComponentType.Motherboard ? "fixed" : "swapped"; // boards can be mended too
 

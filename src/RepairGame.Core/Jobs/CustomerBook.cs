@@ -86,7 +86,7 @@ public class CustomerBook
     }
 
     private static bool HasTroubleWith(RepairJob job, ComponentType type) =>
-        job.Device.Components.Any(c => c.Type == type && (c.IsFaulty || c.IsDirty));
+        job.Device.Components.Any(c => c.Type == type && c.HasFault);
 
     // Decided by the name and the day, so the same customer always tells the same story.
     private string? MentionFriend(string name, int day)
@@ -100,9 +100,5 @@ public class CustomerBook
         return friend is null ? null : $"{friend.Name} sent me. You fixed their {DeviceCatalog.Get(friend.ModelId).Name}.";
     }
 
-    private static string Name(ComponentType type) => type switch
-    {
-        ComponentType.ChargingPort => "charging port",
-        _ => type.ToString().ToLowerInvariant()
-    };
+    private static string Name(ComponentType type) => ComponentNames.Name(type);
 }

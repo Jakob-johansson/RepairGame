@@ -22,6 +22,13 @@ public record UsedAd(
     public const int Shipping = 29;
 
     public int Cost => Price + Shipping;
+
+    /// <summary>What it costs compared to what a working one sells for.</summary>
+    public double PriceLevel => Cost / (double)UsedPhonePrices.Working(Model);
+
+    /// <summary>All that an app can tell from the outside. It says nothing about what's in the box.</summary>
+    public bool LooksCheap => PriceLevel <= 0.33;
+
     public bool IsScam => Kind != AdKind.Honest;
 
     /// <summary>What the player finds in the mailbox the morning after.</summary>

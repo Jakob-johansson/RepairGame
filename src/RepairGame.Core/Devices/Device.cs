@@ -10,7 +10,7 @@ public class Device
     public Board? Board { get; internal set; }
 
     public IReadOnlyList<Component> Components => _components;
-    public bool IsWorking => _components.All(c => !c.IsFaulty && !c.IsDirty) && Assembly.IsClosed;
+    public bool IsWorking => _components.All(c => !c.HasFault) && Assembly.IsClosed;
 
     public Device(DeviceModel model, IEnumerable<Component> components)
     {
@@ -35,7 +35,10 @@ public class Device
             type,
             isBroken: type == faultyComponent && fault == FaultType.Broken,
             isDirty: type == faultyComponent && fault == FaultType.Dirty,
-            isCorroded: type == faultyComponent && fault == FaultType.Corroded));
+            isCorroded: type == faultyComponent && fault == FaultType.Corroded)
+        {
+            Need = type == faultyComponent && fault is (FaultType.OffCentre or FaultType.DryPaste or FaultType.StuckDisc) ? fault : null
+        });
 
         return new Device(model, components);
     }

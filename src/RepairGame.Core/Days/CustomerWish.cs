@@ -16,7 +16,8 @@ public enum CustomerWish
     Camera,
     Keyboard,
     Heat,
-    Apps
+    Apps,
+    Game
 }
 
 public static class CustomerWishes
@@ -41,7 +42,7 @@ public static class CustomerWishes
 
     public static CustomerWish SymptomOf(Device device)
     {
-        var fault = device.Components.FirstOrDefault(c => c.IsFaulty || c.IsDirty)?.Type;
+        var fault = device.Components.FirstOrDefault(c => c.HasFault)?.Type;
         return fault switch
         {
             ComponentType.Screen => CustomerWish.Screen,
@@ -49,6 +50,7 @@ public static class CustomerWishes
             ComponentType.Camera => CustomerWish.Camera,
             ComponentType.Keyboard => CustomerWish.Keyboard,
             ComponentType.Fan => CustomerWish.Heat,
+            ComponentType.Stick or ComponentType.CartridgeSlot or ComponentType.DiscDrive => CustomerWish.Game,
             _ => CustomerWish.NoPower
         };
     }

@@ -11,7 +11,7 @@ namespace RepairGame.Core.Tests.Repairs;
 
 public class BoardRepairTests
 {
-    private const float JustRight = 1f;
+    private static float JustRight(int leg) => BoardRepair.SecondsToMelt(leg) + 0.1f;
 
     private readonly Workshop _workshop = CreateWorkshop();
 
@@ -32,7 +32,9 @@ public class BoardRepairTests
         hands.Heat();
         hands.Open();
         hands.RemoveShield();
-        hands.TakeOut(ComponentType.Battery);
+        hands.TakeOut(job.Device.Model.PowerPart);
+        if (job.Device.Model.HasPaste)
+            hands.TakeOut(ComponentType.Fan);
         hands.TakeOut(ComponentType.Motherboard);
         return new BoardRepair(job, _workshop);
     }
@@ -40,7 +42,10 @@ public class BoardRepairTests
     private static void TouchAllLegs(BoardRepair repair, BoardChip chip)
     {
         for (var leg = 0; leg < Board.LegsPerChip; leg++)
-            Assert.Equal(RepairOutcome.Done, repair.Solder(chip, leg, JustRight).Outcome);
+        {
+            repair.Cool(3);
+            Assert.Equal(RepairOutcome.Done, repair.Solder(chip, leg, JustRight(leg)).Outcome);
+        }
     }
 
     private static void SwapChip(BoardRepair repair, BoardChip chip)
@@ -73,7 +78,14 @@ public class BoardRepairTests
 
         var hands = new HandsOnRepair(job, _workshop, new Random(1));
         hands.PutBack(ComponentType.Motherboard);
-        hands.PutBack(ComponentType.Battery);
+        if (job.Device.Model.HasPaste)
+        {
+            hands.WipePaste();
+            hands.SpreadPaste(0.6);
+            hands.PutBack(ComponentType.Fan);
+        }
+
+        hands.PutBack(job.Device.Model.PowerPart);
         TestRepairs.PutTogether(hands);
         Assert.True(job.Device.IsWorking);
     }
@@ -103,11 +115,151 @@ public class BoardRepairTests
         var bad = repair.Board.Faulty!.Value;
 
         Assert.Contains("short", repair.Solder(bad, 0, BoardRepair.MeltSeconds - 0.1f).Message);
-        Assert.Contains("smokes", repair.Solder(bad, 0, BoardRepair.SmokeSeconds + 0.1f).Message);
+        Assert.Contains("thick", repair.Solder(bad, BoardRepair.ThickLeg, BoardRepair.MeltSeconds).Message);
+        Assert.Equal(0, repair.Board.Damage);
+
+        var burnt = repair.Solder(bad, 0, repair.SecondsToSmoke(0));
+        Assert.Contains("smokes", burnt.Message);
+        Assert.Equal(RepairOutcome.Damaged, burnt.Outcome);
         Assert.True(repair.Board.Get(bad).IsSoldered(0));
+        Assert.True(repair.Board.Get(bad).IsBurnt(0));
+        Assert.Equal(1, repair.Board.Damage);
 
         Assert.Equal(RepairOutcome.Done, repair.Solder(bad, 0, BoardRepair.MeltSeconds).Outcome);
         Assert.False(repair.Board.Get(bad).IsSoldered(0));
+    }
+
+    private void Ruin(BoardRepair repair)
+    {
+        for (var i = 0; i < Board.MostDamage; i++)
+            repair.Solder(BoardChip.Power, i, repair.SecondsToSmoke(i));
+        Assert.True(repair.Board.IsRuined);
+    }
+
+    [Fact]
+    public void ThreeMistakes_KillTheBoard_AndOnlyANewOneHelps()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        Ruin(repair);
+
+        Assert.Equal(1, job.Accidents);
+        Assert.False(job.IsCleanJob);
+        Assert.All(new[] { repair.Solder(BoardChip.Power, 0, JustRight(0)), repair.LiftOff(BoardChip.Power), repair.Pull(BoardChip.Power),
+            repair.Place(BoardChip.Power, BoardChip.Power), repair.Turn(BoardChip.Power) }, r => Assert.Contains("dead", r.Message));
+
+        _workshop.Inventory.Add(PartKey.For(job.Device.Model, ComponentType.Motherboard), 1);
+        new HandsOnRepair(job, _workshop, new Random(1)).Fit(ComponentType.Motherboard);
+        Assert.Empty(_workshop.OldBoards);
+        Assert.Equal(1, _workshop.ScrapParts);
+        Assert.False(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+    }
+
+    [Fact]
+    public void ABoardThatWorked_IsBrokenWhenItDies()
+    {
+        var job = CreateJob(ComponentType.Battery);
+        Ruin(Open(job));
+
+        Assert.True(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+        Assert.False(job.Device.IsWorking);
+    }
+
+    [Fact]
+    public void AnOldBoard_ThatDies_IsScrap()
+    {
+        var repair = new BoardRepair(SwapWholeBoard(CreateJob()), _workshop);
+        Ruin(repair);
+
+        Assert.Empty(_workshop.OldBoards);
+        Assert.Equal(1, _workshop.ScrapParts);
+        Assert.Equal(0, BoardsInDrawer);
+    }
+
+    [Fact]
+    public void TheBoard_BlistersWithoutARest()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+        var leg = 0;
+        RepairResult result;
+        do
+            result = repair.Solder(bad, leg++, repair.SecondsToSmoke(leg - 1) - 0.05f);
+        while (result.Outcome == RepairOutcome.Done);
+
+        Assert.Contains("blisters", result.Message);
+        Assert.InRange(leg, 3, Board.LegsPerChip);
+        Assert.Equal(1, repair.Board.Damage);
+        repair.Cool(60);
+        Assert.Equal(0, repair.GetHeat(bad));
+    }
+
+    [Fact]
+    public void TearingOffAChip_HurtsTheBoard_ButItCanStillBeSaved()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        var bad = repair.Board.Faulty!.Value;
+        repair.Solder(bad, 0, JustRight(0));
+
+        Assert.Equal(RepairOutcome.Damaged, repair.Pull(bad).Outcome);
+        Assert.Equal(1, repair.Board.Damage);
+        Assert.False(repair.Board.Get(bad).IsBurnt(0));
+        Assert.True(repair.Board.Get(bad).IsBurnt(1));
+
+        repair.Place(bad, bad);
+        TouchAllLegs(repair, bad);
+        Assert.False(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+    }
+
+    [Fact]
+    public void AChipTheWrongWayAround_IsFriedByTheLastLeg()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        var bad = repair.Board.Faulty!.Value;
+        TouchAllLegs(repair, bad);
+        repair.LiftOff(bad);
+        repair.Place(bad, bad, isTurned: true);
+        for (var leg = 0; leg < Board.LegsPerChip; leg++)
+        {
+            repair.Cool(3);
+            Assert.Equal(leg == 5 ? RepairOutcome.Damaged : RepairOutcome.Done, repair.Solder(bad, leg, JustRight(leg)).Outcome);
+        }
+
+        Assert.Equal(bad, repair.Board.Faulty);
+        Assert.Equal(1, job.WastedParts);
+        Assert.True(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
+
+        SwapChip(repair, bad); // a second try, with the last chip
+        Assert.True(repair.Board.IsWorking);
+    }
+
+    [Fact]
+    public void AChip_CanBeTurnedUntilItIsSoldered()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+        Assert.Equal(RepairOutcome.NotPossible, repair.Turn(bad).Outcome);
+        TouchAllLegs(repair, bad);
+        repair.LiftOff(bad);
+        repair.Place(bad, bad, isTurned: true);
+        repair.Turn(bad);
+        Assert.False(repair.Board.Get(bad).IsTurned);
+
+        repair.Solder(bad, 0, JustRight(0));
+        Assert.Equal(RepairOutcome.NotPossible, repair.Turn(bad).Outcome);
+    }
+
+    [Fact]
+    public void ASteadyHand_HasMoreTime()
+    {
+        var repair = Open(CreateJob());
+        var before = repair.SecondsToSmoke(0);
+        for (var i = 0; i < 30; i++)
+            _workshop.LearnFrom(ComponentType.Motherboard);
+
+        Assert.InRange(repair.SecondsToSmoke(0) - before, 0.2f, 0.4f);
     }
 
     [Fact]
@@ -115,7 +267,7 @@ public class BoardRepairTests
     {
         var repair = Open(CreateJob());
         var bad = repair.Board.Faulty!.Value;
-        repair.Solder(bad, 0, JustRight);
+        repair.Solder(bad, 0, JustRight(0));
 
         Assert.Equal(RepairOutcome.NotPossible, repair.LiftOff(bad).Outcome);
         Assert.Equal(RepairOutcome.NotPossible, repair.Place(bad, bad).Outcome);
@@ -141,7 +293,7 @@ public class BoardRepairTests
         var bad = repair.Board.Faulty!.Value;
         SwapChip(repair, bad);
 
-        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(bad, 0, JustRight).Outcome);
+        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(bad, 0, JustRight(0)).Outcome);
         Assert.True(repair.Board.IsWorking);
     }
 
@@ -165,10 +317,10 @@ public class BoardRepairTests
         var board = job.Device.GetComponent(ComponentType.Motherboard);
         Assert.Null(repair.Board.Faulty);
 
-        repair.Solder(BoardChip.Power, 0, JustRight);
+        repair.Solder(BoardChip.Power, 0, JustRight(0));
         Assert.True(board.IsBroken);
 
-        repair.Solder(BoardChip.Power, 0, JustRight);
+        repair.Solder(BoardChip.Power, 0, JustRight(0));
         Assert.False(board.IsBroken);
     }
 
@@ -234,7 +386,7 @@ public class BoardRepairTests
         Assert.Equal(1, BoardsInDrawer);
         Assert.Empty(_workshop.OldBoards);
         Assert.Equal(0, job.WastedParts);
-        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(BoardChip.Power, 0, JustRight).Outcome);
+        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(BoardChip.Power, 0, JustRight(0)).Outcome);
     }
 
     [Fact]
@@ -323,8 +475,9 @@ public class BoardRepairTests
         var bad = repair.Board.Faulty!.Value;
         TouchAllLegs(repair, bad);
         repair.LiftOff(bad);
-        repair.Place(bad, bad);
-        repair.Solder(bad, 2, JustRight);
+        repair.Place(bad, bad, isTurned: true);
+        repair.Solder(bad, 2, JustRight(2));
+        repair.Solder(bad, 3, repair.SecondsToSmoke(3));
         _workshop.DropOff(job, 3, 600);
         _workshop.OrderChips(BoardChip.Sound, 2);
 
@@ -333,6 +486,9 @@ public class BoardRepairTests
         var spot = device.Board!.Get(bad);
 
         Assert.True(spot.IsNew);
+        Assert.True(spot.IsTurned);
+        Assert.True(spot.IsBurnt(3));
+        Assert.Equal(1, device.Board.Damage);
         Assert.Equal([false, false, true, false, false, false], Enumerable.Range(0, Board.LegsPerChip).Select(spot.IsSoldered));
         Assert.Null(device.Board.Faulty);
         Assert.True(device.GetComponent(ComponentType.Motherboard).IsBroken);

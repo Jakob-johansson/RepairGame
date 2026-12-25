@@ -242,10 +242,10 @@ public class AppHelpTests
     public void AppHelp_IsForEveryDeviceTheShopTakesIn()
     {
         var generator = new RepairJobGenerator(new Random(1), PriceList.Default()) { AppHelpChance = 1 };
-        var models = Enumerable.Range(0, 60)
-            .Select(_ => generator.Generate(offeredModels: DeviceCatalog.All, canNeedAppHelp: true).Device.Model).Distinct();
+        var models = Enumerable.Range(0, 300)
+            .Select(_ => generator.Generate(offeredModels: DeviceCatalog.All, canNeedAppHelp: true)).Where(j => j.AppHelp is not null).Select(j => j.Device.Model).Distinct();
 
-        Assert.Equal(DeviceCatalog.All.Count, models.Count());
+        Assert.Equal(DeviceCatalog.All.Where(m => m.Category != DeviceCategory.Console).OrderBy(m => m.Id), models.OrderBy(m => m.Id));
     }
 
     [Fact]

@@ -23,12 +23,18 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
     public int GetStock(ComponentType type) => workshop.Inventory.GetCount(PartKey.For(Device.Model, type));
 
     /// <summary>The part that is folded or put back last, on top of all the others.</summary>
-    public static ComponentType CoverOf(DeviceModel model) => model.IsScrewed ? ComponentType.Keyboard : ComponentType.Screen;
+    public static ComponentType CoverOf(DeviceModel model) => model switch
+    {
+        { Category: DeviceCategory.Laptop } => ComponentType.Keyboard,
+        { HasPaste: true } => ComponentType.DiscDrive, // it hangs below the lid
+        _ => ComponentType.Screen
+    };
 
     /// <summary>What gets full of lint or dust, and can be brushed clean from the outside.</summary>
-    public static ComponentType DustyPartOf(DeviceModel model) => model.IsScrewed ? ComponentType.Fan : ComponentType.ChargingPort;
+    public static ComponentType DustyPartOf(DeviceModel model) =>
+        model.IsHandheld ? ComponentType.CartridgeSlot : model.IsScrewed ? ComponentType.Fan : ComponentType.ChargingPort;
 
-    /// <summary>Lifts the cover of a laptop, when all the screws are out.</summary>
+    /// <summary>Lifts the cover of a laptop or a console, when all the screws are out.</summary>
     public RepairResult RemoveCover()
     {
         if (!Device.Model.IsScrewed || Assembly.IsOpen)
@@ -78,7 +84,7 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
         {
             part.CleanContacts();
             workshop.RecordCleaned(type);
-            return Done($"The green crust comes off. Now the contacts on the {type} shine.");
+            return Done($"The green crust comes off. Now the contacts on the {type.Name()} shine.");
         }
 
         if (!part.IsDirty)
@@ -87,6 +93,7 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
         part.Clean();
         return Done(type == ComponentType.Fan
             ? "A cloud of dust flies out of the fan. Much quieter."
+            : type == ComponentType.CartridgeSlot ? "Crumbs, sand and half a biscuit. Now a game fits again."
             : "Out comes a whole pocket of lint. Much better.");
     }
 
@@ -103,12 +110,12 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
         var reading = Diagnosis.Measure(job, type);
 
         if (!part.IsTested && !Diagnosis.CanRead(workshop, type))
-            return Done($"The {type} shows {reading}. Is that normal? See the journal (J).");
+            return Done($"The {type.Name()} shows {reading}. Is that normal? See the journal (J).");
 
         return Done(part.Test()
-            ? $"{reading}. The {type} is fine."
-            : part.IsCorroded ? $"{reading}. A bit low. The {type} has green crust from water. Brush it off!"
-            : $"{reading}. That's too low. The {type} is broken!");
+            ? $"{reading}. The {type.Name()} is fine."
+            : part.IsCorroded ? $"{reading}. A bit low. The {type.Name()} has green crust from water. Brush it off!"
+            : $"{reading}. That's too low. The {type.Name()} is broken!");
     }
 
     public RepairResult TakeOut(ComponentType type)
@@ -116,24 +123,31 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
         if (!CanReach(out var problem))
             return problem;
         if (!Assembly.IsInstalled(type))
-            return NotPossible($"The {type} is already out.");
+            return NotPossible($"The {type.Name()} is already out.");
 
-        var sparks = type is not (ComponentType.Battery or ComponentType.Motherboard)
-            && Assembly.IsConnected(ComponentType.Battery)
+        if (Device.Model.HasPaste && type == ComponentType.Motherboard && Assembly.IsInstalled(ComponentType.Fan))
+            return NotPossible("The fan sits on top of it. Take the fan out first.");
+
+        var power = Device.Model.PowerPart;
+        var sparks = type != power && type != ComponentType.Motherboard
+            && Assembly.IsConnected(power)
             && random.NextDouble() < ShortCircuitChance;
 
         Assembly.Disconnect(type);
         Assembly.Remove(type);
+        if (Device.Model.HasPaste && type == ComponentType.Fan)
+            Assembly.Paste = PasteState.Old;
 
         if (sparks)
         {
             job.Break(ComponentType.Motherboard);
-            return new RepairResult(RepairOutcome.Damaged, "Sparks! The battery was still in, and the motherboard is fried.");
+            return new RepairResult(RepairOutcome.Damaged, $"Sparks! The {power.Name()} was still in, and the motherboard is fried.");
         }
 
-        return Done(type != ComponentType.Battery && Assembly.IsConnected(ComponentType.Battery)
-            ? $"The {type} is out. Phew. Battery out first next time!"
-            : $"The {type} is out.");
+        return Done(type != power && Assembly.IsConnected(power)
+            ? $"The {type.Name()} is out. Phew. The {power.Name()} first next time!"
+            : Device.Model.HasPaste && type == ComponentType.Fan ? "The fan is out. Old paste never sticks twice: wipe it off (6)."
+            : $"The {type.Name()} is out.");
     }
 
     /// <summary>Puts the same part back.</summary>
@@ -141,10 +155,12 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
     {
         if (!CanReach(out var problem))
             return problem;
+        if (FindPasteProblem(type) is { } paste)
+            return paste;
 
         Install(type);
-        return Done(Device.GetComponent(type).IsMended ? $"The mended {type} is back in."
-            : Device.GetComponent(type).IsReplaced ? $"The new {type} is back in." : $"The old {type} is back in.");
+        return Done(Device.GetComponent(type).IsMended ? $"The mended {type.Name()} is back in."
+            : Device.GetComponent(type).IsReplaced ? $"The new {type.Name()} is back in." : $"The old {type.Name()} is back in.");
     }
 
     /// <summary>
@@ -156,15 +172,22 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
         if (!CanReach(out var problem))
             return problem;
         if (Assembly.IsInstalled(type))
-            return NotPossible($"Take the old {type} out first.");
+            return NotPossible($"Take the old {type.Name()} out first.");
         if (Device.GetComponent(type).IsReplaced)
-            return NotPossible($"You already have a new {type} on the mat.");
+            return NotPossible($"You already have a new {type.Name()} on the mat.");
         if (GetStock(type) == 0)
-            return NotPossible($"There's no {type} for this one in the drawer.");
+            return NotPossible($"There's no {type.Name()} for this one in the drawer.");
+
+        if (Device.GetComponent(type).Need == FaultType.StuckDisc)
+            return NotPossible("Somebody's disc is still in there. Close it, and fish the disc out (2).");
+        if (FindPasteProblem(type) is { } paste)
+            return paste;
 
         var oldPart = workshop.ReplaceComponent(job, type);
         Install(type);
-        return Done($"Click! The new {type} sits." + oldPart switch
+        if (Device.Model.HasPaste && type == ComponentType.Motherboard)
+            Assembly.Paste = PasteState.Wiped; // nobody has put any on a new board yet
+        return Done($"Click! The new {type.Name()} sits." + oldPart switch
         {
             OldPart.Kept => " The old one is kept, a new chip can mend it.",
             OldPart.Spare => " Nothing was wrong with the old one, so it's in the drawer.",
@@ -189,7 +212,7 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
     public RepairResult Glue()
     {
         if (Device.Model.IsScrewed)
-            return NotPossible("No glue in a laptop. It only has screws.");
+            return NotPossible("No glue here. It only has screws.");
         if (Assembly.IsClosed)
             return NotPossible("It's already closed.");
         if (FindHole() is { } hole)
@@ -241,17 +264,112 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
             Assembly.Connect(type);
         Assembly.Close();
 
+        if (Device.Components.Any(c => c.Need == FaultType.OffCentre) && Device.Components.All(c => !c.IsFaulty && !c.IsDirty))
+            return Done("It starts! But the stick pulls to one side. Drag it, and find the middle.");
+
         return Done(Device.IsWorking
-            ? "The logo lights up. It works!"
+            ? Device.Model.HasPaste ? "The TV wakes up. It works!" : "The logo lights up. It works!"
             : "You press the button. Something is still wrong with it.");
     }
+
+    // --- Only on consoles ---
+
+    /// <summary>How much paste is right, where 1 is all over the board.</summary>
+    public const double LeastPaste = 0.45;
+    public const double MostPaste = 0.75;
+
+    public RepairResult WipePaste()
+    {
+        if (!CanReach(out var problem))
+            return problem;
+        if (FindPastePlaceProblem() is { } wrong)
+            return wrong;
+        if (Assembly.Paste != PasteState.Old)
+            return NotPossible("It's already clean. Now a drop of new paste (5).");
+
+        Assembly.Paste = PasteState.Wiped;
+        return Done(Device.GetComponent(ComponentType.Fan).Need == FaultType.DryPaste
+            ? "Dry as an old biscuit! No wonder it got hot. Now new paste (5)."
+            : "The chip shines like a mirror. Now new paste (5).");
+    }
+
+    /// <param name="amount">From 0 to 1. A pea is right, a pancake is not.</param>
+    public RepairResult SpreadPaste(double amount)
+    {
+        if (!CanReach(out var problem))
+            return problem;
+        if (FindPastePlaceProblem() is { } wrong)
+            return wrong;
+        if (Assembly.Paste == PasteState.Old)
+            return NotPossible("Wipe off the old paste first, with the brush (6).");
+        if (Assembly.Paste == PasteState.Fresh)
+            return NotPossible("There's already a good drop on it. Put the fan back.");
+
+        if (amount < LeastPaste)
+            return NotPossible("Too little. It has to be a drop the size of a pea.");
+        if (amount > MostPaste)
+        {
+            Assembly.Paste = PasteState.Old;
+            return NotPossible("Oops, a pancake. Wipe it off (6) and try again.");
+        }
+
+        Assembly.Paste = PasteState.Fresh;
+        return Done("A perfect little pea. The fan presses it flat.");
+    }
+
+    /// <summary>The player has held the dot of the stick still in the middle.</summary>
+    public RepairResult CentreStick()
+    {
+        if (!Device.Model.IsHandheld)
+            return NotPossible("There's no stick on this one.");
+        if (!Assembly.IsClosed)
+            return NotPossible("Put it together first. It has to be on.");
+
+        var stick = Device.GetComponent(ComponentType.Stick);
+        if (stick.IsFaulty)
+            return NotPossible("The dot never stands still. This stick is worn out, and needs a new one.");
+        if (stick.Need is null)
+            return NotPossible("The stick already knows where the middle is.");
+
+        stick.Need = null;
+        return Done(Device.IsWorking ? "Right in the middle! The hero stands still. It works!" : "The stick is fine now. Something else is still wrong.");
+    }
+
+    /// <summary>A disc that has been stuck is pulled out of a closed console with the pick.</summary>
+    public RepairResult PullOutDisc()
+    {
+        var drive = Device.Components.FirstOrDefault(c => c.Need == FaultType.StuckDisc);
+        if (drive is null)
+            return NotPossible("There's no disc in there.");
+        if (!Assembly.IsClosed)
+            return NotPossible("The slot is in the lid. Close it first.");
+
+        drive.Need = null;
+        return Done(Device.IsWorking ? "Out it comes! \"Frog Racer 2\". Not even a scratch." : "The disc is out. Something else is still wrong.");
+    }
+
+    private RepairResult? FindPastePlaceProblem() =>
+        !Device.Model.HasPaste ? NotPossible("There's no paste in this one.")
+        : Assembly.IsInstalled(ComponentType.Fan) ? NotPossible("The paste is below the fan. Take the fan out first.")
+        : !Assembly.IsInstalled(ComponentType.Motherboard) ? NotPossible("The motherboard goes in first.")
+        : null;
+
+    /// <summary>The fan can only be put on a board that is there, with new paste on its chip.</summary>
+    private RepairResult? FindPasteProblem(ComponentType type) =>
+        !Device.Model.HasPaste || type != ComponentType.Fan ? null
+        : FindPastePlaceProblem() ?? Assembly.Paste switch
+        {
+            PasteState.Old => NotPossible("The old paste is still there. Wipe it off with the brush (6)."),
+            PasteState.Wiped => NotPossible("It needs new paste on the chip first (5)."),
+            _ => null
+        };
 
     private RepairResult? FindHole()
     {
         foreach (var type in Device.Model.Components)
         {
             if (!Assembly.IsInstalled(type))
-                return NotPossible($"There's still a hole where the {type} should be.");
+                return NotPossible($"There's still a hole where the {type.Name()} should be.");
         }
 
         return null;
@@ -261,6 +379,8 @@ public class HandsOnRepair(RepairJob job, Workshop workshop, Random random)
     {
         Assembly.Install(type);
         Assembly.Connect(type);
+        if (Device.Model.HasPaste && type == ComponentType.Fan)
+            Device.GetComponent(type).Need = null;
     }
 
     private bool CanReach(out RepairResult problem)

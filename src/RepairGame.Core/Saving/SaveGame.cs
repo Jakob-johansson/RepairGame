@@ -71,7 +71,10 @@ public record SaveGame(
     int? BalderVisits = null,
     int? BalderPettedOnDay = null,
     IReadOnlyList<SavedOldBoard>? OldBoards = null,
-    IReadOnlyList<SavedAd>? BoughtAds = null)
+    IReadOnlyList<SavedAd>? BoughtAds = null,
+    IReadOnlyList<string>? KnownModels = null,
+    IReadOnlyList<OwnApp>? Apps = null,
+    IReadOnlyList<DeviceCategory>? NotScanned = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
@@ -136,9 +139,10 @@ public record SavedAd(
 
 public record SavedOldBoard(string ModelId, SavedBoard Board);
 
-public record SavedBoard(BoardChip? Faulty, bool LooksBurnt, IReadOnlyList<SavedChipSpot> Spots);
+public record SavedBoard(BoardChip? Faulty, bool LooksBurnt, IReadOnlyList<SavedChipSpot> Spots, int Damage = 0);
 
-public record SavedChipSpot(BoardChip Chip, bool IsEmpty, bool IsNew, IReadOnlyList<bool> SolderedLegs);
+public record SavedChipSpot(BoardChip Chip, bool IsEmpty, bool IsNew, IReadOnlyList<bool> SolderedLegs,
+    bool IsTurned = false, IReadOnlyList<bool>? BurntLegs = null);
 
 public record SavedComponent(
     ComponentType Type,
@@ -149,4 +153,5 @@ public record SavedComponent(
     bool IsMeasured = false,
     bool IsCorroded = false,
     bool IsCracked = false,
-    bool IsMended = false);
+    bool IsMended = false,
+    FaultType? Need = null);

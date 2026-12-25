@@ -8,14 +8,30 @@ namespace RepairGame.Core.Repairs;
 /// <summary>
 /// The soldering station. A broken motherboard has one bad chip, and a new chip costs much less than a new board.
 /// Find the chip, melt its legs loose, lift it off, and solder a new one in its place.
+/// Boards are fragile: a leg that is held too long, a spot that gets too hot, a chip that is torn off or turned the wrong way
+/// all do damage, and after <see cref="Board.MostDamage"/> of those the board is scrap.
 /// </summary>
 public class BoardRepair
 {
     /// <summary>How long the iron has to touch a leg before the solder melts, in seconds.</summary>
-    public const float MeltSeconds = 0.5f;
+    public const float MeltSeconds = 0.55f;
 
-    /// <summary>After this long it starts to smoke, and that leg has to be done again.</summary>
-    public const float SmokeSeconds = 1.4f;
+    /// <summary>This leg goes to the big copper plate inside the board, that drinks the heat.</summary>
+    public const int ThickLeg = 4;
+    private const float ThickLegFactor = 1.7f;
+
+    /// <summary>From when it melts until it burns. A steady hand gets a little longer.</summary>
+    private const float ShortestWindow = 0.45f;
+    private const float WindowPerRepair = 0.03f;
+    private const int MostRepairsThatHelp = 10;
+
+    /// <summary>How much warmer the board gets for every second with the iron, and how fast it cools. At 1 it blisters.</summary>
+    public const float HeatPerSecond = 0.26f;
+    private const float CoolingPerSecond = 0.08f;
+    private const float HeatAfterBlister = 0.6f;
+
+    /// <summary>From here on it's time to let the board rest.</summary>
+    public const float HotBoard = 0.7f;
 
     private static readonly Dictionary<BoardChip, double> Volts = new()
     {
@@ -92,28 +108,68 @@ public class BoardRepair
             : $"{reading}. The {chip} chip is fine.");
     }
 
-    public static bool IsMelted(float seconds) => seconds >= MeltSeconds;
-    public static bool IsSmoking(float seconds) => seconds >= SmokeSeconds;
+    public static float SecondsToMelt(int leg) => leg == ThickLeg ? MeltSeconds * ThickLegFactor : MeltSeconds;
+
+    public float SecondsToSmoke(int leg) => SecondsToMelt(leg) + ShortestWindow
+        + WindowPerRepair * Math.Min(_workshop.GetExperience(ComponentType.Motherboard), MostRepairsThatHelp);
+
+    public static bool IsMelted(int leg, float seconds) => seconds >= SecondsToMelt(leg);
+    public bool IsSmoking(int leg, float seconds) => seconds >= SecondsToSmoke(leg);
+
+    /// <summary>How hot the board is around the chip, when the iron has been there for a while and hasn't been lifted yet.</summary>
+    public float GetHeat(BoardChip chip, float seconds = 0) => Board.Get(chip).Heat + seconds * HeatPerSecond;
+
+    /// <summary>The iron is away from the board for a moment.</summary>
+    public void Cool(float seconds)
+    {
+        foreach (var chip in Enum.GetValues<BoardChip>())
+            Board.Get(chip).Heat = Math.Max(0, Board.Get(chip).Heat - seconds * CoolingPerSecond);
+    }
 
     /// <summary>
     /// The iron has touched a leg for a while and is lifted. The legs of the old chip come loose, and those of a new one get stuck.
-    /// Too long only costs time: that leg has to be done again.
+    /// Too short only costs time, but too long burns the board.
     /// </summary>
     public RepairResult Solder(BoardChip chip, int leg, float seconds)
     {
         var spot = Board.Get(chip);
         if (IsInDrawer)
             return NotPossible("This one is done. It lies in the drawer.");
+        if (Board.IsRuined)
+            return Ruined();
         if (spot.IsEmpty)
             return NotPossible($"There's no chip here. Drag a new {chip} chip from the drawer.");
         if (spot is { IsNew: true } && spot.IsSoldered(leg))
             return NotPossible("That leg already sits. It shines.");
-        if (IsSmoking(seconds))
-            return NotPossible("It smokes! Too long. Let go when the solder gets shiny, and try that leg again.");
-        if (!IsMelted(seconds))
-            return NotPossible("Too short. Hold the iron still until the solder gets shiny.");
+
+        spot.Heat += seconds * HeatPerSecond;
+        if (IsSmoking(leg, seconds))
+        {
+            spot.Burn(leg);
+            return Damage("It smokes! The copper below that leg is burnt.");
+        }
+
+        if (spot.Heat >= 1)
+        {
+            spot.Heat = HeatAfterBlister;
+            return Damage("The board blisters! Let it rest between the legs.");
+        }
+
+        if (!IsMelted(leg, seconds))
+            return NotPossible(leg == ThickLeg
+                ? "Too short. That's the thick leg, it needs longer than the others."
+                : "Too short. Hold the iron still until the solder gets shiny.");
 
         spot.SetSoldered(leg, !spot.IsSoldered(leg));
+        if (spot is { IsNew: true, IsFastened: true, IsTurned: true })
+        {
+            Board.FryChip(chip);
+            CheckBoard();
+            if (_job is not null)
+                _job.WastedParts++;
+            return Damage($"Bang! The {chip} chip sat the wrong way around. It's fried.");
+        }
+
         CheckBoard();
 
         if (IsInDrawer)
@@ -123,25 +179,78 @@ public class BoardRepair
                 : spot.IsFastened ? $"The {chip} chip sits."
                 : "That leg sits.");
 
-        return Done(spot.IsLoose ? $"The {chip} chip is loose. Drag it off the board." : "That leg is loose.");
+        return Done(spot.IsLoose && !spot.IsNew ? $"The {chip} chip is loose. Drag it off the board." : "That leg is loose.");
+    }
+
+    /// <summary>One more mark on the board. It can take a few.</summary>
+    private RepairResult Damage(string message)
+    {
+        Board.Damage++;
+        if (!Board.IsRuined)
+        {
+            var left = Board.MostDamage - Board.Damage;
+            return new RepairResult(RepairOutcome.Damaged, $"{message} {(left == 1 ? "One more like that, and it's dead." : "It can take two more.")}");
+        }
+
+        CheckBoard();
+        if (_job is not null)
+            _job.Accidents++;
+        else
+            _workshop.Scrap(_oldBoard!);
+        return new RepairResult(RepairOutcome.Damaged, $"{message} The board is dead.");
+    }
+
+    private RepairResult Ruined() => NotPossible(_job is null ? "This board is dead. It's in the box with old parts." : "This board is dead. Only a new one can help now.");
+
+    /// <summary>Tears the chip off, whether its legs are loose or not.</summary>
+    public RepairResult Pull(BoardChip chip)
+    {
+        var spot = Board.Get(chip);
+        if (Board.IsRuined || spot.IsEmpty || spot.IsLoose || IsInDrawer)
+            return LiftOff(chip);
+
+        for (var leg = 0; leg < Board.LegsPerChip; leg++)
+            if (spot.IsSoldered(leg))
+                spot.Burn(leg);
+        spot.LiftOff();
+        CheckBoard();
+        return Damage($"Rrrip! The {chip} chip took some copper with it.");
+    }
+
+    /// <summary>A new chip that isn't soldered yet can still be turned.</summary>
+    public RepairResult Turn(BoardChip chip)
+    {
+        var spot = Board.Get(chip);
+        if (Board.IsRuined)
+            return Ruined();
+        if (spot is not { IsNew: true, IsLoose: true })
+            return NotPossible("It's soldered. It can't be turned like that.");
+
+        spot.Turn();
+        return Done("You turn the chip around. The dot on it belongs by the mark on the board.");
     }
 
     public RepairResult LiftOff(BoardChip chip)
     {
         var spot = Board.Get(chip);
+        if (Board.IsRuined)
+            return Ruined();
         if (spot.IsEmpty)
             return NotPossible("There's no chip here.");
         if (spot.IsNew)
             return NotPossible($"That's the new one. Solder its {Board.LegsPerChip} legs.");
         if (!spot.IsLoose)
-            return NotPossible("It's stuck. Melt all its legs loose with the iron first (1).");
+            return NotPossible("It's stuck. Melt all its legs loose first (1), or you'll tear up the board.");
 
         spot.LiftOff();
         return Done($"The old {chip} chip is off. Now a new one from the drawer.");
     }
 
-    public RepairResult Place(BoardChip chip, BoardChip place)
+    /// <param name="isTurned">True when the dot on the chip is in the wrong corner. Nothing says so until it gets power.</param>
+    public RepairResult Place(BoardChip chip, BoardChip place, bool isTurned = false)
     {
+        if (Board.IsRuined)
+            return Ruined();
         if (chip != place)
             return NotPossible($"That's a {chip} chip. This place says {place.ToString().ToUpperInvariant()}.");
         if (!Board.Get(place).IsEmpty)
@@ -155,8 +264,8 @@ public class BoardRepair
         else if (_job is not null)
             _job.WastedParts++;
 
-        Board.PutNewChip(chip);
-        return Done($"The new {chip} chip lies in its place. Solder all its legs.");
+        Board.PutNewChip(chip, isTurned);
+        return Done($"The new {chip} chip lies there. Is its dot by the mark? Click to turn it.");
     }
 
     /// <summary>A board only works when every chip does, also one that was fine before the player started on it.</summary>

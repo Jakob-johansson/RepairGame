@@ -83,6 +83,7 @@ public partial class WorkDay
         workshop.Accessories.Deliver();
         workshop.Chips.Deliver();
         workshop.DaysOff.RemoveBefore(dayNumber);
+        NewModel = workshop.ReleaseNewModel(dayNumber);
         CollectLateOrder();
         CollectBoughtAds();
 
@@ -361,7 +362,7 @@ public partial class WorkDay
     /// <summary>The phones under Sune's counter tonight. Empty when he isn't in.</summary>
     public IReadOnlyList<PhoneOffer> SuneOffers =>
         SuneShop.IsOpen(this)
-            ? _suneOffers ??= new PhoneOfferGenerator(_random).GenerateEvening()
+            ? _suneOffers ??= new PhoneOfferGenerator(_random).GenerateEvening(DeviceCatalog.All.Where(m => m.Category == DeviceCategory.Phone && _workshop.Knows(m)).ToList())
             : [];
 
     /// <summary>What's on the tables today. Empty when it isn't Saturday.</summary>
@@ -405,7 +406,7 @@ public partial class WorkDay
         Report.RecordPhoneBought(offer.Price);
 
         var phone = _workshop.BuyPhone(offer);
-        if (_random.NextDouble() < PhoneMemories.Chance)
+        if (phone.Device.Model.Category != DeviceCategory.Console && _random.NextDouble() < PhoneMemories.Chance)
             phone.MemoryId = PhoneMemories.Next(_workshop)?.Id;
         return phone;
     }
@@ -535,6 +536,7 @@ public partial class WorkDay
         if (IsClosed)
             return;
 
+        LookForLateAd();
         SpawnDuePickups();
         SpawnDueBookings();
         SpawnDueBuyers();

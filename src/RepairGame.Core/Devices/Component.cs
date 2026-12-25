@@ -10,6 +10,12 @@ public class Component
     /// <summary>It doesn't work, whether it needs a new part or only a brush.</summary>
     public bool IsFaulty => IsBroken || IsCorroded;
 
+    /// <summary>What it needs besides a new part or a brush, or null. The part itself is fine, so the meter doesn't notice.</summary>
+    public FaultType? Need { get; internal set; }
+
+    /// <summary>Anything at all that keeps the device from working.</summary>
+    public bool HasFault => IsFaulty || IsDirty || Need is not null;
+
     public bool IsTested { get; private set; }
     public bool IsReplaced { get; private set; }
 
@@ -33,9 +39,10 @@ public class Component
     /// <summary>Recreates a component from a save.</summary>
     internal static Component Restore(
         ComponentType type, bool isBroken, bool isDirty, bool isTested, bool isReplaced, bool isMeasured = false,
-        bool isCorroded = false, bool isCracked = false, bool isMended = false) =>
+        bool isCorroded = false, bool isCracked = false, bool isMended = false,
+        FaultType? need = null) =>
         new(type, isBroken, isDirty, isCorroded)
-            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked, IsMended = isMended };
+            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked, IsMended = isMended, Need = need };
 
     public bool Test()
     {
@@ -90,5 +97,9 @@ public class Component
         IsTested = true;
         IsMended = false;
         IsReplaced = true;
+
+        // A new stick doesn't know where its middle is. Paste has nothing to do with the fan itself.
+        if (Type == ComponentType.Stick)
+            Need = FaultType.OffCentre;
     }
 }

@@ -12,6 +12,7 @@ public static class UpgradeCatalog
         new(UpgradeType.BulkSupplier, "Bulk supplier deal", "Parts cost 20% less.", 3000, 45),
         new(UpgradeType.MicroSolderingStation, "Micro-soldering station", "Take on motherboard repairs, and solder new chips instead of buying new boards. 2 of each chip are included.", 6000, 50),
         new(UpgradeType.TabletKit, "Tablet kit", "Take on tablets. A battery and a port are included.", 4500, 50),
+        new(UpgradeType.ConsoleCorner, "Console corner", "Take on game consoles: a small TV to test them on, thermal paste and the first parts are included.", 6500, 52),
         new(UpgradeType.LaptopBench, "Laptop bench", "Take on laptops. A battery and a port are included.", 9000, 60),
         new(UpgradeType.MarketStall, "Market stall", "3 more phones for sale, and more buyers. Rent +400 kr.", 8000, 60),
         new(UpgradeType.Renovation, "Renovation", "New walls and floor. Customers pay 10% more.", 8000, 60),

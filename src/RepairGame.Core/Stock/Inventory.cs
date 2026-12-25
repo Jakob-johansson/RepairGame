@@ -18,10 +18,10 @@ public class Inventory
         return inventory;
     }
 
-    /// <summary>One battery and one port, enough to say yes to the first customers.</summary>
+    /// <summary>One battery and one port, enough to say yes to the first customers. Consoles have other parts that wear out.</summary>
     internal void AddStarterParts(DeviceModel model)
     {
-        foreach (var type in new[] { ComponentType.Battery, ComponentType.ChargingPort })
+        foreach (var type in new[] { ComponentType.Battery, ComponentType.ChargingPort, ComponentType.Stick, ComponentType.PowerSupply })
             if (model.Components.Contains(type))
                 Add(PartKey.For(model, type), 1);
     }
