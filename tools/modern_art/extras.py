@@ -1,4 +1,4 @@
-"""Biscuit the cat, Emelie's portrait from docs/concept-art/world-vision.png, and the repair bench in evening colours."""
+"""Golfen and Balder the cats, Emelie's portrait from docs/concept-art/world-vision.png, and the repair bench in evening colours."""
 import math
 import sys
 from pathlib import Path
@@ -7,41 +7,73 @@ from canvas import BAYER, LINE, OUT, ROOT, Canvas, color, mix, shade
 
 FIRST_LOOK = ROOT / "docs" / "original-art" / "first-look"
 
-# W white, G grey patch, D shade, P pink, E eye, . nothing
-SITTING = [
+# Golfen: B brown, G grey, K dark spot, L light, D shade, P pink, E eye. Balder: N black, M light on the fur, D shade, P nose, E eye. "." nothing
+GOLFEN_SITTING = [
     "...............",
-    "..W....W.......",
-    ".WPW..WPW......",
-    ".GGWWWWWW......",
-    ".GGWWWWWW......",
-    ".GEWWWEWW......",
-    ".WWWPPWWW......",
-    "..WWWWWW.......",
-    "..WWWWWWWW.....",
-    ".WWWWWWWGGG....",
-    ".WWWWWWWGGGG...",
-    ".WWDWWWWWGGG..W",
-    ".WWDWWWWWWWW..W",
-    ".WWDWWDWWWWW.WW",
-    ".WWDWWDWWWWWWW.",
-    "..WW.WWWWWWWW..",
+    "..B....G.......",
+    ".BPB..GPG......",
+    ".BBKBGKGG......",
+    ".BBBKGGGG......",
+    ".BEBLLGEG......",
+    ".BLLPPLLG......",
+    "..BLLLLG.......",
+    "..BBLLBKBB.....",
+    ".BKBLLBBBGG....",
+    ".BBBLLBKGGGG...",
+    ".BLDLLBBBKGG..K",
+    ".BLDLLBKBBGB..B",
+    ".GLDLLDBBBKB.KK",
+    ".LLDLLDBKBBBBB.",
+    "..LL.LLLBBBBB..",
 ]
-SLEEPING = [
+GOLFEN_SLEEPING = [
     "....................",
-    "..W...W.............",
-    ".WPW.WPW...WWWWW....",
-    ".GGWWWWW.WWWWGGGWW..",
-    ".GGWWWWWWWWWGGGGGWW.",
-    ".EEWWEEWWWWWWGGGWWW.",
-    ".WWWPWWWWWWWWWWWWWW.",
-    "..WWWWWDDWWWWWWWWWW.",
-    "..WWWWWWWDDDWWWWWWW.",
-    "...WWWWWWWWWWWWWWW..",
+    "..B...G.............",
+    ".BPB.GPG...BBKBB....",
+    ".BKBBGKG.BKBBBGGKG..",
+    ".BBBGGGGBBBKBGGGGGG.",
+    ".EEBLEEGBKBBBGKGGKG.",
+    ".LLLPLLGBBBKBBGGGGG.",
+    "..LLLLBDDBBBBKBBKGB.",
+    "..BLLLBBBDDDBBBBBBB.",
+    "...LLLBBKBBBBBKBBB..",
 ]
-TONES = {"W": "#ece6ee", "G": "#8a8496", "D": "#c0b8c8", "P": "#e09aa4", "E": "#2a2234"}
+BALDER_SITTING = [
+    "...............",
+    "..N....N.......",
+    ".NDN..NDM......",
+    ".NNNNNNNM......",
+    ".NNNNNNNM......",
+    ".NENNNENM......",
+    ".NNNPPNNM......",
+    "..NNNNNM.......",
+    "..NNNNNNMM.....",
+    ".NNNNNNNNMM....",
+    ".NNNNNNNNNMM...",
+    ".NNDNNNNNNNM..M",
+    ".NNDNNNNNNNM..N",
+    ".NNDNNDNNNNN.NN",
+    ".NNDNNDNNNNNNN.",
+    "..NN.NNNNNNNN..",
+]
+BALDER_SLEEPING = [
+    "....................",
+    "..N...N.............",
+    ".NDN.NDN...MMMMM....",
+    ".NNNNNNN.MMNNNNNMM..",
+    ".NNNNNNNNNNNNNNNNMM.",
+    ".DDNNDDNNNNNNNNNNNM.",
+    ".NNNPNNNNNNNNNNNNNM.",
+    "..NNNNNDDNNNNNNNNNN.",
+    "..NNNNNNNDDDNNNNNNN.",
+    "...NNNNNNNNNNNNNNN..",
+]
+GOLFEN = {"B": "#8c6446", "G": "#8a8490", "K": "#4c3830", "L": "#b8a28c", "D": "#8a7664", "P": "#d88c8c", "E": "#2a2234"}
+BALDER = {"N": "#332d42", "M": "#544c6c", "D": "#6e658a", "P": "#8c6878", "E": "#f0c850"}
 
 
-def cat(name, rows):
+def cat(name, rows, tones, is_mirrored=False):
+    rows = [row[::-1] for row in rows] if is_mirrored else rows
     w, h = len(rows[0]) + 2, len(rows) + 2
     c = Canvas(w, h)
     filled = {(x + 1, y + 1): k for y, row in enumerate(rows) for x, k in enumerate(row) if k != "."}
@@ -50,8 +82,8 @@ def cat(name, rows):
             if (x + dx, y + dy) not in filled:
                 c.dot(x + dx, y + dy, LINE)
     for (x, y), k in filled.items():
-        tone = color(TONES[k])
-        if k in "WG" and (x, y + 1) not in filled:
+        tone = color(tones[k])
+        if k in "BGLN" and (x, y + 1) not in filled:
             tone = shade(tone, -0.2)
         c.dot(x, y, tone)
     c.save(OUT / "characters" / f"{name}.png")
@@ -217,8 +249,10 @@ def small_things():
 
 
 if __name__ == "__main__":
-    cat("biscuit_sitting", SITTING)
-    cat("biscuit_sleeping", SLEEPING)
+    cat("golfen_sitting", GOLFEN_SITTING, GOLFEN)
+    cat("golfen_sleeping", GOLFEN_SLEEPING, GOLFEN)
+    cat("balder_sitting", BALDER_SITTING, BALDER, is_mirrored=True)
+    cat("balder_sleeping", BALDER_SLEEPING, BALDER, is_mirrored=True)
     emelie()
     desk()
     repair_mat()

@@ -482,15 +482,14 @@ def glue():
 
 
 def brush():
+    """A thin one for small places. The hairs have to fit in a charging port, which is about 10 pixels wide here."""
     c = Canvas(22, 76)
-    for x in range(5, 17):                                      # every hair has its own length
-        top = (4, 2, 3, 1, 2, 1, 2, 1, 3, 2, 3, 5)[x - 5]
-        spread = 1 if x in (5, 16) else 0
-        c.r(x, top + spread, 1, 17 - top, ("#fff2d4", "#ecdcba", "#cdb88e", "#ecdcba")[x % 4])
-        c.dot(x, 16, "#a88e66")
-    turned(c, 11, [(17, 6), (21, 6), (29, 4.5), (31, 4.5)], GOLD)
-    rings(c, 11, 5, (20, 26), "#7a5228")
-    turned(c, 11, [(31, 4), (35, 5), (44, 5.5), (62, 4), (70, 3.5), (73, 2.5), (74, 2)], "#b0643e")
+    for x, top in ((9, 5), (10, 2), (11, 1), (12, 3), (13, 6)):  # every hair has its own length
+        c.r(x, top, 1, 14 - top, ("#ecdcba", "#fff2d4", "#ecdcba", "#cdb88e")[(x - 9) % 4])
+        c.dot(x, 13, "#a88e66")
+    turned(c, 11, [(14, 2.5), (18, 3), (27, 4), (30, 4)], GOLD)
+    rings(c, 11, 4, (24, 27), "#7a5228")
+    turned(c, 11, [(30, 3.5), (35, 4.5), (44, 5), (62, 4), (70, 3.5), (73, 2.5), (74, 2)], "#b0643e")
     for x, y, length in ((9, 38, 8), (12, 44, 10), (10, 52, 6), (13, 58, 6)):
         c.r(x, y, 1, length, tone(color("#b0643e"), -0.2))
     c.r(10, 67, 2, 2, LINE)

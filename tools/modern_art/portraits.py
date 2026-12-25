@@ -62,10 +62,11 @@ def save(c, name):
 
 
 if __name__ == "__main__":
+    save(backdrop("#5a5878"), "backdrop")                   # the game puts the player in front of it
     save(cake_tin(), "cake_tin")
     save(telephone("#5a4a6c", "#a0432f"), "dad")
     save(telephone("#4a6a6c", "#3f7f7a"), "birgit")
     save(telephone("#4a6a6c", "#3f7f7a"), "unknown_number")
     for key, value in PEOPLE.items():
-        if not key.startswith("seller") and key not in ("stranger", "emelie"):
-            portrait("your_own" if key == "player" else key, value)
+        if not key.startswith("seller") and key not in ("stranger", "emelie", "player"):
+            portrait(key, value)
