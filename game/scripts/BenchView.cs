@@ -257,6 +257,7 @@ public partial class BenchView : Node2D
 		BuildTools();
 		BuildLabels();
 		BuildShelf();
+		BuildStation();
 		BuildTray();
 		BuildHands();
 
@@ -295,6 +296,7 @@ public partial class BenchView : Node2D
 
 		_hintLabel.Text = UsesHands ? BuildHandsHint() : BuildHint();
 		ProcessHands((float)delta);
+		ProcessStation((float)delta);
 	}
 
 	// The notes can be opened on top of the bench, and are shown on the ticket and the shelf.
@@ -314,8 +316,8 @@ public partial class BenchView : Node2D
 
 		if (@event.IsActionPressed("cancel"))
 		{
-			if (_isAtShelf)
-				SlideTo(shelf: false);
+			if (_place != Place.Bench)
+				SlideTo(Place.Bench);
 			else
 				GoBack();
 			GetViewport().SetInputAsHandled();
@@ -324,7 +326,7 @@ public partial class BenchView : Node2D
 
 		if (@event.IsActionPressed("move_left") || @event.IsActionPressed("move_right"))
 		{
-			SlideTo(shelf: @event.IsActionPressed("move_left"));
+			Walk(toTheLeft: @event.IsActionPressed("move_left"));
 			GetViewport().SetInputAsHandled();
 			return;
 		}
@@ -336,21 +338,36 @@ public partial class BenchView : Node2D
 			return;
 		}
 
-		if (!_isAtShelf && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.H })
+		if (_place == Place.Bench && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.H })
 		{
 			SwitchWay();
 			GetViewport().SetInputAsHandled();
 			return;
 		}
 
-		if (!_isAtShelf
+		if (_place != Place.Shelf
 			&& @event is InputEventKey { Pressed: true, Echo: false } key
 			&& key.Keycode >= Key.Key1
 			&& key.Keycode <= Key.Key8)
 		{
-			SelectTool(Tools[(int)(key.Keycode - Key.Key1)].Tool);
+			var tool = Tools[(int)(key.Keycode - Key.Key1)].Tool;
+			if (_place == Place.Station)
+				SelectStationTool(tool);
+			else
+				SelectTool(tool);
 			GetViewport().SetInputAsHandled();
 		}
+	}
+
+	/// <summary>The shelves are to the left of the bench, and the soldering station to the right.</summary>
+	private void Walk(bool toTheLeft)
+	{
+		if (_place == Place.Shelf ? !toTheLeft : _place == Place.Station && toTheLeft)
+			SlideTo(Place.Bench);
+		else if (_place == Place.Bench && toTheLeft)
+			SlideTo(Place.Shelf);
+		else if (_place == Place.Bench && HasStation)
+			SlideTo(Place.Station);
 	}
 
 	// --- Building the scene ---
@@ -373,11 +390,13 @@ public partial class BenchView : Node2D
 				AddChild(CreatePixelSprite(path, Desk(position.X, position.Y)));
 		}
 
+		_deskThings = new Node2D();
+		AddChild(_deskThings);
 		foreach (var (name, place) in new[]
 		         {
 			         ("bench/mug", new Vector2(872, 426)), ("bench/screw_tin", new Vector2(946, 460))
 		         })
-			ArtStyle.AddPicture(this, name, new Rect2(place, new Vector2(48, 48)));
+			ArtStyle.AddPicture(_deskThings, name, new Rect2(place, new Vector2(48, 48)));
 
 		_toolRoll = new Sprite2D { Position = new Vector2(870, 54), Centered = false, Scale = Vector2.One * PixelCanvas.Pixel, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
 		AddChild(_toolRoll);
@@ -518,7 +537,7 @@ public partial class BenchView : Node2D
 			Position = Desk(18, 410) + new Vector2(136, 0),
 			CustomMinimumSize = new Vector2(ClipboardRect.Size.X - 136, 0)
 		};
-		shelfButton.Pressed += () => SlideTo(shelf: true);
+		shelfButton.Pressed += () => SlideTo(Place.Shelf);
 		AddChild(shelfButton);
 	}
 
@@ -776,8 +795,8 @@ public partial class BenchView : Node2D
 
 	private void ShowResult(RepairResult result)
 	{
-		_resultLabel.Text = result.Message;
-		_resultLabel.Modulate = result.Outcome switch
+		_resultLabel.Text = _stationResult.Text = result.Message;
+		_resultLabel.Modulate = _stationResult.Modulate = result.Outcome switch
 		{
 			RepairOutcome.Done => Colors.White,
 			RepairOutcome.NotPossible => new Color("#ffd166"),
@@ -799,6 +818,7 @@ public partial class BenchView : Node2D
 		RefreshTicket();
 		RefreshShelf();
 		RefreshHands();
+		RefreshStation();
 		if (withTray)
 		{
 			RefreshTray();
@@ -1242,6 +1262,7 @@ public partial class BenchView : Node2D
 
 	private static (string Text, string Color) GetStatus(Component component) =>
 		component.IsReplaced && !component.IsBroken ? ("New", "#2f6f9f") :
+		component.IsMended ? ("Fixed", "#4a7c44") :
 		!component.IsTested ? ("?", "#6e6559") :
 		component.IsBroken ? ("Bad", "#b8453a") :
 		component.IsCorroded ? ("Brush", "#2f7f70") : ("OK", "#4a7c44");

@@ -36,6 +36,9 @@ public abstract partial class RoomView : Node2D
     /// <summary>What the player can do here, and the panels for it.</summary>
     protected abstract void BuildInteractions();
 
+    /// <summary>What it sounds like to walk here: wood, stone, grass or snow.</summary>
+    protected virtual string Ground => "wood";
+
     /// <summary>The light, or the rain.</summary>
     protected virtual void BuildMood() => AddChild(new RoomMood());
 
@@ -45,7 +48,7 @@ public abstract partial class RoomView : Node2D
     {
         BuildRoom();
 
-        _player = new PlayerCharacter { Position = new Vector2(StartX, FloorY) };
+        _player = new PlayerCharacter { Position = new Vector2(StartX, FloorY), Ground = Ground };
         AddChild(_player);
         BuildMood();
 

@@ -18,6 +18,9 @@ public static class SeasonLook
         return ArtStyle.Find(seasonal) is null ? name : seasonal;
     }
 
+    /// <summary>What it sounds like to walk outside. In the winter there is snow on everything.</summary>
+    public static string Ground(string usual) => Now == Season.Winter ? "snow" : usual;
+
     /// <summary>Rain, snow or leaves, or null when the sky is empty today.</summary>
     /// <param name="area">Where it falls, or null for the whole street.</param>
     /// <param name="amount">1 is the whole street.</param>

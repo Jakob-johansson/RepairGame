@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;
@@ -6,23 +8,30 @@ using RepairGame.Core.Town;
 public partial class ParkView : PlaceView
 {
     private const float BenchX = 576f;
-    private const float CatX = 720f;
+    private const float GolfenX = 720f;
+    private const float BalderX = 432f;
     private const float WalkerX = 960f;
 
     // The boards and legs of the bench in the picture. They are drawn again in front of whoever sits there.
     private static readonly Rect2[] BenchParts =
         [new(246, 184, 84, 7), new(246, 193, 84, 7), new(242, 202, 92, 6), new(250, 182, 5, 38), new(322, 182, 5, 38)];
 
-    private Node2D? _cat;
+    private readonly List<Cat> _cats = [];
     private Node2D _sitting = null!;
 
     protected override string Picture => SeasonLook.PictureName(TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day");
-    protected override string Hint => _cat is null ? "The path along the lake. Take your time." : "Somebody small is sitting by the bench.";
+    protected override string Hint => _cats.Count switch
+    {
+        0 => "The path along the lake. Take your time.",
+        1 => "Somebody small is sitting by the bench.",
+        _ => "Two small somebodies are sitting by the bench."
+    };
     protected override TownPlace Place => TownPlace.Park;
     protected override float DoorX => 110f;
     protected override float MinX => 60f;
     protected override float MaxX => 1090f;
     protected override bool IsIndoors => false;
+    protected override string Ground => SeasonLook.Ground("grass");
 
     // Somebody out for a walk, on the days they do that.
     private static string? Walker =>
@@ -37,11 +46,11 @@ public partial class ParkView : PlaceView
         if (Walker is { } walker)
             AddPerson(walker, WalkerX, facesLeft: true);
 
-        if (!Session.Workshop.Biscuit.IsInPark(Session.Day))
-            return;
-
-        _cat = CreateCat("biscuit_sitting", new Vector2(CatX, FloorY + 6));
-        AddChild(_cat);
+        foreach (var cat in new[] { Session.Workshop.Golfen, Session.Workshop.Balder }.Where(c => c.IsInPark(Session.Day)))
+        {
+            _cats.Add(cat);
+            AddChild(CreateCat(cat, "sitting", new Vector2(XOf(cat), FloorY + 6)));
+        }
     }
 
     protected override void BuildInteractions()
@@ -53,9 +62,12 @@ public partial class ParkView : PlaceView
         if (Walker is { } walker)
             AddInteraction(walker, WalkerX - 30, () => TalkOr(walker, $"{walker} is looking at the water. You look too."));
 
-        if (_cat is not null)
-            AddInteraction("The cat", CatX - 40, PetCat);
+        // Golfen is reached from the bench, and Balder from the other side of it.
+        foreach (var cat in _cats)
+            AddInteraction(cat.Visits == 0 ? "The cat" : cat.Name, XOf(cat) + (cat == Session.Workshop.Golfen ? -40 : 40), () => PetCat(cat));
     }
+
+    private static float XOf(Cat cat) => cat == Session.Workshop.Golfen ? GolfenX : BalderX;
 
     private void SitDown()
     {
@@ -82,42 +94,45 @@ public partial class ParkView : PlaceView
                 new AtlasTexture { Atlas = picture, Region = part }, part.Position * PixelCanvas.Pixel + new Vector2(0, 80)));
     }
 
-    /// <summary>Biscuit, with his paws at <paramref name="position"/>.</summary>
-    public static Node2D CreateCat(string name, Vector2 position)
+    /// <summary>A cat with its paws at <paramref name="position"/>. The pose is sitting or sleeping.</summary>
+    public static Node2D CreateCat(Cat who, string pose, Vector2 position)
     {
         var cat = new Node2D { Position = position };
         cat.AddChild(new PixelCanvas().Ellipse(0, -1, 18, 4, new Color(0, 0, 0, 0.28f)));
 
-        if (ArtStyle.Find($"characters/{name}") is { } texture)
+        if (ArtStyle.Find($"characters/{who.Name.ToLowerInvariant()}_{pose}") is { } texture)
         {
             var corner = new Vector2(-texture.GetWidth(), -texture.GetHeight() * PixelCanvas.Pixel);
             cat.AddChild(ArtStyle.CreatePicture(texture, corner));
         }
         else
         {
-            cat.AddChild(new PixelCanvas().Box(-14, -20, 28, 20, "#ece6ee").Box(6, -32, 16, 16, "#ece6ee"));
+            cat.AddChild(new PixelCanvas().Box(-14, -20, 28, 20, "#8a7a6c").Box(6, -32, 16, 16, "#8a7a6c"));
         }
 
         return cat;
     }
 
-    private static void PetCat()
+    private static void PetCat(Cat cat)
     {
-        var cat = Session.Workshop.Biscuit;
-
         if (!cat.CanPet(Session.DayNumber))
         {
-            Session.Say("He has had enough for today. He looks away, but he doesn't leave.");
+            Session.Say("That was enough for today. The cat looks away, but it doesn't leave.");
             return;
         }
 
         cat.Pet(Session.DayNumber);
         Session.Sounds.Play("purr");
+        var isGolfen = cat == Session.Workshop.Golfen;
+        var hasOther = (isGolfen ? Session.Workshop.Balder : Session.Workshop.Golfen).HasMovedIn;
         Session.Say(cat.Visits switch
         {
-            1 => "A white cat with grey patches. The collar says \"Biscuit\". He lets you pet him, exactly twice.",
-            2 => "Biscuit remembers you! He leans on your leg and leaves half of his fur there.",
-            _ => "Biscuit gets up, stretches, and starts walking towards the shop. It seems you have a cat now."
+            1 when isGolfen => "A spotted cat, brown and grey. The collar says \"Golfen\". You may pet it, exactly twice.",
+            1 => "A cat as black as a phone that won't turn on. The collar says \"Balder\". Two yellow eyes think about you.",
+            2 when isGolfen => "Golfen remembers you! A long lean on your leg, and half of the fur stays there.",
+            2 => "Balder remembers you! The black fur shows up on everything you own.",
+            _ when hasOther => $"{cat.Name} walks towards the shop, as if it had always been the plan. It seems you have two cats now.",
+            _ => $"{cat.Name} gets up, stretches, and starts walking towards the shop. It seems you have a cat now."
         });
     }
 }

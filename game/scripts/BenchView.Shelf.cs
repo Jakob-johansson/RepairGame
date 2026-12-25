@@ -30,7 +30,9 @@ public partial class BenchView
 	private Node2D _badges = null!;
 	private Label _shelfHint = null!;
 	private Tween? _slide;
-	private bool _isAtShelf;
+	private enum Place { Shelf, Bench, Station }
+
+	private Place _place = Place.Bench;
 	private int _shelfPage;
 
 	private static Vector2 TraySlot(int index) => new(404 + index * 74, 80);
@@ -60,7 +62,7 @@ public partial class BenchView
 		AddText(shelf, "SPARE PARTS", new Vector2(858, 108));
 
 		var back = new Button { Text = "Bench (D) >", Position = new Vector2(1006, 100), FocusMode = Control.FocusModeEnum.None };
-		back.Pressed += () => SlideTo(shelf: false);
+		back.Pressed += () => SlideTo(Place.Bench);
 		shelf.AddChild(back);
 
 		_shelfHint = AddText(shelf, "", new Vector2(40, 564));
@@ -119,18 +121,20 @@ public partial class BenchView
 
 	// --- Moving between the bench and the shelves ---
 
-	private void SlideTo(bool shelf)
+	private void SlideTo(Place place)
 	{
-		if (_isAtShelf == shelf || IsSliding)
+		if (_place == place || IsSliding || (place == Place.Station && !TryOpenStation()))
 			return;
 
-		_isAtShelf = shelf;
-		_wayButton.Visible = !shelf;
+		LetGo();
+		LetGoAtStation();
+		_place = place;
+		_wayButton.Visible = place == Place.Bench;
 		Session.Sounds.Play("pick_up");
 		RefreshAll();
 
 		_slide = CreateTween();
-		_slide.TweenMethod(Callable.From<float>(SetSlide), Position.X, shelf ? ScreenWidth : 0f, SlideSeconds)
+		_slide.TweenMethod(Callable.From<float>(SetSlide), Position.X, place switch { Place.Shelf => ScreenWidth, Place.Station => -ScreenWidth, _ => 0f }, SlideSeconds)
 			.SetTrans(Tween.TransitionType.Cubic)
 			.SetEase(Tween.EaseType.InOut);
 	}
@@ -227,7 +231,7 @@ public partial class BenchView
 			return;
 
 		SelectJob(job);
-		SlideTo(shelf: false);
+		SlideTo(Place.Bench);
 	}
 
 	private static string DescribeDay(RepairJob job) =>

@@ -25,7 +25,7 @@ public partial class OrderPanel : Control
     /// <summary>The computer in the flat, where things for the flat can be bought too.</summary>
     public bool IsAtHome { get; init; }
 
-    private enum Page { Parts, Accessories, Cart, Calendar, Bookings, Builders, Home }
+    private enum Page { Parts, Accessories, Chips, Cart, Calendar, Bookings, Builders, Home }
 
     /// <param name="Tab">What the tab in the browser says.</param>
     /// <param name="Accent">The colour of the header and the buttons.</param>
@@ -65,6 +65,7 @@ public partial class OrderPanel : Control
     {
         Page.Parts => new("Parts", $"www.{PartsShop}/{_selectedModel.Id}", "Sparely", $"Here tomorrow. {Workshop.BulkThreshold} are cheaper!", "#2f6fae", "#eef2f8"),
         Page.Accessories => new("Extras", $"www.{PartsShop}/accessories", "Sparely", "On your hooks tomorrow.", "#2f6fae", "#eef2f8"),
+        Page.Chips => new("Chips", $"www.{PartsShop}/chips", "Sparely", "In your mailbox tomorrow.", "#2f6fae", "#eef2f8"),
         Page.Cart => new("Parts", $"www.{PartsShop}/your-order", "Sparely", "Change your mind until you go to bed.", "#2f6fae", "#eef2f8"),
         Page.Calendar => new("Calendar", "my.calendar/week", "My week", "Nobody is promised anything on a day off.", "#b0483e", "#f8f1ee"),
         Page.Builders => new("Builders", "www.hammerandson.build/your-shop", "Hammer & Son", "We start at once, and sing while we work.", "#a8642a", "#f8f2e8"),
@@ -211,9 +212,9 @@ public partial class OrderPanel : Control
         _slogan.Text = site.Slogan;
         _cashLabel.Text = $"Cash: {_workshop.Wallet.Balance} kr";
 
-        var inCart = _workshop.PendingOrders.Sum(o => o.Quantity) + _workshop.Accessories.Ordered.Values.Sum();
+        var inCart = _workshop.PendingOrders.Sum(o => o.Quantity) + _workshop.Accessories.Ordered.Values.Sum() + _workshop.Chips.OrderedCount;
         _cartButton.Text = $"Your order ({inCart})";
-        _cartButton.Visible = !IsDealer && _page is Page.Parts or Page.Accessories;
+        _cartButton.Visible = !IsDealer && _page is Page.Parts or Page.Accessories or Page.Chips;
 
         if (!IsDealer)
         {
@@ -226,6 +227,7 @@ public partial class OrderPanel : Control
         {
             case Page.Parts: ShowParts(); break;
             case Page.Accessories: ShowAccessories(); break;
+            case Page.Chips: ShowChips(); break;
             case Page.Cart: ShowCart(); break;
             case Page.Calendar: ShowCalendar(); break;
             case Page.Builders: ShowUpgrades(); break;
@@ -239,6 +241,8 @@ public partial class OrderPanel : Control
         UiFactory.Clear(_tabs);
         AddTab(Page.Parts, "Parts");
         AddTab(Page.Accessories, "Extras");
+        if (_workshop!.Upgrades.Has(UpgradeType.MicroSolderingStation))
+            AddTab(Page.Chips, "Chips");
         AddTab(Page.Calendar, "Calendar");
         AddTab(Page.Builders, "Builders");
         if (IsAtHome)
@@ -333,13 +337,44 @@ public partial class OrderPanel : Control
         }
     }
 
+    private void ShowChips()
+    {
+        var workshop = _workshop!;
+        _content.AddChild(Skins.CreateText("For broken motherboards. The same chips fit every model.", Skins.Ink, wraps: true));
+        var grid = AddGrid();
+        foreach (var chip in Enum.GetValues<BoardChip>())
+        {
+            var (card, buttons) = CreateProduct(CreateChipPicture(chip, 64), $"{chip} chip",
+                $"In stock: {workshop.Chips.GetCount(chip)}", workshop.Chips.GetOrdered(chip));
+            foreach (var quantity in new[] { 1, 5 })
+                AddBuyButton(buttons, $"{quantity}: {Workshop.GetChipCost(quantity)} kr", workshop.CanOrderChips(quantity), () =>
+                {
+                    _day!.OrderChips(chip, quantity);
+                    OrderPlaced?.Invoke($"Ordered {quantity} x {chip} chip. In the drawer at the station tomorrow.");
+                    Refresh();
+                });
+            grid.AddChild(card);
+        }
+    }
+
+    private static Control CreateChipPicture(BoardChip chip, float size) => new TextureRect
+    {
+        Texture = ArtStyle.Find($"bench/chip_{chip.ToString().ToLowerInvariant()}"),
+        CustomMinimumSize = new Vector2(size, size),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        TextureFilter = TextureFilterEnum.Nearest,
+        MouseFilter = MouseFilterEnum.Ignore
+    };
+
     // --- What arrives tomorrow ---
 
     private void ShowCart()
     {
         var workshop = _workshop!;
         var total = workshop.PendingOrders.Sum(o => o.Cost)
-            + workshop.Accessories.Ordered.Sum(o => o.Value > 0 ? workshop.GetAccessoryCost(o.Key, o.Value) : 0);
+            + workshop.Accessories.Ordered.Sum(o => o.Value > 0 ? workshop.GetAccessoryCost(o.Key, o.Value) : 0)
+            + Workshop.GetChipCost(workshop.Chips.OrderedCount);
         _content.AddChild(Skins.CreateText(total > 0
             ? $"Total: {total} kr, already paid. It arrives tomorrow morning.\nFewer than {Workshop.BulkThreshold} of the same part cost the normal price again."
             : "Nothing is on its way.", total > 0 ? Skins.Ink : Skins.FadedInk, wraps: true));
@@ -360,6 +395,12 @@ public partial class OrderPanel : Control
             picture.AddChild(canvas);
             DrawAccessory(canvas, accessory.Type);
             AddCartRow(picture, accessory.Name, count, cost, quantity => _day!.CancelOrderedAccessories(accessory.Type, quantity));
+        }
+
+        foreach (var chip in Enum.GetValues<BoardChip>().Where(c => workshop.Chips.GetOrdered(c) > 0))
+        {
+            var count = workshop.Chips.GetOrdered(chip);
+            AddCartRow(CreateChipPicture(chip, 48), $"{chip} chip", count, Workshop.GetChipCost(count), quantity => _day!.CancelOrderedChips(chip, quantity));
         }
 
         var back = CreateButton("Keep shopping", () => GoTo(Page.Parts));

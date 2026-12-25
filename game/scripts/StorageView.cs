@@ -27,7 +27,11 @@ public partial class StorageView : RoomView
     protected override void BuildInteractions()
     {
         _storagePanel = AddPanel(new StoragePanel { Position = new Vector2(440, 70) });
-        _storagePanel.Unpacked += message => Session.Message = message;
+        _storagePanel.Unpacked += message =>
+        {
+            Session.Sounds.Play("box");
+            Session.Message = message;
+        };
 
         AddInteraction("Shop", DoorX, () => Session.ChangeScene(GameSession.ShopScene, GameSession.FromStorage));
         AddInteraction("Deliveries", DeliveriesX, () => _storagePanel.Open(Session.Workshop));

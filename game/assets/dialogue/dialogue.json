@@ -2,7 +2,7 @@
   {
     "Id": "tutorial_intro",
     "Lines": [
-      { "Speaker": "Dad's note", "Text": "Good morning! If you're reading this, you made it up the stairs with all your boxes." },
+      { "Speaker": "Dad's note", "Text": "Good morning, {name}! If you're reading this, you made it up the stairs with all your boxes." },
       { "Speaker": "Dad's note", "Text": "The shop is downstairs, through the storage room. Nobody comes in until you open up at the counter, so take your time." },
       { "Speaker": "Dad's note", "Text": "Lost? Your next goal is always in your phone. Start with my notebook. Everything I know about repairs is in there." }
     ]
@@ -303,7 +303,7 @@
     "Note": "Nilla sells parts you can use at once. She is closed on Sundays.",
     "Lines": [
       { "Speaker": "Nilla", "Text": "Batteries on the left, screens on the right, no touching the middle." },
-      { "Speaker": "Nilla", "Text": "Wait. You have your dad's way of looking at a shelf. You're the kid from the repair shop!" },
+      { "Speaker": "Nilla", "Text": "Wait. You have your dad's way of looking at a shelf. You're Jakob's {child}, from the repair shop!" },
       {
         "Speaker": "Nilla",
         "Text": "I sold him parts for years. He always counted the screws. Every time.",
@@ -1586,7 +1586,7 @@
     "Customer": "Dad",
     "When": "Call",
     "Lines": [
-      { "Speaker": "Dad", "Text": "Hello, it's me. It's Sunday. I thought I'd see if the phone still works." },
+      { "Speaker": "Dad", "Text": "Hello {name}, it's me. It's Sunday. I thought I'd see if the phone still works." },
       { "Speaker": "Dad", "Text": "So. Is the roof still on? Does the till still stick?", "Choices": [
         { "Text": "Everything works, Dad.", "Reply": "Everything? Then somebody has replaced the shop. ...Good. That's good.", "Friendship": 1 },
         { "Text": "It's harder than I thought.", "Reply": "It is. It's harder than I ever told you. I should have told you.", "Friendship": 2 },
@@ -1711,7 +1711,7 @@
     "Customer": "Dad",
     "When": "Call",
     "Lines": [
-      { "Speaker": "Dad", "Text": "You sound tired. Go to bed. Leave the last one on the bench, it's still broken in the morning. They always are." }
+      { "Speaker": "Dad", "Text": "You sound tired, {name}. Go to bed. Leave the last one on the bench, it's still broken in the morning. They always are." }
     ]
   },
   {

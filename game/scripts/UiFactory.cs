@@ -3,7 +3,7 @@ using RepairGame.Core.Devices;
 
 public static class UiFactory
 {
-    public static VBoxContainer CreatePanelContent(PanelContainer panel, string title, int margin = 16)
+    public static VBoxContainer CreatePanelContent(PanelContainer panel, string title, int margin = 16, bool closesWithE = true)
     {
         var marginBox = new MarginContainer();
         foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
@@ -20,8 +20,9 @@ public static class UiFactory
         var heading = CreateLabel(title.ToUpperInvariant());
         heading.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         header.AddChild(heading);
-        header.AddChild(CreateKeyCap("E"));
-        header.AddChild(CreateLabel("/ Esc"));
+        header.AddChild(CreateKeyCap(closesWithE ? "E" : "Esc"));
+        if (closesWithE)
+            header.AddChild(CreateLabel("/ Esc"));
 
         var close = new Button
         {

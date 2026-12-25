@@ -174,7 +174,7 @@ public partial class JournalPanel : Control
         AddStyles(button, color, BookmarkMargin);
         button.Pressed += () =>
         {
-            Session.Sounds.Play("click");
+            Session.Sounds.Play("page");
             show();
         };
         AddChild(button);
@@ -187,7 +187,7 @@ public partial class JournalPanel : Control
         AddStyles(button, new Color("#d8c49a"), 10);
         button.Pressed += () =>
         {
-            Session.Sounds.Play("click");
+            Session.Sounds.Play("page");
             _spread += step;
             ShowSpread();
         };

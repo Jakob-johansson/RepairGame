@@ -14,6 +14,7 @@ public partial class BenchView
 {
 	private const int HeatSpotCount = 24;
 	private const int PrySpotCount = 14;
+	private const int PrySpotsOnSide = 9;
 	private const int MostScrews = 6;
 
 	// How long things take, in seconds of holding the button.
@@ -282,7 +283,7 @@ public partial class BenchView
 
 	private void MoveHeldTool()
 	{
-		_heldTool.Visible = UsesHands && _heldToolPicture is not null && _grabbed is null && !_isAtShelf && !Session.IsClockPaused;
+		_heldTool.Visible = UsesHands && _heldToolPicture is not null && _grabbed is null && _place == Place.Bench && !Session.IsClockPaused;
 		if (!_heldTool.Visible)
 			return;
 
@@ -325,6 +326,8 @@ public partial class BenchView
 		else if (@event is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
 		{
 			Release();
+			if (_place == Place.Station)
+				ReleaseAtStation();
 		}
 	}
 
@@ -377,7 +380,7 @@ public partial class BenchView
 		if (assembly.IsCoverOn)
 		{
 			if (_selectedTool is null && BodyRect.HasPoint(_pointer))
-				Finish(_repair.LiftCover(), "pick_up");
+				Finish(_repair.LiftCover(), "lift");
 			else if (_selectedTool != Tool.Screwdriver)
 				Say("The cover needs its screws. Take the screwdriver (3).");
 			return;
@@ -509,7 +512,7 @@ public partial class BenchView
 		if (isNear)
 			Session.Sounds.Hum("heat_loop");
 		if (_warmth.All(w => w >= 1))
-			FinishWithTool(_repair.Heat(), "click");
+			FinishWithTool(_repair.Heat(), "loosen");
 	}
 
 	private void PryAlong(Vector2 before)
@@ -525,7 +528,7 @@ public partial class BenchView
 				continue;
 
 			_isLoose[i] = true;
-			Session.Sounds.Play("click");
+			Session.Sounds.Play("loosen");
 		}
 
 		if (_isLoose.All(isLoose => isLoose))
@@ -540,6 +543,7 @@ public partial class BenchView
 		for (var i = 0; i < HeatSpotCount; i++)
 			_hasGlue[i] |= Geometry2D.GetClosestPointToSegment(HeatSpot(i), before, _pointer).DistanceTo(HeatSpot(i)) <= PryReach;
 
+		PlayWhileWorking("squeeze", 0.36f);
 		if (_hasGlue.All(hasGlue => hasGlue))
 			FinishWithTool(_repair.Glue(), "glue");
 	}
@@ -555,9 +559,9 @@ public partial class BenchView
 				continue;
 
 			_turned[i] += delta / ScrewSeconds;
-			PlayWhileWorking("screw");
+			PlayWhileWorking("screw", 0.4f);
 			if (_turned[i] >= 1)
-				Session.Sounds.Play("click");
+				Session.Sounds.Play("screw_done");
 		}
 
 		if (!_turned.Take(ScrewCount).All(turned => turned >= 1))
@@ -578,7 +582,7 @@ public partial class BenchView
 		var result = _repair.Close();
 		if (result.Outcome == RepairOutcome.Done)
 			StartGestures();
-		FinishWithTool(result, Device.IsWorking ? "right" : "click");
+		FinishWithTool(result, Device.IsWorking ? "right" : "snap");
 	}
 
 	private void HoldProbe(float delta)
@@ -606,7 +610,7 @@ public partial class BenchView
 		_scrubbed += moved;
 		if (IsDigging(out _))
 			ThrowOutLint(moved, place);
-		PlayWhileWorking("brush");
+		PlayWhileWorking("brush", 0.25f);
 		if (_scrubbed < ScrubLength)
 			return;
 
@@ -641,13 +645,14 @@ public partial class BenchView
 		? Device.Components.FirstOrDefault(c => c is { IsTested: true, IsCorroded: true })
 		: null;
 
-	private void PlayWhileWorking(string sound)
+	/// <param name="every">Seconds between the sounds, about as long as one of them.</param>
+	private void PlayWhileWorking(string sound, float every)
 	{
 		if (_nextSound > 0)
 			return;
 
 		Session.Sounds.Play(sound);
-		_nextSound = 0.4f;
+		_nextSound = every;
 	}
 
 	// --- Moving parts ---
@@ -672,7 +677,7 @@ public partial class BenchView
 		_draggedIcon.Position = _pointer - _grabOffset;
 		_draggedIcon.ZIndex = 2;
 		AddChild(_draggedIcon);
-		Session.Sounds.Play("pick_up");
+		Session.Sounds.Play(type == ComponentType.Screen ? "lift" : "pick_up");
 		RefreshDevice(); // without the part that is in the hand
 	}
 
@@ -686,28 +691,31 @@ public partial class BenchView
 		var isInPlace = isBeside ? at.DistanceTo(place.GetCenter()) < 26 : isOverBody;
 		LetGo();
 
+		if (TryDropOnStation(type))
+			return;
+
 		switch (_grabbedFrom)
 		{
 			case GrabbedFrom.Drawer when isOverBody || (isBeside && place.Grow(20).HasPoint(at)):
 				var hadScrap = Session.Workshop.ScrapParts;
-				Finish(_repair.Fit(type), "click");
+				Finish(_repair.Fit(type), "snap");
 				if (Session.Workshop.ScrapParts > hadScrap)
 					ThrowAway(type);
 				break;
 
 			case GrabbedFrom.Mat when isInPlace || isOverBody:
-				Finish(_repair.PutBack(type), "click");
+				Finish(_repair.PutBack(type), "snap");
 				break;
 
 			case GrabbedFrom.Phone when type == CoverPart && isOverBody:
 				if (IsLaptop)
-					Finish(_repair.PutCoverOn(), "click");
+					Finish(_repair.PutCoverOn(), "snap");
 				else
 					CloseDevice();
 				break;
 
 			case GrabbedFrom.Phone when !isInPlace:
-				Finish(_repair.TakeOut(type), "pick_up");
+				Finish(_repair.TakeOut(type), type == ComponentType.Screen ? "lift" : "pick_up");
 				break;
 		}
 	}
@@ -837,21 +845,16 @@ public partial class BenchView
 	private Vector2 HeatSpot(int index)
 	{
 		var edge = ClosedBodyRect.Grow(-3);
-		var along = (edge.Size.X + edge.Size.Y) * 2 * index / HeatSpotCount;
-		return along < edge.Size.X ? edge.Position + new Vector2(along, 0)
-			: (along -= edge.Size.X) < edge.Size.Y ? new Vector2(edge.End.X, edge.Position.Y + along)
-			: (along -= edge.Size.Y) < edge.Size.X ? new Vector2(edge.End.X - along, edge.End.Y)
-			: new Vector2(edge.Position.X, edge.End.Y - (along - edge.Size.X));
+		return PointOnEdge(edge, (edge.Size.X + edge.Size.Y) * 2 * index / HeatSpotCount);
 	}
 
 	/// <summary>Down the left side and along the bottom. The screen opens to the right, so that side isn't touched.</summary>
 	private Vector2 PrySpot(int index)
 	{
-		const int OnTheSide = 9;
 		var edge = ClosedBodyRect.Grow(-3);
-		return index < OnTheSide
-			? edge.Position + new Vector2(0, edge.Size.Y * (index + 0.5f) / OnTheSide)
-			: new Vector2(edge.Position.X + edge.Size.X * (index - OnTheSide + 0.5f) / (PrySpotCount - OnTheSide), edge.End.Y);
+		return index < PrySpotsOnSide
+			? edge.Position + new Vector2(0, edge.Size.Y * (index + 0.5f) / PrySpotsOnSide)
+			: new Vector2(edge.Position.X + edge.Size.X * (index - PrySpotsOnSide + 0.5f) / (PrySpotCount - PrySpotsOnSide), edge.End.Y);
 	}
 
 	private Vector2 ScrewSpot(int index)
@@ -898,6 +901,7 @@ public partial class BenchView
 
 	private void DrawHands()
 	{
+		_drawOn = _hands;
 		_hands.DrawSetTransform(-_hands.Position);
 		var assembly = Device.Assembly;
 		var pulse = 0.55f + 0.45f * Mathf.Sin(Time.GetTicksMsec() / 180f);
@@ -944,85 +948,33 @@ public partial class BenchView
 			DrawProbe();
 	}
 
-	private void DrawHeat()
-	{
-		for (var i = 0; i < HeatSpotCount; i++)
-		{
-			var warmth = _warmth[i];
-			var color = new Color("#4a5a78").Lerp(new Color("#ffa63d"), warmth);
-			DrawSquare(HeatSpot(i), 8 + 4 * warmth, color);
-		}
-	}
-
-	private void DrawGlue(float alpha)
-	{
-		for (var i = 0; i < HeatSpotCount; i++)
-		{
-			if (_hasGlue[i] || Device.Assembly.IsGlued)
-				DrawSquare(HeatSpot(i), 10, new Color("#f0e6c8"));
-			else
-				DrawSquare(HeatSpot(i), 6, new Color("#ffa63d", alpha));
-		}
-	}
-
-	private void DrawPrySpots(float alpha)
-	{
-		for (var i = 0; i < PrySpotCount; i++)
-			DrawSquare(PrySpot(i), _isLoose[i] ? 6 : 10, new Color(_isLoose[i] ? "#58d0b0" : "#ffa63d", _isLoose[i] ? 1 : alpha));
-	}
-
-	private void DrawScrew(Vector2 at, float turned, float glow)
-	{
-		if (turned >= 1)
-		{
-			DrawSquare(at, 8, new Color("#1a1622"));
-			return;
-		}
-
-		_hands.DrawCircle(at, 11, new Color("#ffc870", glow));
-		_hands.DrawCircle(at, 8, new Color("#2a2430"));
-		_hands.DrawCircle(at, 6 + turned * 3, new Color("#c8ccd4"));
-		var direction = Vector2.FromAngle(0.6f - turned * Mathf.Tau * 2) * 5;
-		_hands.DrawLine(at - direction, at + direction, new Color("#3a3440"), 2);
-	}
-
 	private void DrawGreen()
 	{
 		var left = 1 - _scrubbed / ScrubLength;
 		var port = BrushSpot.Place;
-		var color = new Color("#3fa58c");
 		for (var i = 0; i < Mathf.CeilToInt(8 * left); i++)
-			DrawSquare(port.Position + new Vector2(port.Size.X * (i + 0.5f) / 8, port.Size.Y * (0.3f + i * 5 % 7 * 0.1f)), 5, color);
+			DrawPixels(port.Position + new Vector2(port.Size.X * (i + 0.5f) / 8, port.Size.Y * (0.3f + i * 5 % 7 * 0.1f)),
+				CrustShapes[i % CrustShapes.Length], CrustColorOf);
 	}
 
 	private void DrawProbe()
 	{
-		if (!HandsRect.HasPoint(_pointer))
-			return;
+		if (HandsRect.HasPoint(_pointer))
+			DrawProbeAt(_hands, _pointer, _measured);
+	}
 
+	private static void DrawProbeAt(CanvasItem on, Vector2 tip, float measured)
+	{
 		var away = new Vector2(0.55f, 0.84f);
-		_hands.DrawLine(_pointer, _pointer + away * 16, new Color("#d8dce4"), 3);
-		_hands.DrawLine(_pointer + away * 14, _pointer + away * 74, new Color("#3a1418"), 12);
-		_hands.DrawLine(_pointer + away * 16, _pointer + away * 72, new Color("#c8404a"), 8);
+		on.DrawLine(tip, tip + away * 16, new Color("#d8dce4"), 3);
+		on.DrawLine(tip + away * 14, tip + away * 74, new Color("#3a1418"), 12);
+		on.DrawLine(tip + away * 16, tip + away * 72, new Color("#c8404a"), 8);
 
-		if (_measured is <= 0 or >= 1)
+		if (measured is <= 0 or >= 1)
 			return;
 
-		_hands.DrawRect(new Rect2(_pointer + new Vector2(-24, -24), new Vector2(48, 10)), new Color("#1a1622"));
-		_hands.DrawRect(new Rect2(_pointer + new Vector2(-22, -22), new Vector2(44 * _measured, 6)), new Color("#9fd08a"));
-	}
-
-	private void DrawSquare(Vector2 center, float size, Color color)
-	{
-		var half = Vector2.One * size / 2;
-		_hands.DrawRect(new Rect2(center - half - Vector2.One * 2, half * 2 + Vector2.One * 4), new Color(0.1f, 0.08f, 0.13f, color.A));
-		_hands.DrawRect(new Rect2(center - half, half * 2), color);
-	}
-
-	private void DrawFrame(Rect2 rect, Color color)
-	{
-		_hands.DrawRect(rect, new Color(color, color.A * 0.15f));
-		_hands.DrawRect(rect, color, filled: false, width: 3);
+		on.DrawRect(new Rect2(tip + new Vector2(-24, -24), new Vector2(48, 10)), new Color("#1a1622"));
+		on.DrawRect(new Rect2(tip + new Vector2(-22, -22), new Vector2(44 * measured, 6)), new Color("#9fd08a"));
 	}
 
 	// --- Ticket and hints ---
@@ -1083,22 +1035,29 @@ public partial class BenchView
 		// The battery is often out only to be safe, so it's the last thing to talk about.
 		var missing = Device.Components.Where(c => !assembly.IsInstalled(c.Type)).OrderBy(c => c.Type == ComponentType.Battery).FirstOrDefault();
 		if (missing is { Type: ComponentType.Battery, IsReplaced: false })
-			return Device.Components.Any(c => c.IsReplaced)
+			return Device.Components.Any(c => c.IsReplaced || c.IsMended)
 				? "Now put the battery back in."
 				: "The battery is out, so it's safe. Swap it, or drag out the bad part.";
+
+		if (missing is { IsMended: true })
+			return $"The {missing.Type} works again. Drag it back into its place.";
+
+		if (missing is { Type: ComponentType.Motherboard, IsReplaced: false } && HasStation)
+			return "Drag the board to the soldering station (D), or drag in a new one.";
 
 		if (missing is not null)
 			return missing.IsReplaced ? $"Drag the new {missing.Type} back in."
 				: _bench.GetStock(missing.Type) > 0 ? $"Drag in a new {missing.Type}, or put the old one back."
 				: $"No new {missing.Type}. Note it in the drawer, and put the old one back.";
 
-		if (Device.Components.Any(c => c.IsReplaced))
+		if (Device.Components.Any(c => c.IsReplaced || c.IsMended))
 			return IsLaptop ? "Drag the keyboard onto the laptop. Then the screws."
 				: "Every part is in. Screw the shield back on (3).";
 
 		if (Device.Components.FirstOrDefault(c => c is { IsTested: true, IsBroken: true } or { IsCracked: true }) is { } broken)
 			return broken.Type == ComponentType.Battery || !assembly.IsConnected(ComponentType.Battery)
-				? $"Drag the {broken.Type} out."
+				? broken.Type == ComponentType.Motherboard && HasStation ? "Drag the board to the soldering station."
+				: $"Drag the {broken.Type} out."
 				: $"The {broken.Type} is bad. Battery out first, then the {broken.Type}.";
 
 		if (_hasCleanedContacts)

@@ -393,7 +393,7 @@ public partial class ShopView : Node2D
                 _waiting[customer] = npc;
 
                 if (!placeInstantly)
-                    Session.Sounds.Play("bell");
+                    Session.Sounds.Play("shop_door");
             }
 
             npc.MoveTo(queueX);

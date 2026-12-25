@@ -5,6 +5,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
@@ -57,8 +58,11 @@ public partial class GameSession : Node
     private ColorRect _fade = null!;
     private readonly PauseMenu _menu = new();
     private string _continueScene = ApartmentScene;
-    private bool _replacesOldGame;
+    private int _slot = 1;
     private int _lastBalance;
+
+    // How a new game looked before its first day began.
+    private SaveGame _firstMorning = null!;
 
     public SoundPlayer Sounds { get; } = new();
     public NotesPanel Notes { get; } = new();
@@ -89,6 +93,7 @@ public partial class GameSession : Node
             }
 
             _notices.Add(value);
+            Sounds.PlayShyly("notice");
             Log(value);
         }
     }
@@ -197,20 +202,50 @@ public partial class GameSession : Node
 
     public bool IsAtTitle => GetTree().CurrentScene is TitleView;
 
-    /// <summary>Goes back to the last time the player went to bed, or to a new game if that never happened.</summary>
+    /// <summary>Goes back to the last time the player went to bed, in the game that was played last. Without any games it's a new one.</summary>
     private void LoadLastNight()
     {
-        ClearGame();
-
-        var problem = "";
-        HasGame = SaveFile.Exists && TryLoad(out problem);
-        LoadProblem = problem;
+        LoadProblem = "";
+        HasGame = SaveFile.NewestFirst().Any(TryLoad);
 
         if (!HasGame)
-            ResetGame();
+            ResetGame(SaveFile.FirstEmpty() ?? 1, new PlayerProfile());
     }
 
-    /// <summary>Starts the morning that was saved.</summary>
+    /// <summary>Starts the morning that was saved in one of the games.</summary>
+    public void ContinueGame(int slot)
+    {
+        if (IsTransitioning)
+            return;
+
+        if (slot != _slot && !TryLoad(slot))
+        {
+            // Shows what went wrong, and whatever can still be played.
+            var problem = LoadProblem;
+            LoadLastNight();
+            LoadProblem = problem;
+            GetTree().ReloadCurrentScene();
+            return;
+        }
+
+        Continue();
+    }
+
+    public void DeleteGame(int slot)
+    {
+        try
+        {
+            SaveFile.Delete(slot);
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Could not delete game {slot}: {e}");
+        }
+
+        LoadLastNight();
+    }
+
+    /// <summary>Starts the morning that was saved last.</summary>
     public void Continue()
     {
         HasGame = true;
@@ -218,15 +253,16 @@ public partial class GameSession : Node
         ChangeScene(_continueScene, ArrivalPoint);
     }
 
-    public void StartNewGame()
+    /// <summary>Starts from day 1 in an empty place. The first morning is saved at once, so the new character isn't lost.</summary>
+    public void StartNewGame(int slot, PlayerProfile player)
     {
         if (IsTransitioning)
             return;
 
-        ResetGame();
-        // The old game stays until the first night of the new one, so changing your mind on day 1 costs nothing.
-        _replacesOldGame = SaveFile.Exists;
+        ResetGame(slot, player);
         Continue();
+        if (!TryWrite(_firstMorning))
+            Announce("The game could not be saved! Your progress is only kept until you quit.");
     }
 
     /// <summary>Leaves the day as it is. Only sleeping saves, so the title screen shows last night's game again.</summary>
@@ -241,11 +277,13 @@ public partial class GameSession : Node
             _menu.OpenWithQuitWarning();
     }
 
-    private void ResetGame()
+    private void ResetGame(int slot, PlayerProfile player)
     {
         ClearGame();
-        Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
+        _slot = slot;
+        Workshop = new Workshop(new Wallet(StartingBalance), _priceList) { Player = player };
         _lastBalance = Workshop.Wallet.Balance;
+        _firstMorning = SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues);
         StartNextDay();
     }
 
@@ -263,7 +301,6 @@ public partial class GameSession : Node
         _hints.Clear();
         _shownGoal = null;
         _message = "";
-        _replacesOldGame = false;
         _continueScene = ApartmentScene;
     }
 
@@ -420,7 +457,7 @@ public partial class GameSession : Node
 
     private void AnnounceClosing()
     {
-        Sounds.Play("bell");
+        Sounds.Play("clock");
         var waiting = Day.Queue.Count + (Day.QuickFixJob is null ? 0 : 1);
         Announce("Five o'clock, the shop is closed. " + waiting switch
         {
@@ -530,7 +567,8 @@ public partial class GameSession : Node
 
         IsTransitioning = true;
         ArrivalPoint = arrivalPoint;
-        Sounds.Play(scenePath == BenchScene ? "pick_up" : "door");
+        if (SoundOfGoingTo(scenePath) is { } sound)
+            Sounds.Play(sound);
 
         var tween = CreateTween();
         tween.TweenProperty(_fade, "modulate:a", 1f, FadeSeconds);
@@ -542,6 +580,24 @@ public partial class GameSession : Node
         }));
         tween.TweenProperty(_fade, "modulate:a", 0f, FadeSeconds);
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
+    }
+
+    // Only real doors sound like doors. The steps are heard anyway.
+    private string? SoundOfGoingTo(string scenePath)
+    {
+        var from = GetTree().CurrentScene;
+        return scenePath switch
+        {
+            TitleScene => null,
+            BenchScene => "pick_up",
+            ShopScene when from is BenchView => "pick_up",
+            ApartmentScene when from is StorageView => "stairs",
+            StorageScene when from is ApartmentView => "stairs",
+            ShopScene when from is TownView => "shop_door",
+            TownScene when from is ShopView => "shop_door",
+            TownScene or MarketScene or ParkScene when from is StreetView or ParkView => null,
+            _ => "door"
+        };
     }
 
     // The only place that saves. It's done before the new day starts. Loading then simply plays that morning again, with deliveries and customers.
@@ -568,18 +624,7 @@ public partial class GameSession : Node
     {
         try
         {
-            if (_replacesOldGame)
-                SaveFile.SetAsideOld();
-            _replacesOldGame = false;
-        }
-        catch (System.Exception e)
-        {
-            GD.PushError($"Could not keep a copy of the old game: {e}");
-        }
-
-        try
-        {
-            SaveFile.Write(save);
+            SaveFile.Write(_slot, save);
             return true;
         }
         catch (System.Exception e)
@@ -589,13 +634,15 @@ public partial class GameSession : Node
         }
     }
 
-    private bool TryLoad(out string problem)
+    /// <summary>False if the save is broken. Then <see cref="LoadProblem"/> says what happened to it.</summary>
+    private bool TryLoad(int slot)
     {
-        problem = "";
+        ClearGame();
+        _slot = slot;
 
         try
         {
-            var save = SaveFile.Read();
+            var save = SaveFile.Read(slot);
             Workshop = SaveGameMapper.RestoreWorkshop(save, _priceList);
             DayNumber = save.CompletedDays;
             NotebookPagesRead = save.NotebookPagesRead;
@@ -616,13 +663,12 @@ public partial class GameSession : Node
 
         try
         {
-            SaveFile.SetAsideBroken();
-            problem = "Your save could not be read, so a new game was started. The old file is kept as save.json.broken.";
+            LoadProblem = $"One of your games could not be read. The file is kept as {SaveFile.SetAsideBroken(slot)}.";
         }
         catch (System.Exception e)
         {
             GD.PushError($"Could not set the broken save aside: {e}");
-            problem = "Your save could not be read. Quit before sleeping, or it will be overwritten!";
+            LoadProblem = "One of your games could not be read, and the file could not be moved.";
         }
 
         return false;

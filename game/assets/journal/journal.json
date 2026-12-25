@@ -40,6 +40,11 @@
     "HandsText": "Signs: won't turn on, or restarts by itself.\n\nYou need the micro-soldering station before people will trust you with these.\n\nIt also dies if you pull out a part with the battery still in. Don't let it be you. I fried two in my first year."
   },
   {
+    "Title": "Soldering",
+    "Text": "Repairing by hand (H), a dead board can be saved at the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.",
+    "HandsText": "Drag the board to the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.\n\nHold the iron on a leg until the solder shines, and let go. All six, then lift the chip off. New chip in, all six again.\n\nIf it smokes, you were dreaming. Breathe, and do that leg again."
+  },
+  {
     "Title": "Camera",
     "Component": "Camera",
     "Text": "Signs: blurry photos, or a black camera app.\n\nOnly the fancy phones have one worth fixing. It's small, so use the tweezers and a steady hand.\n\nBattery out first, then the camera. Take a test photo when you're done. I always took one of the cat.",

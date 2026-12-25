@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Story;
@@ -228,10 +229,13 @@ public partial class DialogueBox : PanelContainer
             : $"{person} is coming to the long table! That makes {count}. You can put up the note on the board.";
     }
 
+    /// <summary>Everybody has a voice of their own, that follows from the letters in the name.</summary>
+    private static float VoiceOf(string speaker) => 0.75f + speaker.Sum(letter => letter) % 13 * 0.05f;
+
     private void ShowLine()
     {
-        Session.Sounds.Play("talk");
         var line = _runner!.CurrentLine;
+        Session.Sounds.Play("talk", pitch: VoiceOf(line.Speaker));
 
         _nameLabel.Text = line.Speaker;
         _relationLabel.Text = _runner.Dialogue.Customer is { } person and not SundayCalls.Caller
@@ -239,7 +243,7 @@ public partial class DialogueBox : PanelContainer
             : "";
         _promptLabel.Text = _runner.IsWaitingForChoice ? "" : _runner.IsLastLine ? "[E] Close" : "[E] Next";
         _choices.Visible = false;
-        _textLabel.Text = line.Text;
+        _textLabel.Text = Session.Workshop.Player.FillIn(line.Text);
         _textLabel.VisibleCharacters = 0;
         _lettersShown = 0;
 

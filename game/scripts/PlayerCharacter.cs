@@ -10,9 +10,13 @@ public partial class PlayerCharacter : Node2D
     private Label _promptLabel = null!;
     private float _reachLeft;
 
+    /// <summary>What the floor sounds like: wood, stone, grass or snow.</summary>
+    public string Ground { get; set; } = "wood";
+
     public override void _Ready()
     {
         AddChild(_sprite);
+        _sprite.Stepped += () => GameSession.Instance.Sounds.PlayStep(Ground);
 
         _promptLabel = new Label
         {

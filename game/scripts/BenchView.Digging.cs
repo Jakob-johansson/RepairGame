@@ -5,21 +5,21 @@ using RepairGame.Core.Repairs;
 // Repair by hand: the brush is pushed into the port (or between the vents of a laptop) and digs the lint out.
 public partial class BenchView
 {
-	/// <summary>How much of the brush goes in, in pixels of its picture. The hairs are 17 long.</summary>
-	private const int ShallowestDig = 5;
-	private const int DeepestDig = 15;
+	/// <summary>How much of the brush goes in, in pixels of its picture. The hairs are 13 long.</summary>
+	private const int ShallowestDig = 3;
+	private const int DeepestDig = 12;
 
 	/// <summary>One push in and out, in screen pixels of moving the mouse.</summary>
 	private const float DigStroke = 70f;
 
-	private const float LintEvery = 26f;
-	private const float LintLife = 1.6f;
+	private const float LintEvery = 34f;
+	private const float LintLife = 2.2f;
 
 	private sealed class LintBit
 	{
 		public Vector2 Position;
 		public Vector2 Speed;
-		public float Size;
+		public required string[] Shape;
 		public float Age;
 	}
 
@@ -28,8 +28,6 @@ public partial class BenchView
 
 	// Kept in a field, or the texture is freed while it is shown.
 	private AtlasTexture? _brushOutside;
-
-	private static readonly Color LintColor = new("#c9c2b4");
 
 	/// <summary>The brush is by the port and something is in there. Green contacts are scrubbed flat instead.</summary>
 	private bool IsDigging(out Rect2 place)
@@ -85,7 +83,7 @@ public partial class BenchView
 			{
 				Position = DigMouth(place),
 				Speed = direction * (float)GD.RandRange(70, 150),
-				Size = GD.RandRange(2, 4) * 2
+				Shape = LintShapes[GD.RandRange(0, LintShapes.Length - 1)]
 			});
 		}
 	}
@@ -104,20 +102,26 @@ public partial class BenchView
 	private void DrawFlyingLint()
 	{
 		foreach (var bit in _lint)
-			DrawSquare(bit.Position, bit.Size, new Color(LintColor, Mathf.Clamp((LintLife - bit.Age) * 2.5f, 0, 1)));
+		{
+			// It hops out, and has a shadow until it lands.
+			var height = Mathf.Max(0, Mathf.Sin(Mathf.Min(bit.Age / 0.35f, 1) * Mathf.Pi)) * 9;
+			var alpha = Mathf.Clamp((LintLife - bit.Age) * 2.5f, 0, 1);
+			DrawPixels(bit.Position + new Vector2(Dot, Dot), bit.Shape, _ => GuideShadow, alpha * 0.35f);
+			DrawPixels(bit.Position - new Vector2(0, height), bit.Shape, LintColorOf, alpha);
+		}
 	}
 
 	/// <summary>The tuft that is left in the opening. It gets smaller the more is dug out.</summary>
 	private void DrawTuft(Rect2 place)
 	{
 		var left = 1 - _scrubbed / ScrubLength;
-		for (var i = 0; i < Mathf.CeilToInt(6 * left); i++)
+		for (var i = 0; i < Mathf.CeilToInt(5 * left); i++)
 		{
 			var side = (i % 2 == 0 ? 1 : -1) * (i + 1) / 2;
 			var at = IsLaptop && IsCovered
 				? new Vector2(place.GetCenter().X - 4 + i * 5 % 9, place.GetCenter().Y + side * 13)
-				: new Vector2(place.GetCenter().X + side * 5, place.End.Y - 2 - i % 2 * 2);
-			DrawSquare(at, 4, LintColor);
+				: new Vector2(place.GetCenter().X + side * 4, place.End.Y - 2 - i % 2 * 2);
+			DrawPixels(at, LintShapes[i % 2 == 0 ? 2 : 4], LintColorOf);
 		}
 	}
 }

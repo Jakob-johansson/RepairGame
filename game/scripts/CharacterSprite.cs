@@ -14,6 +14,9 @@ public partial class CharacterSprite : Node2D
 
     private readonly string _name;
     private readonly bool _inTown;
+    /// <summary>Called every time a foot is put down.</summary>
+    public event System.Action? Stepped;
+
     private Sprite2D _sprite = null!;
     private Facing _facing = Facing.Down;
     private float _cycle = FirstStep;
@@ -69,7 +72,13 @@ public partial class CharacterSprite : Node2D
         }
 
         if (distance < LongestStep)
+        {
+            // One foot is put down at the start of the cycle, and the other one in the middle.
+            var before = _cycle;
             _cycle = (_cycle + distance / CycleLength) % 1;
+            if ((int)(before * 2) != (int)(_cycle * 2))
+                Stepped?.Invoke();
+        }
 
         // The first picture is standing still, and the walk comes after it.
         ShowFrame(1 + (int)(_cycle * (Frames.Length - 1)));

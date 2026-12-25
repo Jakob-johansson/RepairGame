@@ -37,8 +37,10 @@ public partial class LongTableView : PlaceView
         AddPerson(IngaStory.CustomerName, IngaX, facesLeft: true);
         BuildTable();
 
-        if (Session.Workshop.Biscuit.HasMovedIn)
-            AddChild(ParkView.CreateCat("biscuit_sitting", new Vector2(150, FloorY + 6)));
+        if (Session.Workshop.Golfen.HasMovedIn)
+            AddChild(ParkView.CreateCat(Session.Workshop.Golfen, "sitting", new Vector2(150, FloorY + 6)));
+        if (Session.Workshop.Balder.HasMovedIn)
+            AddChild(ParkView.CreateCat(Session.Workshop.Balder, "sitting", new Vector2(196, FloorY + 6)));
     }
 
     protected override void BuildInteractions()
