@@ -82,6 +82,8 @@ public partial class TownView : StreetView
             AddFixItFast();
 
         AddWindowPhones();
+        AddSmoke(464, 34);
+        AddSmoke(1024, 28);
         BuildWalls();
         BuildStreetThings();
         AddGlow(new Vector2(340, 345), 1.7f);
@@ -247,11 +249,25 @@ public partial class TownView : StreetView
             return;
         }
 
+        AddLife();
+
         if (FixItFast.IsOpen(Session.DayNumber))
             AddPerson(ViggoStory.Name, ViggosSpot);
 
         if (IngaStory.IsInTown(Session.Day, Session.Workshop, Session.SeenDialogues))
             AddPerson(IngaStory.CustomerName, IngasBench + new Vector2(-28, 2));
+    }
+
+    // Two along the houses, two on the other side of the road, and one between the park and the cafe.
+    private void AddLife()
+    {
+        AddPassersby(new Vector2(1130, 672),
+            [new(-50, 430), new(330, 430, 4, Facing.Up), new(980, 430, 3, Facing.Up), new(1850, 430)],
+            [new(1850, 630), new(600, 630), new(-50, 630)],
+            [new(1250, 760), new(1250, 690), new(1255, 500), new(1000, 448), new(CafeDoor.X, 414)],
+            [new(-50, 708), new(560, 708, 4), new(1850, 708)],
+            [new(1850, 444), new(1210, 444, 4, Facing.Up), new(BarDoor.X, 440), new(BarDoor.X, 414)]);
+        AddSparrows(new Vector2(790, 700), new Vector2(822, 712), new Vector2(938, 704), new Vector2(400, 560), new Vector2(436, 572));
     }
 
     private void BuildWalls()

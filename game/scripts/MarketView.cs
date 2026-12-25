@@ -54,6 +54,12 @@ public partial class MarketView : StreetView
         Block(200, 732, 320, 762);
         Block(950, 732, 1070, 762);
 
+        AddPassersby(new Vector2(850, 650),
+            [new(-50, 706), new(560, 706, 4, Facing.Up), new(1450, 706)],
+            [new(1450, 496), new(420, 496, 4, Facing.Up), new(-50, 496)],
+            [new(-50, 570), new(400, 575, 3), new(1020, 570), new(1450, 570)]);
+        AddSparrows(new Vector2(560, 760), new Vector2(592, 772), new Vector2(1230, 730));
+
         AddPerson(PartsDealer.OwnerName, NillaSpot + new Vector2(62, -18));
 
         Sorted.AddChild(TownArt.Create(OwnsStall ? "your_stall" : "empty_stall", StallSpot));

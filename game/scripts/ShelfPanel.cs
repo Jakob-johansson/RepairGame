@@ -40,8 +40,9 @@ public partial class ShelfPanel : PanelContainer
             return $"{model.Name}\n  {string.Join("  |  ", parts)}";
         });
 
-        var hooks = AccessoryCatalog.All.Select(a => $"{a.Name} {workshop.Accessories.GetCount(a.Type)}");
-        _stockLabel.Text = string.Join("\n", lines.Append($"On the hooks\n  {string.Join("  |  ", hooks)}"));
+        var hooks = AccessoryCatalog.All.Select(a => $"{a.Name} {workshop.Accessories.GetCount(a.Type)}")
+            .Chunk(4).Select(row => string.Join("  |  ", row));
+        _stockLabel.Text = string.Join("\n", lines.Append($"On the hooks\n  {string.Join("\n  ", hooks)}"));
         RefreshPhones();
         Visible = true;
     }

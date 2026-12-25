@@ -131,29 +131,15 @@ public partial class BenchView
 
 	// --- Opening ---
 
-	/// <summary>The spot a step belongs to, or -1 along the top and the right side, where nothing is opened.</summary>
-	private int PrySpotAt(EdgeStep step)
-	{
-		var rect = _edgeRect;
-		if (step.Out.X < -0.4f)
-			return Mathf.Clamp((int)((step.Position.Y - rect.Position.Y) / rect.Size.Y * PrySpotsOnSide), 0, PrySpotsOnSide - 1);
-
-		return step.Out.Y > 0.4f
-			? PrySpotsOnSide + Mathf.Clamp((int)((step.Position.X - rect.Position.X) / rect.Size.X * (PrySpotCount - PrySpotsOnSide)), 0, PrySpotCount - PrySpotsOnSide - 1)
-			: -1;
-	}
+	/// <summary>The spot that is closest to a step. After the last one it's the first again.</summary>
+	private static int SpotAt(EdgeStep step, int count) => Mathf.RoundToInt(step.Along * count) % count;
 
 	/// <summary>The warm glue glows until the pick has been there. Then there is a gap, with light on the lifted glass.</summary>
 	private void DrawPrySpots(float alpha)
 	{
 		foreach (var step in Edge)
 		{
-			var spot = PrySpotAt(step);
-			if (spot < 0)
-			{
-				DrawDot(step.Position, WarmthColors[2] with { A = 0.35f });
-			}
-			else if (_isLoose[spot])
+			if (_isLoose[SpotAt(step, PrySpotCount)])
 			{
 				DrawDot(step.Position, GuideShadow);
 				DrawDot(step.Position + step.Out * Dot, GuideShadow);
@@ -162,7 +148,7 @@ public partial class BenchView
 			else
 			{
 				DrawDot(step.Position, WarmthColors[3] with { A = 0.5f + 0.3f * alpha });
-				if (IsOnDash(-step.Distance)) // the other way around, because it's opened from the top and down
+				if (IsOnDash(step.Distance))
 					DrawDot(step.Position + step.Out * Dot, WarmthColors[4] with { A = alpha });
 			}
 		}
@@ -176,7 +162,7 @@ public partial class BenchView
 		for (var i = 0; i < Edge.Count; i++)
 		{
 			var step = Edge[i];
-			if (!Device.Assembly.IsGlued && !_hasGlue[Mathf.RoundToInt(step.Along * HeatSpotCount) % HeatSpotCount])
+			if (!Device.Assembly.IsGlued && !_hasGlue[SpotAt(step, HeatSpotCount)])
 			{
 				if (IsOnDash(step.Distance))
 					DrawDot(step.Position, HintColor with { A = 0.45f + 0.4f * alpha });
@@ -218,18 +204,36 @@ public partial class BenchView
 		" sss "
 	];
 
+	// A laptop has room for small ones only.
+	private static readonly string[] SmallScrewHead =
+	[
+		" ooo ",
+		"ohhmo",
+		"ohmmo",
+		"ommso",
+		" ooo "
+	];
+
+	private static readonly string[] SmallScrewHole =
+	[
+		"ooo",
+		"ooo",
+		"sss"
+	];
+
 	private void DrawScrew(Vector2 at, float turned, float glow)
 	{
+		var (head, hole, slot, reach) = IsLaptop ? (SmallScrewHead, SmallScrewHole, 1, 8) : (ScrewHead, ScrewHole, 2, 11);
 		if (turned >= 1)
 		{
-			DrawPixels(at, ScrewHole, pixel => pixel == 'o' ? new Color("#120e1c") : new Color("#8e8aa8"));
+			DrawPixels(at, hole, pixel => pixel == 'o' ? new Color("#120e1c") : new Color("#8e8aa8"));
 			return;
 		}
 
 		// Corners around the screw instead of a ring, so the metal can still be seen.
 		foreach (var corner in new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) })
 		{
-			var place = at + corner * 11 - Vector2.One;
+			var place = at + corner * reach - Vector2.One;
 			DrawDot(place, HintColor with { A = glow });
 			DrawDot(place - new Vector2(corner.X * Dot, 0), HintColor with { A = glow });
 			DrawDot(place - new Vector2(0, corner.Y * Dot), HintColor with { A = glow });
@@ -237,8 +241,8 @@ public partial class BenchView
 
 		// It lifts a little on its way out.
 		var lift = new Vector2(0, -Mathf.Round(turned * 3) * Dot / 2);
-		DrawPixels(at + new Vector2(2, 2) - lift, ScrewHead, _ => GuideShadow, 0.35f);
-		DrawPixels(at + lift, ScrewHead, pixel => pixel switch
+		DrawPixels(at + new Vector2(2, 2) - lift, head, _ => GuideShadow, 0.35f);
+		DrawPixels(at + lift, head, pixel => pixel switch
 		{
 			'o' => new Color("#2a2438"),
 			'h' => new Color("#f0eefc"),
@@ -247,7 +251,7 @@ public partial class BenchView
 		});
 
 		var direction = Vector2.FromAngle(0.6f - turned * Mathf.Tau * 2);
-		for (var i = -2; i <= 2; i++)
+		for (var i = -slot; i <= slot; i++)
 			DrawDot(at + lift + direction * i * Dot, new Color("#2a2438"));
 	}
 

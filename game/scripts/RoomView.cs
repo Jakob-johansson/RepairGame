@@ -7,10 +7,18 @@ using RepairGame.Core.Dialogues;
 /// <summary>
 /// A room seen from the side: walk with A/D, press E at the nearest thing, E or Esc closes panels.
 /// Each room adds its picture, the things to do there and a hint.
+/// Indoors everything is scaled up, so people look closer than in the street. There a position is the pixel in the picture times two.
 /// </summary>
 public abstract partial class RoomView : Node2D
 {
-    protected const float FloorY = 520f;
+    /// <summary>How much bigger everything is indoors.</summary>
+    public const float Zoom = 1.5f;
+
+    /// <summary>A room indoors, before it is scaled up.</summary>
+    public static readonly Vector2 Size = new(768, 380);
+
+    /// <summary>A bit slower than outside, because everything is closer.</summary>
+    public const float IndoorSpeed = 150f;
 
     private readonly List<Interaction> _interactions = new();
     private readonly List<Control> _panels = new();
@@ -23,6 +31,11 @@ public abstract partial class RoomView : Node2D
     protected abstract string Hint { get; }
     protected abstract float MinX { get; }
     protected abstract float MaxX { get; }
+
+    protected virtual bool IsIndoors => true;
+
+    /// <summary>Where the feet of the player are.</summary>
+    protected virtual float FloorY => 328f;
 
     /// <summary>Where the player comes in.</summary>
     protected abstract float StartX { get; }
@@ -46,9 +59,13 @@ public abstract partial class RoomView : Node2D
 
     public override void _Ready()
     {
+        if (IsIndoors)
+            ZoomIn(this);
         BuildRoom();
 
         _player = new PlayerCharacter { Position = new Vector2(StartX, FloorY), Ground = Ground };
+        if (IsIndoors)
+            _player.WalkSpeed = IndoorSpeed;
         AddChild(_player);
         BuildMood();
 
@@ -57,6 +74,13 @@ public abstract partial class RoomView : Node2D
         BuildInteractions();
         _dialogueBox = new DialogueBox { AtTop = true };
         _hud.AddChild(_dialogueBox);
+    }
+
+    /// <summary>Below the bar at the top. The bar and the panels are in a layer of their own, so they keep their size.</summary>
+    public static void ZoomIn(Node2D room)
+    {
+        room.Position = new Vector2(0, 80);
+        room.Scale = Vector2.One * Zoom;
     }
 
     public override void _Process(double delta)
@@ -75,6 +99,8 @@ public abstract partial class RoomView : Node2D
             _player.Walk(Input.GetAxis("move_left", "move_right"), (float)delta, MinX, MaxX);
             var nearest = Interaction.Nearest(_interactions, _player.Position.X);
             _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
+            if (IsIndoors)
+                _player.Rest = nearest?.Looks ?? Facing.Down;
         }
 
         _player.Visible = Pose is not { Visible: true };

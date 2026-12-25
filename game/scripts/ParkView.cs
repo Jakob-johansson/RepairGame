@@ -19,7 +19,7 @@ public partial class ParkView : PlaceView
     private readonly List<Cat> _cats = [];
     private Node2D _sitting = null!;
 
-    protected override string Picture => SeasonLook.PictureName(TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day");
+    private static string Picture => SeasonLook.PictureName(TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day");
     protected override string Hint => _cats.Count switch
     {
         0 => "The path along the lake. Take your time.",
@@ -31,6 +31,7 @@ public partial class ParkView : PlaceView
     protected override float MinX => 60f;
     protected override float MaxX => 1090f;
     protected override bool IsIndoors => false;
+    protected override float FloorY => 520f;
     protected override string Ground => SeasonLook.Ground("grass");
 
     // Somebody out for a walk, on the days they do that.
@@ -39,12 +40,14 @@ public partial class ParkView : PlaceView
 
     protected override Node2D Pose => _sitting;
 
+    protected override void BuildBackground() => ArtStyle.AddPicture(this, Picture, new Rect2(0, 80, 1152, 568));
+
     protected override void BuildPlace()
     {
         BuildSitting();
 
         if (Walker is { } walker)
-            AddPerson(walker, WalkerX, facesLeft: true);
+            AddPerson(walker, WalkerX, FloorY, facesLeft: true);
 
         foreach (var cat in new[] { Session.Workshop.Golfen, Session.Workshop.Balder }.Where(c => c.IsInPark(Session.Day)))
         {

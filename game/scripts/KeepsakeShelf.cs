@@ -1,14 +1,14 @@
 using Godot;
 using RepairGame.Core.Story;
 
-/// <summary>The shelf above the door in the flat, with everything that can't be bought. Each thing is 10 pixels wide.</summary>
+/// <summary>The shelf above the bookcase in the flat, with everything that can't be bought. Each thing is 10 pixels wide.</summary>
 public partial class KeepsakeShelf : Node2D
 {
     /// <summary>Where the player stands to look at it.</summary>
-    public const float StandAt = 205f;
+    public const float StandAt = 162f;
 
-    private const float Left = 24f;
-    private const float Top = 312f;
+    private const float Left = 128f;
+    private const float Top = 122f;
 
     public override void _Ready()
     {

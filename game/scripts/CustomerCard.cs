@@ -4,8 +4,8 @@ using RepairGame.Core.Devices;
 /// <summary>Who it is about: the portrait, the name and the device, with a small sign that says why they are here.</summary>
 public partial class CustomerCard : VBoxContainer
 {
-    private static readonly Vector2 BigPortrait = new(72, 72);
-    private static readonly Vector2 SmallPortrait = new(40, 40);
+    private static readonly Vector2 BigPortrait = new(120, 120);
+    private static readonly Vector2 SmallPortrait = new(44, 44);
 
     private readonly TextureRect _portrait;
     private readonly Label _name;
@@ -14,6 +14,7 @@ public partial class CustomerCard : VBoxContainer
     private readonly PanelContainer _signBelow;
     private readonly PanelContainer _signBeside;
     private string _shownName = "";
+    private bool _isShownSmall;
 
     public CustomerCard()
     {
@@ -59,11 +60,12 @@ public partial class CustomerCard : VBoxContainer
     public void Show(string name, DeviceModel model, string sign, bool isSmall = false)
     {
         Visible = true;
-        if (_shownName != name)
+        if (_shownName != name || _isShownSmall != isSmall)
         {
             _shownName = name;
+            _isShownSmall = isSmall;
             _name.Text = name.ToUpperInvariant();
-            _portrait.Texture = Portraits.Find(name);
+            _portrait.Texture = Portraits.FindFace(name, isSmall);
         }
 
         _portrait.CustomMinimumSize = isSmall ? SmallPortrait : BigPortrait;

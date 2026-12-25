@@ -9,7 +9,8 @@ using RepairGame.Core.Stock;
 /// <summary>
 /// The soldering station to the right of the bench, for motherboards that have been taken out by hand.
 /// Like the shelves it's the same scene, built just outside the screen. The rules are in <see cref="BoardRepair"/>.
-/// The picture of the board is painted by tools/modern_art/soldering.py, which has the same places for the chips.
+/// The pictures of the boards are painted by tools/modern_art/soldering.py, which has the same places for the chips.
+/// Boards that were swapped out wait here too, and one that is mended becomes a spare part.
 /// </summary>
 public partial class BenchView
 {
@@ -20,19 +21,27 @@ public partial class BenchView
 	private const float LiftDistance = 44f;
 
 	private static readonly Rect2 StationPlace = new(872, 424, 140, 100);
-	private static readonly Vector2 BoardCorner = new(330, 84);
 	private static readonly Vector2 ChipSize = new(120, 64);
 	private static readonly Vector2 LegSize = new(12, 18);
 	private static readonly Rect2 IronPlace = new(884, 292, 200, 42);
 	private static readonly Vector2 StationMeterPlace = new(1020, 422);
 	private static readonly Rect2 OldChipTin = new(884, 420, 108, 88);
 
-	private static readonly Dictionary<BoardChip, Vector2> ChipCenters = new()
+	/// <summary>The middle of the mat, a bit down because the choice of boards is above it.</summary>
+	private static readonly Vector2 BoardMiddle = new(580, 314);
+
+	private static readonly BoardChip[] AllChips = System.Enum.GetValues<BoardChip>();
+
+	// Where the chips sit in each model, in the order of the enum: power, charging, memory, sound.
+	private static readonly Vector2[] UsualPlaces = [new(70, 56), new(180, 56), new(70, 148), new(180, 148)];
+
+	private static readonly Dictionary<string, Vector2[]> PlacesInModel = new()
 	{
-		[BoardChip.Power] = new Vector2(70, 56),
-		[BoardChip.Charging] = new Vector2(180, 56),
-		[BoardChip.Memory] = new Vector2(70, 153),
-		[BoardChip.Sound] = new Vector2(180, 153)
+		["qelvo-3"] = [new(56, 58), new(190, 58), new(142, 150), new(214, 150)],
+		["pomelo-x"] = [new(46, 58), new(124, 58), new(206, 58), new(206, 148)],
+		["qelvo-4-pro"] = [new(34, 62), new(99, 62), new(164, 62), new(229, 62)],
+		["pomelo-slate"] = [new(40, 56), new(112, 56), new(40, 148), new(112, 148)],
+		["lumo-book"] = [new(64, 58), new(190, 58), new(64, 134), new(190, 134)]
 	};
 
 	private static readonly string[] SolderBlob = ["  ooooo  ", " ohhssso ", "ohhssssso", "ohssssddo", "osssssddo", " osssddo ", "  ooooo  "];
@@ -42,6 +51,7 @@ public partial class BenchView
 
 	private readonly Dictionary<BoardChip, Texture2D?> _chipPictures = new();
 	private readonly Dictionary<BoardChip, Label> _chipCounts = new();
+	private readonly Dictionary<BoardChip, Label> _chipPrints = new();
 	private readonly List<(Vector2 At, float Age)> _smoke = new();
 
 	private Node2D _deskThings = null!;
@@ -57,6 +67,15 @@ public partial class BenchView
 	private Texture2D? _boardPicture, _soot, _iron, _tweezers;
 
 	private BoardRepair? _board;
+
+	/// <summary>The board that was swapped out earlier, or null when it's the one from the device on the bench.</summary>
+	private OldBoard? _oldBoard;
+	private Vector2[] _chipPlaces = UsualPlaces;
+	private Vector2 _boardCorner = BoardMiddle - new Vector2(250, 196);
+	private Control _boardChoice = null!;
+	private Label _boardName = null!;
+	private Button _nextBoardButton = null!;
+	private Button _scrapButton = null!;
 	private Tool? _stationTool;
 	private (BoardChip Chip, int Leg)? _heatedLeg;
 	private float _heatedFor;
@@ -68,14 +87,14 @@ public partial class BenchView
 	private Vector2 _chipPressedAt;
 	private int _oldChips;
 
-	private static bool HasStation => UsesHands && Session.Workshop.Upgrades.Has(UpgradeType.MicroSolderingStation);
+	private static bool HasStation => Session.Workshop.Upgrades.Has(UpgradeType.MicroSolderingStation);
 	private Vector2 StationPointer => _pointer - new Vector2(ScreenWidth, 0);
 
-	private static Rect2 ChipRect(BoardChip chip) =>
-		new(BoardCorner + ChipCenters[chip] * PixelCanvas.Pixel - ChipSize / 2, ChipSize);
+	private Rect2 ChipRect(BoardChip chip) =>
+		new(_boardCorner + _chipPlaces[(int)chip] * PixelCanvas.Pixel - ChipSize / 2, ChipSize);
 
 	/// <summary>Three legs above the chip and three below it.</summary>
-	private static Rect2 LegRect(BoardChip chip, int leg)
+	private Rect2 LegRect(BoardChip chip, int leg)
 	{
 		var body = ChipRect(chip);
 		var x = body.GetCenter().X + (leg % 3 - 1) * 38 - LegSize.X / 2;
@@ -101,11 +120,10 @@ public partial class BenchView
 		_station.AddChild(UiFactory.CreateRect(Vector2.Zero, new Vector2(ScreenWidth, 648), new Color("#6a463c")));
 		ArtStyle.AddPicture(_station, "bench/solder_desk", new Rect2(0, 0, ScreenWidth, 648));
 
-		_boardPicture = ArtStyle.Find("bench/board_closeup");
 		_soot = ArtStyle.Find("bench/soot");
 		_iron = ArtStyle.Find("tools/soldering_iron");
 		_tweezers = ArtStyle.Find("tools/tweezers");
-		foreach (var chip in ChipCenters.Keys)
+		foreach (var chip in AllChips)
 			_chipPictures[chip] = ArtStyle.Find($"bench/chip_{chip.ToString().ToLowerInvariant()}");
 
 		_stationBoard = new Control { Size = new Vector2(ScreenWidth, 648), TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
@@ -115,19 +133,21 @@ public partial class BenchView
 
 		AddText(_station, "CHIPS", new Vector2(36, 66));
 		AddText(_station, "OLD", OldChipTin.Position + new Vector2(32, -26));
-		foreach (var chip in ChipCenters.Keys)
+		foreach (var chip in AllChips)
 		{
 			var drawer = ChipDrawerRect(chip).Position;
 			AddText(_station, chip.ToString(), drawer + new Vector2(136, 14));
 			_chipCounts[chip] = AddText(_station, "", drawer + new Vector2(136, 42));
 
 			// What the chip should show is printed on the board, like on real ones.
-			var print = AddText(_station, $"{chip.ToString().ToUpperInvariant()} {BoardRepair.PrintedVolts(chip)}", new Vector2(ChipRect(chip).GetCenter().X - 100, ChipRect(chip).Position.Y - 48), "#dff0e4");
+			var print = AddText(_station, "", Vector2.Zero, "#eaf4ee");
 			print.Size = new Vector2(200, 24);
 			print.HorizontalAlignment = HorizontalAlignment.Center;
+			_chipPrints[chip] = print;
 		}
 
 		BuildStationMeter();
+		BuildBoardChoice();
 
 		var note = new Panel { Position = new Vector2(20, 533), Size = new Vector2(934, 58), MouseFilter = Control.MouseFilterEnum.Ignore };
 		var box = new StyleBoxFlat { BgColor = new Color("#23283fe6"), BorderColor = new Color("#a8743f") };
@@ -163,8 +183,26 @@ public partial class BenchView
 		_station.AddChild(_stationMeter);
 	}
 
+	/// <summary>Above the board: which one it is, and the way to the other ones.</summary>
+	private void BuildBoardChoice()
+	{
+		_boardChoice = new Control { Position = new Vector2(320, 70), Size = new Vector2(520, 32), MouseFilter = Control.MouseFilterEnum.Ignore };
+		_station.AddChild(_boardChoice);
+
+		_boardName = AddText(_boardChoice, "", new Vector2(6, 4));
+		_nextBoardButton = new Button { Text = "Next board >", Position = new Vector2(382, 0), FocusMode = Control.FocusModeEnum.None };
+		_nextBoardButton.Pressed += OpenNextBoard;
+		_boardChoice.AddChild(_nextBoardButton);
+
+		_scrapButton = new Button { Text = "Scrap it", Position = new Vector2(272, 0), FocusMode = Control.FocusModeEnum.None };
+		_scrapButton.Pressed += ScrapBoard;
+		_boardChoice.AddChild(_scrapButton);
+	}
+
 	private void RefreshStation()
 	{
+		_nextBoardButton.Visible = BoardsToChoose().Count(b => b != _oldBoard || _board is { IsInDrawer: true }) > 0;
+		_scrapButton.Visible = _oldBoard is not null && _board is { IsInDrawer: false };
 		_stationOnBench.Visible = HasStation;
 		_deskThings.Visible = !HasStation; // the mug has to move
 		foreach (var (chip, label) in _chipCounts)
@@ -178,22 +216,94 @@ public partial class BenchView
 
 	// --- Going there and back ---
 
-	/// <summary>The board comes along to the station, so it has to be out.</summary>
+	private bool HasBoardFromBench => !_isBenchEmpty && !Device.Assembly.IsInstalled(ComponentType.Motherboard);
+
+	/// <summary>The board from the device on the bench first (null here), and then the old ones that were swapped out.</summary>
+	private List<OldBoard?> BoardsToChoose()
+	{
+		var boards = new List<OldBoard?>();
+		if (HasBoardFromBench)
+			boards.Add(null);
+		boards.AddRange(Session.Workshop.OldBoards);
+		return boards;
+	}
+
+	/// <summary>The board comes along to the station, so it has to be out. Otherwise there may be old ones waiting.</summary>
 	private bool TryOpenStation()
 	{
-		if (Device.Assembly.IsInstalled(ComponentType.Motherboard))
+		var boards = BoardsToChoose();
+		if (boards.Count == 0)
 		{
 			Say("Take the motherboard out first. The station is only for boards.");
 			return false;
 		}
 
-		_board = Session.Day.OpenBoard(_bench.Job);
+		OpenBoard(boards[0]);
+		return true;
+	}
+
+	private void OpenBoard(OldBoard? oldBoard)
+	{
+		_oldBoard = oldBoard;
+		_board = oldBoard is null ? Session.Day.OpenBoard(_repair.Job) : Session.Day.OpenBoard(oldBoard);
+		LetGoAtStation();
 		_badChip = null;
 		_stationTool = null;
 		_stationMeter.Text = "--";
 		_smoke.Clear();
-		ShowResult(new RepairResult(RepairOutcome.Done, $"The board from {(IsOwnPhone(_bench.Job) ? "your" : $"{_bench.Job.CustomerName}'s")} {Device.Model.Name}, up close."));
-		return true;
+		LayDownBoard(oldBoard?.Model ?? Device.Model);
+
+		var name = oldBoard is not null ? $"Old {oldBoard.Model.Name} board"
+			: $"{(IsOwnPhone(_repair.Job) ? "Your" : $"{_repair.Job.CustomerName}'s")} {Device.Model.Name}";
+		_boardName.Text = name;
+		ShowResult(new RepairResult(RepairOutcome.Done, oldBoard is null
+			? $"The board from {(IsOwnPhone(_repair.Job) ? "your" : $"{_repair.Job.CustomerName}'s")} {Device.Model.Name}, up close."
+			: $"An {name.ToLowerInvariant().Replace(oldBoard.Model.Name.ToLowerInvariant(), oldBoard.Model.Name)} you swapped out. Mend it, and it's a spare part."));
+		RefreshStation();
+	}
+
+	/// <summary>Every model has a board of its own, with the chips in other places.</summary>
+	private void LayDownBoard(DeviceModel model)
+	{
+		var own = ArtStyle.Find($"phones/{model.Id}/board_closeup");
+		_boardPicture = own ?? ArtStyle.Find("bench/board_closeup");
+		_chipPlaces = own is not null && PlacesInModel.TryGetValue(model.Id, out var places) ? places : UsualPlaces;
+
+		var size = _boardPicture is null ? new Vector2(500, 392) : _boardPicture.GetSize() * PixelCanvas.Pixel;
+		_boardCorner = ((BoardMiddle - size / 2) / PixelCanvas.Pixel).Round() * PixelCanvas.Pixel;
+
+		// On a narrow board the chips are so close that the volts need a line of their own.
+		var isTight = _chipPlaces[1].X - _chipPlaces[0].X < 70;
+		foreach (var (chip, print) in _chipPrints)
+		{
+			print.Text = $"{chip.ToString().ToUpperInvariant()}{(isTight ? "\n" : " ")}{BoardRepair.PrintedVolts(chip)}";
+			print.Position = new Vector2(ChipRect(chip).GetCenter().X - 100, ChipRect(chip).Position.Y - (isTight ? 66 : 48));
+		}
+	}
+
+	private void OpenNextBoard()
+	{
+		var boards = BoardsToChoose();
+		if (boards.Count == 0 || Session.IsClockPaused || IsSliding)
+			return;
+
+		// A mended board isn't in the list anymore, and then it starts from the beginning.
+		OpenBoard(boards[(boards.IndexOf(_oldBoard) + 1) % boards.Count]);
+		Session.Sounds.Play("pick_up");
+	}
+
+	private void ScrapBoard()
+	{
+		if (_oldBoard is not { } board || Session.IsClockPaused || IsSliding)
+			return;
+
+		Session.Workshop.Scrap(board);
+		Session.Sounds.Play("click");
+		if (BoardsToChoose() is { Count: > 0 } left)
+			OpenBoard(left[0]);
+		else
+			SlideTo(Place.Bench);
+		ShowResult(new RepairResult(RepairOutcome.Done, "Into the box with old parts. Nilla buys them."));
 	}
 
 	/// <summary>Dropping the board on the station is the same as going there with it.</summary>
@@ -223,7 +333,7 @@ public partial class BenchView
 	{
 		if (tool is not (Tool.HeatGun or Tool.Multimeter))
 		{
-			Say("Here you only need the iron (1) and the meter (6).");
+			Say("Here you only need the iron (1) and the meter (4).");
 			return;
 		}
 
@@ -267,7 +377,7 @@ public partial class BenchView
 			return;
 		}
 
-		foreach (var chip in ChipCenters.Keys)
+		foreach (var chip in AllChips)
 		{
 			if (!ChipDrawerRect(chip).HasPoint(at))
 				continue;
@@ -346,12 +456,12 @@ public partial class BenchView
 		_movedChip = null;
 	}
 
-	private static BoardChip? FindChip(Vector2 at) => ChipCenters.Keys
+	private BoardChip? FindChip(Vector2 at) => AllChips
 		.Where(chip => ChipRect(chip).Grow(ChipReach).HasPoint(at))
 		.Select(chip => (BoardChip?)chip)
 		.FirstOrDefault();
 
-	private static (BoardChip Chip, int Leg)? FindLeg(Vector2 at) => ChipCenters.Keys
+	private (BoardChip Chip, int Leg)? FindLeg(Vector2 at) => AllChips
 		.SelectMany(chip => Enumerable.Range(0, Board.LegsPerChip).Select(leg => (Chip: chip, Leg: leg)))
 		.Select(l => (Spot: l, Distance: LegRect(l.Chip, l.Leg).GetCenter().DistanceTo(at)))
 		.Where(l => l.Distance <= LegReach)
@@ -460,6 +570,7 @@ public partial class BenchView
 	private void FinishAtStation(RepairResult result, string sound)
 	{
 		ShowResult(result);
+		RefreshStation(); // a mended old board is in the drawer now
 		Session.Sounds.Play(result.Outcome == RepairOutcome.Done ? sound : "nope");
 	}
 
@@ -469,13 +580,16 @@ public partial class BenchView
 			return "";
 
 		var board = _board.Board;
+		if (_board.IsInDrawer)
+			return _nextBoardButton.Visible ? "It's in the drawer at the bench now. There are more boards to mend." : "It's in the drawer at the bench now, for the next one who needs it.";
+
 		var part = Device.GetComponent(ComponentType.Motherboard);
 		if (board.IsWorking)
 			return part.IsMended ? "Take it back to the bench (A), and drag it into its place."
-				: part.IsCorroded ? "The chips are fine. It only got wet, so brush it at the bench (A, then 8)."
+				: part.IsCorroded ? "The chips are fine. It only got wet, so brush it at the bench (A, then 6)."
 				: "Every chip on it works. It's something else in the device.";
 
-		foreach (var chip in ChipCenters.Keys)
+		foreach (var chip in AllChips)
 		{
 			var spot = board.Get(chip);
 			if (spot.IsEmpty)
@@ -496,8 +610,8 @@ public partial class BenchView
 				: $"The {bad} chip shows too little. Take the iron (1) and melt its legs loose.";
 
 		return HoldsProbe ? "Hold the probe on a chip, and compare with the number on the board."
-			: board.LooksBurnt ? "Something has burnt here. Measure it to be sure (6)."
-			: "Which chip is bad? Take the meter (6) and measure them.";
+			: board.LooksBurnt ? "Something has burnt here. Measure it to be sure (4)."
+			: "Which chip is bad? Take the meter (4) and measure them.";
 	}
 
 	// --- Drawing ---
@@ -508,13 +622,13 @@ public partial class BenchView
 			return;
 
 		_drawOn = _stationBoard;
-		var boardRect = new Rect2(BoardCorner, _boardPicture is null ? new Vector2(500, 420) : _boardPicture.GetSize() * PixelCanvas.Pixel);
+		var boardRect = new Rect2(_boardCorner, _boardPicture is null ? new Vector2(500, 392) : _boardPicture.GetSize() * PixelCanvas.Pixel);
 		if (_boardPicture is null)
 			_stationBoard.DrawRect(boardRect, new Color("#2f6a58"));
 		else
 			_stationBoard.DrawTextureRect(_boardPicture, boardRect, false);
 
-		foreach (var chip in ChipCenters.Keys)
+		foreach (var chip in AllChips)
 		{
 			var spot = _board.Board.Get(chip);
 			var isInHand = _movedChip == chip && !_isFromDrawer;
@@ -556,7 +670,7 @@ public partial class BenchView
 		var center = rect.GetCenter() + new Vector2(0, isTop ? -4 : 4);
 		var isHeated = _heatedLeg is { } heated && heated == (chip, leg);
 
-		_stationBoard.DrawRect(new Rect2(center - new Vector2(10, 9), new Vector2(20, 18)), new Color("#1f4a40"));
+		_stationBoard.DrawRect(new Rect2(center - new Vector2(10, 9), new Vector2(20, 18)), new Color("#1d2f3c"));
 		_stationBoard.DrawRect(new Rect2(center - new Vector2(8, 7), new Vector2(16, 14)), new Color("#c89848"));
 		if (hasLeg)
 		{

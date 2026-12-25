@@ -6,7 +6,7 @@ public partial class RoomMood : Node2D
     private readonly Rect2 _room;
 
     // Godot needs a constructor without arguments to be able to create the node by itself.
-    public RoomMood() : this(new Rect2(0, 80, 1152, 568))
+    public RoomMood() : this(new Rect2(Vector2.Zero, RoomView.Size))
     {
     }
 

@@ -23,6 +23,9 @@ public partial class PhoneHelpPanel : Control
 
     private const float SlowSeconds = 0.7f;
 
+    /// <summary>How long the player watches the photos being copied. On the clock it takes longer.</summary>
+    private const float CopySeconds = 2.6f;
+
     /// <summary>How many taps there are between two ads.</summary>
     private const int TapsPerAd = 3;
 
@@ -55,6 +58,11 @@ public partial class PhoneHelpPanel : Control
     private RepairJob? _shownJob;
     private int _taps;
     private float _waitLeft;
+
+    // The USB stick, and the bar that fills up while the photos move to it.
+    private PixelCanvas _stick = null!;
+    private ColorRect? _copyBar;
+    private float _copyLeft;
 
     /// <summary>The player is done, or wants to do something else first.</summary>
     public event Action? Closed;
@@ -97,6 +105,7 @@ public partial class PhoneHelpPanel : Control
         _customerCard.Show(job.CustomerName, job.Device.Model, "HELP WITH APPS");
         ShowDevice(job.Device.Model);
         _waitLeft = 0;
+        _copyLeft = 0; // put down in the middle of it, the copying starts over
         _ad.Visible = false;
         _showPage = ShowHome;
         ShowNow();
@@ -105,7 +114,16 @@ public partial class PhoneHelpPanel : Control
     // The phone thinks for a moment after every tap when something slows it down.
     public override void _Process(double delta)
     {
-        if (!Visible || _waitLeft <= 0)
+        if (!Visible)
+            return;
+
+        if (_copyLeft > 0)
+        {
+            CopyPhotos((float)delta);
+            return;
+        }
+
+        if (_waitLeft <= 0)
             return;
 
         _waitLeft -= (float)delta;
@@ -158,6 +176,8 @@ public partial class PhoneHelpPanel : Control
 
     private void BuildPhone()
     {
+        _stick = new PixelCanvas();
+        AddChild(_stick);
         _case = new PixelCanvas();
         AddChild(_case);
 
@@ -218,6 +238,9 @@ public partial class PhoneHelpPanel : Control
             _ => "#3c3f4c"
         };
         var body = _layout.Body;
+        var plug = model.IsScrewed ? LaptopBase.Position + new Vector2(0, 40) : body.Position + new Vector2(0, 300);
+        _stick.Clear();
+        _stick.Box(plug.X - 8, plug.Y + 4, 12, 12, "#c4c1da").Box(plug.X - 28, plug.Y, 22, 20, "#c8583e").Rect(plug.X - 24, plug.Y + 4, 4, 4, "#8df0a8");
         _case.Clear();
         _case.Box(body.Position.X, body.Position.Y, body.Size.X, body.Size.Y, color)
             .Box(body.Position.X + 8, body.Position.Y + 8, body.Size.X - 16, body.Size.Y - 16, "#1c1e28");
@@ -239,14 +262,18 @@ public partial class PhoneHelpPanel : Control
 
     // --- Tapping ---
 
-    private void Tap(Action showPage)
+    private bool IsBusy => _waitLeft > 0 || _copyLeft > 0 || _ad.Visible;
+
+    private void Tap(Action showPage) => Tap(showPage, "tap");
+
+    private void Tap(Action showPage, string sound)
     {
-        if (_waitLeft > 0 || _ad.Visible)
+        if (IsBusy)
             return;
 
         _taps++;
         _showPage = showPage;
-        Session.Sounds.Play("click");
+        Session.Sounds.Play(sound);
 
         if (Help.IsSlow)
         {
@@ -261,19 +288,21 @@ public partial class PhoneHelpPanel : Control
     }
 
     /// <summary>Does something to the phone, and lets the customer react if it was a mistake.</summary>
-    private void Do(Func<AppResult> action, Action showPage)
+    private void Do(Func<AppResult> action, Action showPage, string sound)
     {
-        if (_waitLeft > 0 || _ad.Visible)
+        if (IsBusy)
             return;
 
         var result = action();
         _answerLabel.Text = result.Message;
-        Tap(showPage);
-        Session.Sounds.Play(result.IsMistake ? "crack" : "beep");
+        Tap(showPage, result.IsMistake ? "oops" : sound);
     }
 
     private void Ask()
     {
+        if (_copyLeft > 0)
+            return;
+
         var name = _shownJob!.CustomerName;
         var answer = _day.AskAboutApps();
         if (Help.IsApproved)
@@ -298,6 +327,7 @@ public partial class PhoneHelpPanel : Control
     private void ShowNow()
     {
         _wait.Visible = false;
+        _stick.Visible = !Help.HasPhotos || _copyLeft > 0;
         UiFactory.Clear(_page);
         _dark.Color = new Color(0, 0, 0, Darkness[Help.Brightness - 1]);
         RefreshCard();
@@ -319,7 +349,7 @@ public partial class PhoneHelpPanel : Control
         var close = CreateButton("x", "#c8283c", Colors.White, () =>
         {
             _ad.Visible = false;
-            Session.Sounds.Play("click");
+            Session.Sounds.Play("tap");
         });
         close.Position = new Vector2(left + 226, 120);
         close.CustomMinimumSize = new Vector2(34, 34);
@@ -368,7 +398,7 @@ public partial class PhoneHelpPanel : Control
     {
         var list = StartPage("Are you sure?", () => ShowApp(app));
         AddLine(list, $"Remove {app.Name} and everything in it?", Ink);
-        list.AddChild(CreateButton("Remove", "#c8505a", Colors.White, () => Do(() => Help.Uninstall(app), ShowHome)));
+        list.AddChild(CreateButton("Remove", "#c8505a", Colors.White, () => Do(() => Help.Uninstall(app), ShowHome, "app_gone")));
         list.AddChild(CreateButton("Keep it", "#ffffff", Ink, () => Tap(() => ShowApp(app))));
     }
 
@@ -401,7 +431,7 @@ public partial class PhoneHelpPanel : Control
         foreach (var app in Help.Apps.Where(a => a.Load > 0).OrderBy(a => a.Name))
         {
             var row = AddRow(list, app.Name, Help.LoadOf(app) is > 0 and var load ? $"{load}%" : "stopped",
-                () => Do(() => Help.Stop(app), ShowRunning));
+                () => Do(() => Help.Stop(app), ShowRunning, "app_gone"));
             if (Spots && Help.IsSuspect(app))
                 AddTag(row, "?", new Vector2(ContentWidth - 112, 6));
         }
@@ -422,21 +452,52 @@ public partial class PhoneHelpPanel : Control
     private void ShowPhotos()
     {
         var list = StartPage("Photos", ShowHome);
-        AddLine(list, Help.HasPhotos ? $"4 812 photos, {FormatGb(AppHelp.PhotosGb)}. Mostly cats and food." : "No photos.", Ink);
+        AddLine(list, Help.HasPhotos ? $"4 812 photos, {FormatGb(AppHelp.PhotosGb)}. Mostly cats and food." : "No photos here. They are all on the USB stick.", Ink);
         AddLine(list, $"In the trash: {FormatGb(Help.TrashGb)}", Faded);
 
         if (Help.TrashGb > 0)
-            list.AddChild(CreateButton("Empty the trash", "#5a7fc0", Colors.White, () => Do(Help.EmptyTrash, ShowPhotos)));
+            list.AddChild(CreateButton("Empty the trash", "#5a7fc0", Colors.White, () => Do(Help.EmptyTrash, ShowPhotos, "page")));
         if (Help.HasPhotos)
-            list.AddChild(CreateButton("Delete all photos", "#c8505a", Colors.White, () => Tap(ConfirmPhotos)));
+            list.AddChild(CreateButton("Move to a USB stick", "#4a8a6a", Colors.White, () => Tap(SuggestStick)));
     }
 
-    private void ConfirmPhotos()
+    private void SuggestStick()
     {
-        var list = StartPage("Are you sure?", ShowPhotos);
-        AddLine(list, "Delete all 4 812 photos? They can't be saved again.", Ink);
-        list.AddChild(CreateButton("Delete them", "#c8505a", Colors.White, () => Do(Help.DeletePhotos, ShowPhotos)));
-        list.AddChild(CreateButton("Keep them", "#ffffff", Ink, () => Tap(ShowPhotos)));
+        _answerLabel.Text = "\"On a stick? So I get to keep them all?\"";
+        var list = StartPage("USB stick", ShowPhotos);
+        AddLine(list, $"Copy 4 812 photos to a USB stick, so they don't fill up the {_shownJob!.Device.Model.Category.ToString().ToLowerInvariant()}?", Ink);
+        AddLine(list, $"Takes {WorkDay.PhotoMinutes} minutes.", Faded);
+        list.AddChild(CreateButton("Copy them", "#4a8a6a", Colors.White, () => Tap(StartCopying)));
+        list.AddChild(CreateButton("Not now", "#ffffff", Ink, () => Tap(ShowPhotos)));
+    }
+
+    private void StartCopying()
+    {
+        _copyLeft = CopySeconds;
+        _stick.Visible = true;
+        var list = StartPage("Copying...", ShowPhotos);
+        AddLine(list, "Don't pull out the stick.", Ink);
+        var back = new ColorRect { Color = new Color("#b9c0d4"), CustomMinimumSize = new Vector2(ContentWidth, 24) };
+        _copyBar = UiFactory.CreateRect(Vector2.Zero, new Vector2(0, 24), new Color("#4a8a6a"));
+        back.AddChild(_copyBar);
+        list.AddChild(back);
+    }
+
+    private void CopyPhotos(float delta)
+    {
+        _copyLeft -= delta;
+        if (_copyLeft > 0)
+        {
+            // In steps, like a real one.
+            _copyBar!.Size = new Vector2(Mathf.Floor((1 - _copyLeft / CopySeconds) * 20) / 20 * ContentWidth, 24);
+            return;
+        }
+
+        _copyBar = null;
+        _answerLabel.Text = _day.MovePhotos().Message;
+        _showPage = ShowPhotos;
+        Session.Sounds.Play("notice");
+        ShowNow();
     }
 
     // --- Things on the screen ---

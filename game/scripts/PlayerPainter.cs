@@ -11,8 +11,9 @@ public static class PlayerPainter
 {
     private const int CellWidth = 40;
     private const int CellHeight = 66;
-    private const int Columns = 10;
+    private const int Columns = 12;
     private const int Rows = 3;
+    private const int FirstSitting = 10;
     private const int SheetWidth = CellWidth * Columns;
     private const int SheetHeight = CellHeight * Rows;
 
@@ -21,7 +22,7 @@ public static class PlayerPainter
 
     private const int PortraitSize = 56;
 
-    // How far down the head starts in each picture: it bobs up and down in the walk.
+    // How much lower the head is in each picture: it bobs up and down in the walk.
     private static readonly int[] Bob = [1, 1, 0, 0, 1, 1, 0, 0];
 
     private static readonly Dictionary<string, byte[]> Layers = new();
@@ -153,8 +154,8 @@ public static class PlayerPainter
 
     private static int HeadStart(int column, int row)
     {
-        var isWalking = column is > 0 and < Columns - 1;
-        return (row == 0 && column < Columns - 1 ? 10 : 9) + (isWalking ? Bob[column - 1] : 0);
+        var isWalking = column is > 0 and <= 8;
+        return column >= FirstSitting ? 14 : 6 + (isWalking ? Bob[column - 1] : 0);
     }
 
     /// <summary>From the front and the back, one column of pixels is taken out on each side below the head.</summary>
@@ -162,7 +163,7 @@ public static class PlayerPainter
     {
         for (var row = 1; row < Rows; row++)
             for (var column = 0; column < Columns; column++)
-                for (var y = HeadStart(column, row) + 23; y < CellHeight; y++)
+                for (var y = HeadStart(column, row) + 20; y < CellHeight; y++)
                 {
                     var line = Offset(column, row, 0, y);
                     Array.Copy(pixels, line, pixels, line + 4, 16 * 4);
@@ -178,7 +179,7 @@ public static class PlayerPainter
             var (column, row) = (cell % Columns, cell / Columns);
             for (var i = 0; i < rows; i++)
             {
-                var knee = HeadStart(column, row) + (i % 2 == 0 ? 49 : 47);
+                var knee = column >= FirstSitting ? 57 : HeadStart(column, row) + (i % 2 == 0 ? 52 : 49);
                 for (var y = knee; y > 0; y--)
                     Array.Copy(pixels, Offset(column, row, 0, y - 1), pixels, Offset(column, row, 0, y), CellWidth * 4);
                 Array.Clear(pixels, Offset(column, row, 0, 0), CellWidth * 4);

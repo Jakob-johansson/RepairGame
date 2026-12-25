@@ -22,7 +22,6 @@ GameSession="*uid://c4h6giuoiov5h"
 [display]
 
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
 
 [dotnet]
 

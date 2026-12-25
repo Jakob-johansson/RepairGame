@@ -56,8 +56,8 @@ public static class ArtStyle
             parent.AddChild(new PixelCanvas().Box(place.Position.X, place.Position.Y, place.Size.X, place.Size.Y, Placeholder));
     }
 
-    /// <summary>A picture of a whole room, below the bar at the top.</summary>
-    public static void AddRoom(Node parent, string name) => AddPicture(parent, name, new Rect2(0, 80, 1152, 568));
+    /// <summary>A picture of a whole room.</summary>
+    public static void AddRoom(Node parent, string name) => AddPicture(parent, name, new Rect2(Vector2.Zero, RoomView.Size));
 
     /// <summary>The frames are made in code, so they are put into the theme when the game starts.</summary>
     public static void ApplyTheme()

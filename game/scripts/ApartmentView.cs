@@ -11,16 +11,16 @@ using RepairGame.Core.Story;
 /// </summary>
 public partial class ApartmentView : RoomView
 {
-	private const float DoorX = 145f;
-	private const float NotebookX = 420f;
-	private const float ComputerX = 640f;
-	private const float BedX = 920f;
-	private const float GolfenX = 760f;
-	private const float BalderX = 900f; // on the bed
-	private const float BedTop = 470f;
-	private const float EnvelopeX = 505f;
-	private const float PhoneX = 572f;
-	private const float MirrorX = 275f;
+	private const float DoorX = 52f;
+	private const float NotebookX = 432f;
+	private const float ComputerX = 366f;
+	private const float BedX = 696f;
+	private const float GolfenX = 590f;
+	private const float BalderX = 664f; // on the bed
+	private const float BedTop = 250f;
+	private const float EnvelopeX = 482f;
+	private const float PhoneX = 296f;
+	private const float MirrorX = 122f;
 	private const string RingingPhone = "Ringing phone";
 	private const float SecondsBetweenRings = 4f;
 
@@ -58,7 +58,7 @@ public partial class ApartmentView : RoomView
 	private Label _notebookText = null!;
 	private Button _prevPageButton = null!;
 	private Button _nextPageButton = null!;
-	private RoomWindow _window = null!;
+	private RoomPicture _room = null!;
 	private HomeFurniture _furniture = null!;
 	private Node2D _phone = null!;
 	private bool _isRinging;
@@ -67,8 +67,8 @@ public partial class ApartmentView : RoomView
 
 	private static int UnlockedPages => Mathf.Min(Session.DayNumber, NotebookPages.Length);
 
-	protected override float MinX => 120f;
-	protected override float MaxX => 1040f;
+	protected override float MinX => 44f;
+	protected override float MaxX => 744f;
 
 	// Coming up the stairs puts you at the door; a new game or a new morning starts at the bed.
 	protected override float StartX =>
@@ -85,7 +85,7 @@ public partial class ApartmentView : RoomView
 	public override void _Process(double delta)
 	{
 		base._Process(delta);
-		_window.IsNight = Session.Day.IsOver;
+		_room.IsNight = Session.Day.IsOver;
 		RingPhone((float)delta);
 	}
 
@@ -116,9 +116,9 @@ public partial class ApartmentView : RoomView
 		if (Session.SeenDialogues.Contains(LongTable.TinDialogue))
 			AddInteraction("The envelope", EnvelopeX, LookAtEnvelope);
 		if (Session.Workshop.Golfen.HasMovedIn)
-			AddInteraction("Golfen", GolfenX - 40, () => PetCat(Session.Workshop.Golfen));
+			AddInteraction("Golfen", GolfenX, () => PetCat(Session.Workshop.Golfen));
 		if (Session.Workshop.Balder.HasMovedIn)
-			AddInteraction("Balder", BedX - 60, () => PetCat(Session.Workshop.Balder));
+			AddInteraction("Balder", BedX - 56, () => PetCat(Session.Workshop.Balder));
 		foreach (var type in Session.Workshop.Home.Owned)
 			AddFurnitureSpot(type);
 	}
@@ -285,28 +285,22 @@ public partial class ApartmentView : RoomView
 
 	protected override void BuildRoom()
 	{
-		ArtStyle.AddRoom(this, "rooms/apartment");
+		_room = new RoomPicture("apartment", "apartment", glassLeft: 169);
+		AddChild(_room);
 
-		_window = new RoomWindow(new Vector2(500, 180), new Vector2(200, 128));
-		AddChild(_window);
-
-		// A mirror above the armchair. It only shows the room, because a reflection that moves would be a lot of work.
-		AddChild(new PixelCanvas()
-			.Box(MirrorX - 21, 296, 42, 96, "#8a5c3c").Rect(MirrorX - 15, 302, 30, 84, "#1a1426").Rect(MirrorX - 13, 304, 26, 80, "#6f7fae")
-			.Rect(MirrorX - 13, 304, 26, 26, "#8a93c4").Rect(MirrorX - 9, 312, 4, 34, "#b8c4ea").Rect(MirrorX - 3, 308, 2, 26, "#b8c4ea").Rect(MirrorX - 13, 372, 26, 12, "#59608c"));
 		AddChild(new KeepsakeShelf());
 		_furniture = new HomeFurniture();
 		AddChild(_furniture);
 
-		// On the wall between the bookshelf and the desk, and it turns around its middle when it rings.
-		_phone = new Node2D { Position = new Vector2(PhoneX, 366) };
+		// On the wall between the bookcase and the desk, and it turns around its middle when it rings.
+		_phone = new Node2D { Position = new Vector2(PhoneX, 170) };
 		_phone.AddChild(new PixelCanvas()
 			.Box(-12, -18, 24, 36, "#a34a3a").Inset(-7, -2, 14, 14, "#e8dcc8").Rect(-2, 3, 4, 4, "#a34a3a")
 			.Box(-16, -22, 32, 10, "#7c3228"));
 		AddChild(_phone);
 
 		if (Session.Workshop.Golfen.HasMovedIn)
-			AddChild(ParkView.CreateCat(Session.Workshop.Golfen, "sleeping", new Vector2(GolfenX, FloorY + 8)));
+			AddChild(ParkView.CreateCat(Session.Workshop.Golfen, "sleeping", new Vector2(GolfenX, FloorY - 6)));
 		if (Session.Workshop.Balder.HasMovedIn)
 			AddChild(ParkView.CreateCat(Session.Workshop.Balder, "sleeping", new Vector2(BalderX, BedTop)));
 	}

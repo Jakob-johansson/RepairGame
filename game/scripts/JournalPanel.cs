@@ -235,7 +235,7 @@ public partial class JournalPanel : Control
         if (Session.Journal.Count == 0)
             return;
 
-        Show(Session.Journal[index].Title, Session.Journal[index].TextFor(GameSettings.IsHandsOn), _tabs[index]);
+        Show(Session.Journal[index].Title, Session.Journal[index].Text, _tabs[index]);
     }
 
     private void ShowDiary()

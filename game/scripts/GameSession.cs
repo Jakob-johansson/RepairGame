@@ -405,14 +405,8 @@ public partial class GameSession : Node
         return true;
     }
 
-    // By hand it's up to the player to find the fault, so some customers don't know what's wrong.
-    private static double VagueCustomers => GameSettings.IsHandsOn ? 0.4 : 0;
-
-    public void SwitchRepairWay()
-    {
-        GameSettings.SetHandsOn(!GameSettings.IsHandsOn);
-        _generator.VagueChance = VagueCustomers;
-    }
+    // It's up to the player to find the fault, so some customers don't know what's wrong.
+    private const double VagueCustomers = 0.4;
 
     private void SwitchSound()
     {

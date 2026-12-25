@@ -182,7 +182,56 @@ public abstract partial class StreetView : Node2D
         this, SeasonLook.PictureName($"town/{name}_{(IsEvening ? "evening" : "day")}"), new Rect2(Vector2.Zero, WorldSize));
 
     protected void AddPerson(string name, Vector2 position) =>
-        Sorted.AddChild(new CharacterSprite(name, inTown: true) { Position = position });
+        Sorted.AddChild(new CharacterSprite(name, turns: true) { Position = position, LooksAround = true, Notices = FindPlayer });
+
+    // The player comes last into the street, so everybody else has to ask every time.
+    private Vector2 FindPlayer() => _player?.Position ?? Vector2.Inf;
+
+    // --- Life in the street ---
+
+    /// <summary>People on their way somewhere. The first two of them stand and talk instead, unless it rains.</summary>
+    protected void AddPassersby(Vector2 chat, params WayPoint[][] ways)
+    {
+        var people = Passersby.Outside(Session.DayNumber, IsEvening);
+        var walkers = Weather.IsRainy(Session.DayNumber) ? people : people.Skip(2);
+        foreach (var (name, way) in walkers.Zip(ways))
+            Sorted.AddChild(new Passerby(name, way, FindPlayer, seed: name.GetHashCode()));
+
+        if (!Weather.IsRainy(Session.DayNumber))
+            Sorted.AddChild(new Chat(people[0], people[1]) { Position = chat });
+    }
+
+    /// <summary>Birds are asleep in the evening, and don't like rain.</summary>
+    protected void AddSparrows(params Vector2[] places)
+    {
+        if (IsEvening || Weather.IsRainy(Session.DayNumber))
+            return;
+
+        for (var i = 0; i < places.Length; i++)
+            Sorted.AddChild(new Sparrow(FindPlayer, seed: i) { Position = places[i] });
+    }
+
+    /// <summary>Smoke from a chimney, in the same square pixels as everything else.</summary>
+    protected void AddSmoke(float x, float y)
+    {
+        var fade = new Gradient { Offsets = [0f, 0.2f, 1f], Colors = [new Color(1, 1, 1, 0), Colors.White, new Color(1, 1, 1, 0)] };
+        AddChild(new CpuParticles2D
+        {
+            Position = new Vector2(x, y),
+            Amount = 9,
+            Lifetime = 5,
+            Preprocess = 5,
+            Direction = new Vector2(0.35f, -1),
+            Spread = 12,
+            Gravity = new Vector2(3, 0),
+            InitialVelocityMin = 12,
+            InitialVelocityMax = 20,
+            ScaleAmountMin = 6,
+            ScaleAmountMax = 12,
+            Color = new Color(IsEvening ? "#8a7a9c" : "#e8e4f0", 0.55f),
+            ColorRamp = fade
+        });
+    }
 
     /// <summary>Whoever is here today according to their habits, with somebody to talk to if there is one.</summary>
     protected void AddTownsperson(TownPlace place, Vector2 position)

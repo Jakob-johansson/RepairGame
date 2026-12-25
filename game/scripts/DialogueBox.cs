@@ -11,7 +11,7 @@ using RepairGame.Core.Story;
 public partial class DialogueBox : PanelContainer
 {
     private const float LettersPerSecond = 45f;
-    private static readonly Vector2 PortraitSize = new(96, 96);
+    private static readonly Vector2 PortraitSize = new(120, 156);
 
     /// <summary>In the rooms people stand at the bottom, so there the box is at the top.</summary>
     public bool AtTop { get; init; }

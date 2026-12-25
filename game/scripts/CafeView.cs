@@ -1,26 +1,38 @@
+using System.Linq;
 using Godot;
 using RepairGame.Core.Town;
 
 /// <summary>Emelie's cafe on Main Street.</summary>
 public partial class CafeView : PlaceView
 {
-    private const float GuestX = 334f;
-    private const float EmelieX = 800f;
+    private static readonly Seat PlayerSeat = new(138, FacesLeft: false);
+    private static readonly Seat GuestSeat = new(230, FacesLeft: true);
+    private static readonly Seat[] OtherSeats = [new(298, FacesLeft: false), new(390, FacesLeft: true)];
+
+    private const float EmelieX = 600f;
 
     private CoffeePanel _coffeePanel = null!;
+    private Node2D _sitting = null!;
 
-    protected override string Picture => TownHours.IsEvening(Session.Day) ? "rooms/cafe_evening" : "rooms/cafe_day";
     protected override string Hint => "It smells of coffee and cardamom.";
     protected override TownPlace Place => TownPlace.Cafe;
-    protected override float DoorX => 146f;
-    protected override float MaxX => 640f;
+    protected override float DoorX => 52f;
+    protected override float MaxX => 560f;
+
+    protected override Node2D Pose => _sitting;
+
+    protected override void BuildBackground() =>
+        AddChild(new RoomPicture("cafe", "cafe", glassLeft: 57) { IsNight = TownHours.IsEvening(Session.Day) });
 
     protected override void BuildPlace()
     {
+        _sitting = AddPlayerSeat(PlayerSeat);
         if (Cafe.Guest(Session.Day) is { } guest)
-            AddPerson(guest, GuestX, facesLeft: true);
-        AddPerson(Cafe.OwnerName, EmelieX, FloorY - 48, facesLeft: true);
-        AddFurniture("rooms/cafe_counter", new Vector2(640, 396));
+            AddSitting(guest, GuestSeat);
+        foreach (var (name, seat) in Passersby.InCafe(Session.DayNumber, TownHours.IsEvening(Session.Day)).Zip(OtherSeats))
+            AddSitting(name, seat);
+        AddHost(Cafe.OwnerName, EmelieX);
+        AddFurniture(TownHours.IsEvening(Session.Day) ? "rooms/cafe_counter_evening" : "rooms/cafe_counter", new Vector2(416, 172));
     }
 
     protected override void BuildInteractions()
@@ -29,7 +41,8 @@ public partial class CafeView : PlaceView
 
         AddInteraction("Leave", DoorX, () => GoToTown(GameSession.FromCafe));
         if (Cafe.Guest(Session.Day) is { } guest)
-            AddInteraction(guest, GuestX + 40, () => TalkOr(guest, $"{guest} is busy with a bun."));
-        AddInteraction(Cafe.OwnerName, 625, () => Talk(Cafe.OwnerName, _coffeePanel.Open));
+            AddInteraction(guest, GuestSeat.X, () => TalkOr(guest, $"{guest} is busy with a bun."));
+        AddInteraction("Chair", PlayerSeat.X, () => _sitting.Visible = true);
+        AddInteraction(Cafe.OwnerName, 536, () => Talk(Cafe.OwnerName, _coffeePanel.Open));
     }
 }

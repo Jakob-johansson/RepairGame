@@ -10,23 +10,26 @@ using RepairGame.Core.Town;
 
 public partial class ShopView : Node2D
 {
-    private const float FloorY = 520f;
-    private const float SpawnX = -40f;
-    private const float QueueStartX = 420f;
-    private const float QueueSpacing = 90f;
-    private const float CounterCustomerX = 490f;
-    private const float PlayerMinX = 715f;
-    private const float PlayerMaxX = 1090f;
-    private const float CounterX = 725f;
-    private const float StorageDoorX = 1070f;
-    private const float BenchX = 960f;
-    private const float DoorX = 95f;
-    private const float TableX = 610f;
+    private const float FloorY = 328f;
+    private const float BehindCounterY = 274f;
+    private const float QueueSpacing = 54f;
+    private const float PlayerMinX = 344f;
+    private const float PlayerMaxX = 744f;
+    private const float CounterX = 374f;
+    private const float StorageDoorX = 734f;
+    private const float ComputerX = 584f;
+    private const float BenchX = 660f;
+    private const float DoorX = 52f;
+    private const float TableX = 300f;
+
+    private static readonly Vector2 FirstInQueue = new(226, FloorY);
+    private static readonly Vector2 AtCounter = new(298, 336);
 
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
     private Node2D _customerLayer = null!;
-    private RoomWindow _window = null!;
+    private RoomPicture _room = null!;
+    private Node2D _counterNight = null!;
     private Node2D _windowPhones = null!;
     private string? _shownPhones;
     private CustomerNpc? _counterNpc;
@@ -49,6 +52,7 @@ public partial class ShopView : Node2D
 
     public override void _Ready()
     {
+        RoomView.ZoomIn(this);
         BuildRoom();
         BuildHud();
         BuildInteractions();
@@ -60,7 +64,7 @@ public partial class ShopView : Node2D
             GameSession.FromTown => DoorX,
             _ => CounterX
         };
-        _player.Position = new Vector2(startX, FloorY);
+        _player.Position = new Vector2(startX, FloorAt(startX));
 
         SyncCustomers(placeInstantly: true);
         _hud.Refresh(BuildHint());
@@ -72,7 +76,7 @@ public partial class ShopView : Node2D
         SyncCustomers(placeInstantly: false);
         _hud.Refresh(BuildHint());
 
-        _window.IsNight = Session.Day.IsOver;
+        _room.IsNight = _counterNight.Visible = Session.Day.IsOver;
         if (_youths is null && YouthWorkshop.IsEvening(Session.Day, Session.Workshop) && !IsLongTableDay)
             AddYouthWorkshop();
         RefreshWindowPhones();
@@ -120,9 +124,18 @@ public partial class ShopView : Node2D
         // While the shop is open the player stays behind the counter.
         var minX = TownHours.CanGoOut(Session.Day) ? DoorX : PlayerMinX;
         _player.Walk(direction, (float)delta, minX, PlayerMaxX);
+        _player.Position = new Vector2(_player.Position.X, FloorAt(_player.Position.X));
 
         var nearest = Interaction.Nearest(_interactions, _player.Position.X);
         _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
+        _player.Rest = nearest?.Looks ?? Facing.Down;
+    }
+
+    /// <summary>The counter stands out in the room, so the player walks around its corners to get behind it.</summary>
+    private static float FloorAt(float x)
+    {
+        var way = Mathf.Max(Mathf.InverseLerp(272, 240, x), Mathf.InverseLerp(474, 506, x));
+        return Mathf.Lerp(BehindCounterY, FloorY - 8, Mathf.Clamp(way, 0, 1));
     }
 
     private void BuildInteractions()
@@ -130,9 +143,9 @@ public partial class ShopView : Node2D
         _interactions = new[]
         {
             new Interaction("Go out", DoorX, GoOut),
-            new Interaction("Counter", CounterX, OpenCounter),
-            new Interaction("Shelf", 790f, () => _shelfPanel.Open(Session.Workshop)),
-            new Interaction("Computer", 870f, () => _orderPanel.Open(Session.Workshop, Session.Day)),
+            new Interaction("Counter", CounterX, OpenCounter, Facing.Down),
+            new Interaction("Shelf", 510f, () => _shelfPanel.Open(Session.Workshop)),
+            new Interaction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day)),
             new Interaction("Bench", BenchX, OpenBench),
             new Interaction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop))
         };
@@ -146,15 +159,15 @@ public partial class ShopView : Node2D
     // A folding table where the queue used to be, with something broken for everybody.
     private void AddYouthWorkshop()
     {
-        const float left = 250f, top = 474f;
+        const float left = 44f, top = 284f;
         _youths = new Node2D();
         _customerLayer.AddChild(_youths);
 
         for (var i = 0; i < YouthWorkshop.Members.Count; i++)
-            _youths.AddChild(new CharacterSprite(YouthWorkshop.Members[i], inTown: false)
+            _youths.AddChild(new CharacterSprite(YouthWorkshop.Members[i], turns: true)
             {
                 Position = new Vector2(left + 40 + i * 72, FloorY - 8),
-                Scale = new Vector2(i == 2 ? -1 : 1, 1)
+                LooksAround = true
             });
 
         var table = new PixelCanvas();
@@ -164,7 +177,7 @@ public partial class ShopView : Node2D
             .Box(left + 104, top - 20, 34, 20, "#b8b2b2").Rect(left + 110, top - 22, 22, 4, "#373636")
             .Phone(left + 154, top - 6, 24, 8, "#797979", "#305e8a").Box(left + 190, top - 14, 12, 14, "#e8dcc8");
 
-        _interactions = [.. _interactions, new Interaction("The youth workshop", left + 110, JoinYouthWorkshop)];
+        _interactions = [.. _interactions, new Interaction("The youth workshop", left + 110, JoinYouthWorkshop, Facing.Down)];
     }
 
     private void JoinYouthWorkshop()
@@ -249,7 +262,7 @@ public partial class ShopView : Node2D
 
     private void OpenBench()
     {
-        if (Session.Day.BenchJobs.Count == 0)
+        if (Session.Day.BenchJobs.Count == 0 && !BenchView.CanSolderOldBoards)
         {
             Session.Say("No devices to work on. Take a job at the counter first.");
             return;
@@ -271,33 +284,37 @@ public partial class ShopView : Node2D
     private void BuildRoom()
     {
         var stage = Session.Workshop.Upgrades.ShopStage;
-        AddRoom(this, stage);
-        _window = new RoomWindow(new Vector2(200, 180), new Vector2(180, 128));
-        AddChild(_window);
+        _room = CreateRoom(stage);
+        AddChild(_room);
         _windowPhones = new Node2D();
         AddChild(_windowPhones);
-
-        ArtStyle.AddPicture(this, $"rooms/counter_{stage}", new Rect2(498, 396, 216, 124));
 
         if (LongTable.IsDone(Session.SeenDialogues))
             AddPhotograph();
 
+        // From the back to the front: the player, the counter, and the customers.
+        _player = new PlayerCharacter { WalkSpeed = RoomView.IndoorSpeed };
+        AddChild(_player);
+
+        var counter = new Rect2(248, 172, 248, 156);
+        ArtStyle.AddPicture(this, $"rooms/counter_{stage}", counter);
+        _counterNight = new Node2D { Visible = false };
+        AddChild(_counterNight);
+        ArtStyle.AddPicture(_counterNight, $"rooms/counter_{stage}_evening", counter);
+
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
-
-        _player = new PlayerCharacter();
-        AddChild(_player);
         AddChild(new RoomMood());
     }
 
-    /// <summary>The room without the window and the counter.</summary>
-    public static void AddRoom(Node parent, int stage) => ArtStyle.AddRoom(parent, $"rooms/shop_{stage}");
+    /// <summary>The room without the counter.</summary>
+    public static RoomPicture CreateRoom(int stage) => new($"shop_{stage}", "shop", glassLeft: 53);
 
     // Somebody took a picture that evening. There is one head for everybody who came.
     private void AddPhotograph()
     {
         var guests = LongTable.Guests(Session.SeenDialogues);
-        var photo = new PixelCanvas();
+        var photo = new PixelCanvas { Position = new Vector2(-414, -210), Modulate = new Color("#d8c0c4") }; // above the front door
         AddChild(photo);
         photo.Wood(424, 268, 84, 50, "#bb8350").Rect(432, 276, 68, 34, "#e0a458").Rect(432, 276, 68, 12, "#c07a4a");
         for (var i = 0; i < guests.Count; i++)
@@ -324,15 +341,16 @@ public partial class ShopView : Node2D
         _windowPhones.AddChild(canvas);
         for (var i = 0; i < Mathf.Min(3, phones.Count); i++)
         {
-            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(224 + i * 52, 274, 24, 42));
-            canvas.Box(250 + i * 52, 302, 18, 14, "#e8dcc8")
-                .Rect(254 + i * 52, 308, 10, 2, "#a00a0a");
+            // Two of them to the right of the bar in the middle.
+            var x = new[] { 140, 184, 214 }[i];
+            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(x, 124, 24, 42));
+            canvas.Box(x + 8, 156, 18, 12, "#e8dcc8").Rect(x + 12, 160, 10, 2, "#a00a0a");
         }
 
         // The next two stand in the display case, the rest are at the market stall.
         var hasDisplayCase = Session.Workshop.Upgrades.ShopStage >= 2;
         for (var i = 3; hasDisplayCase && i < Mathf.Min(5, phones.Count); i++)
-            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(420 + (i - 3) * 38, 430, 20, 38));
+            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(292 + (i - 3) * 38, 130, 20, 38));
     }
 
     private void BuildHud()
@@ -378,36 +396,38 @@ public partial class ShopView : Node2D
 
         if (placeInstantly && day.QuickFixJob is { } job && _counterNpc is null)
         {
-            _counterNpc = SpawnCustomer(job.CustomerName, CustomerWishes.Of(job), CounterCustomerX);
-            _counterNpc.GoToCounter(CounterCustomerX);
+            _counterNpc = SpawnCustomer(job.CustomerName, CustomerWishes.Of(job), AtCounter);
+            _counterNpc.MoveTo(AtCounter, Facing.Up);
+            _counterNpc.HidePatience();
         }
 
         for (var i = 0; i < day.Queue.Count; i++)
         {
             var customer = day.Queue[i];
-            var queueX = QueueStartX - i * QueueSpacing;
+            var isFirst = i == 0 && day.QuickFixJob is null;
+            var place = isFirst ? AtCounter : FirstInQueue + new Vector2((day.QuickFixJob is null ? 1 - i : -i) * QueueSpacing, 0);
 
             if (!_waiting.TryGetValue(customer, out var npc))
             {
-                npc = SpawnCustomer(customer.Job.CustomerName, CustomerWishes.Of(customer), placeInstantly ? queueX : SpawnX);
+                npc = SpawnCustomer(customer.Job.CustomerName, CustomerWishes.Of(customer), placeInstantly ? place : CustomerNpc.Door);
                 _waiting[customer] = npc;
 
                 if (!placeInstantly)
                     Session.Sounds.Play("shop_door");
             }
 
-            npc.MoveTo(queueX);
+            npc.MoveTo(place, isFirst ? Facing.Up : Facing.Down);
             npc.SetPatience(customer.PatienceLeft(day.CurrentTime) / (float)customer.Patience);
         }
     }
 
-    private CustomerNpc SpawnCustomer(string name, CustomerWish wish, float x)
+    private CustomerNpc SpawnCustomer(string name, CustomerWish wish, Vector2 place)
     {
         var npc = new CustomerNpc
         {
             CustomerName = name,
             Wish = wish,
-            Position = new Vector2(x, FloorY)
+            Position = place
         };
         _customerLayer.AddChild(npc);
         return npc;
@@ -423,7 +443,8 @@ public partial class ShopView : Node2D
         if (Session.Day.QuickFixJob == customer.Job)
         {
             _counterNpc = npc;
-            npc.GoToCounter(CounterCustomerX);
+            npc.MoveTo(AtCounter, Facing.Up);
+            npc.HidePatience();
         }
         else
         {

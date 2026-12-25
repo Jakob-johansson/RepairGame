@@ -65,7 +65,7 @@ public partial class BenchView
 	private Vector2 DigMouth(Rect2 place)
 	{
 		if (IsLaptop && IsCovered)
-			return new Vector2(place.GetCenter().X, Mathf.Clamp(_pointer.Y, place.Position.Y + 12, place.End.Y - 12));
+			return new Vector2(place.End.X - 4, Mathf.Clamp(_pointer.Y, place.Position.Y + 12, place.End.Y - 12));
 
 		var middle = place.GetCenter().X;
 		return new Vector2(Mathf.Clamp(_pointer.X, middle - 5, middle + 5), place.End.Y - 2);

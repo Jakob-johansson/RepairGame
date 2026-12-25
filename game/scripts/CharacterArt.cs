@@ -12,7 +12,7 @@ public enum Facing
 
 /// <summary>
 /// Pictures of people: assets/sprites/characters/&lt;name&gt;.png, such as grandma_inga.png. Whoever has none looks like stranger.png.
-/// A sheet has rows for side, down and up, and columns for standing, eight steps and reaching.
+/// A sheet has rows for side, down and up, and columns for standing, eight steps, reaching, sitting and drinking.
 /// </summary>
 public static class CharacterArt
 {
@@ -62,6 +62,9 @@ public static class CharacterArt
     /// <summary>An arm reaching for something.</summary>
     public static Texture2D Reaching(string name) => Cut(FindSheet(name), WalkFrames, 0);
 
+    /// <summary>On a chair with a cup, seen from the side. There is one picture with the cup on the table and one with it at the mouth.</summary>
+    public static Texture2D Sitting(string name, bool drinks) => Cut(FindSheet(name), WalkFrames + (drinks ? 2 : 1), 0);
+
     private static Texture2D FindSheet(string name) =>
         (name == Player ? PlayerPainter.Sheet(GameSession.Instance.Workshop.Player) : null)
         ?? ArtStyle.Find($"characters/{name.ToLowerInvariant().Replace(' ', '_')}")
@@ -70,8 +73,8 @@ public static class CharacterArt
 
     private static ImageTexture CreatePlaceholder()
     {
-        var image = Image.CreateEmpty(CellWidth * (WalkFrames + 1), CellHeight * 3, false, Image.Format.Rgba8);
-        for (var column = 0; column <= WalkFrames; column++)
+        var image = Image.CreateEmpty(CellWidth * (WalkFrames + 3), CellHeight * 3, false, Image.Format.Rgba8);
+        for (var column = 0; column < WalkFrames + 3; column++)
             for (var row = 0; row < 3; row++)
                 image.FillRect(new Rect2I(column * CellWidth + 12, row * CellHeight + 8, 16, CellHeight - 8), new Color("#8064a2"));
         return ImageTexture.CreateFromImage(image);

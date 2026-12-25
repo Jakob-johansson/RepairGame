@@ -9,7 +9,7 @@ using RepairGame.Core.Stock;
 
 /// <summary>
 /// The shelves to the left of the bench: every device in the shop, and all the spare parts. It's the same scene, built just outside
-/// the screen, so the view only slides there. The tray with new parts stays in place, as if the player carried it.
+/// the screen, so the view only slides there.
 /// </summary>
 public partial class BenchView
 {
@@ -18,15 +18,11 @@ public partial class BenchView
 	private const float FlySeconds = 0.22f;
 	private const int DevicesPerPage = 9;
 
-	private static readonly Vector2 TraySlotSize = new(66, 50);
-	private static readonly Vector2 OldPartsCenter = new(700, 82);
 	private static readonly Vector2 PartIconSize = new(56, 46);
 
 	private enum PartMark { None, Fine, Broken, Green, New }
 
 	private Node2D _shelfContent = null!;
-	private Node2D _tray = null!;
-	private Node2D _trayContent = null!;
 	private Node2D _badges = null!;
 	private Label _shelfHint = null!;
 	private Tween? _slide;
@@ -34,8 +30,6 @@ public partial class BenchView
 
 	private Place _place = Place.Bench;
 	private int _shelfPage;
-
-	private static Vector2 TraySlot(int index) => new(404 + index * 74, 80);
 
 	private bool IsSliding => _slide?.IsRunning() == true;
 
@@ -66,26 +60,6 @@ public partial class BenchView
 		shelf.AddChild(back);
 
 		_shelfHint = AddText(shelf, "", new Vector2(40, 564));
-	}
-
-	private void BuildTray()
-	{
-		_tray = new Node2D();
-		AddChild(_tray);
-
-		var wood = "#5a3f4c";
-		var trays = new PixelCanvas();
-		_tray.AddChild(trays);
-		trays.Box(396, 54, 230, 82, wood).Box(640, 54, 212, 82, "#46323f");
-		for (var i = 0; i < Workshop.TraySize; i++)
-			trays.Inset(TraySlot(i).X, TraySlot(i).Y, TraySlotSize.X, TraySlotSize.Y, "#2c2a3a");
-		trays.Inset(648, 80, 196, 50, "#2c2a3a");
-
-		AddText(_tray, "NEW PARTS", new Vector2(406, 52));
-		AddText(_tray, "OLD PARTS", new Vector2(650, 52));
-
-		_trayContent = new Node2D();
-		_tray.AddChild(_trayContent);
 	}
 
 	private static Label AddText(Node parent, string text, Vector2 position, string color = "#f0e6d8")
@@ -123,13 +97,18 @@ public partial class BenchView
 
 	private void SlideTo(Place place)
 	{
+		if (_isBenchEmpty)
+		{
+			GoBack();
+			return;
+		}
+
 		if (_place == place || IsSliding || (place == Place.Station && !TryOpenStation()))
 			return;
 
 		LetGo();
 		LetGoAtStation();
 		_place = place;
-		_wayButton.Visible = place == Place.Bench;
 		Session.Sounds.Play("pick_up");
 		RefreshAll();
 
@@ -139,12 +118,7 @@ public partial class BenchView
 			.SetEase(Tween.EaseType.InOut);
 	}
 
-	private void SetSlide(float x)
-	{
-		x = Mathf.Round(x);
-		Position = new Vector2(x, 0);
-		_tray.Position = new Vector2(-x, 0);
-	}
+	private void SetSlide(float x) => Position = new Vector2(Mathf.Round(x), 0);
 
 	// --- The shelf with devices ---
 
@@ -195,7 +169,7 @@ public partial class BenchView
 	private void DrawDevice(PixelCanvas canvas, RepairJob job, Rect2 place)
 	{
 		var corner = place.Position;
-		if (job == _bench.Job)
+		if (job == _repair.Job)
 			canvas.Rect(corner.X, corner.Y, place.Size.X, place.Size.Y, new Color("#ffc870", 0.22f));
 
 		if (ArtStyle.Find($"phones/{job.Device.Model.Id}/icon") is { } icon)
@@ -247,15 +221,11 @@ public partial class BenchView
 		if (device.IsWorking)
 			return ("DONE", "#3f8f4f");
 
-		var lacksPart = device.Components.Any(c => c.IsBroken && c.IsTested && CountParts(PartKey.For(device.Model, c.Type)) == 0);
+		var lacksPart = device.Components.Any(c => c.IsBroken && c.IsTested && Session.Workshop.Inventory.GetCount(PartKey.For(device.Model, c.Type)) == 0);
 		return lacksPart ? ("NO PART", "#b8603a")
 			: device.Assembly.IsOpen ? ("OPEN", "#2f6f9f")
 			: ("TO DO", "#6a6070");
 	}
-
-	/// <summary>On the shelf and on the tray.</summary>
-	private static int CountParts(PartKey part) =>
-		Session.Workshop.Inventory.GetCount(part) + Session.Workshop.Tray.Count(p => p == part);
 
 	// --- The shelf with spare parts ---
 
@@ -288,8 +258,7 @@ public partial class BenchView
 		var (x, y, width, height) = (place.Position.X, place.Position.Y, place.Size.X, place.Size.Y);
 
 		// The part that the open device needs is easy to find.
-		var isNeeded = part.Model == Device.Model && Device.GetComponent(part.Component) is { IsBroken: true, IsTested: true }
-			&& !_bench.HasFetched(part.Component);
+		var isNeeded = part.Model == Device.Model && Device.GetComponent(part.Component) is { IsBroken: true, IsTested: true };
 		if (isNeeded)
 			canvas.Rect(x - 4, y - 4, width + 8, height + 8, "#ffc870");
 		canvas.Inset(x, y, width, height, isNeeded ? "#5a4632" : "#33233a");
@@ -306,43 +275,25 @@ public partial class BenchView
 
 		AddArea(_shelfContent, place, $"{part.DisplayName}\nIn stock: {count}"
 			+ (ordered > 0 ? $"\nOrdered: {ordered}" : "") + (noted > 0 ? $"\nIn your notes: {noted}" : "")
-			+ (count > 0 ? UsesHands ? "" : "\nClick to put it on the tray" : "\nClick to write it down"), () => OnCompartmentClicked(part, place));
+			+ (count > 0 ? "" : "\nClick to write it down"), () => OnCompartmentClicked(part));
 	}
 
-	private void OnCompartmentClicked(PartKey part, Rect2 place)
+	private void OnCompartmentClicked(PartKey part)
 	{
 		var workshop = Session.Workshop;
 
 		if (IsSliding)
 			return;
 
-		// By hand there is no tray, the drawer at the bench has everything.
-		if (UsesHands && workshop.Inventory.Has(part))
+		if (workshop.Inventory.Has(part))
 		{
 			_shelfHint.Text = "New parts are in the drawer at the bench too. Drag them from there.";
 			return;
 		}
 
-		if (workshop.CanFetch(part))
-		{
-			workshop.Fetch(part);
-			Session.Sounds.Play("pick_up");
-			_shelfHint.Text = $"{part.DisplayName} on the tray. Press D to go back to the bench.";
-			Fly(part, place.Position + new Vector2(14, 4), TraySlot(workshop.Tray.Count - 1));
-		}
-		else if (workshop.Inventory.Has(part))
-		{
-			Session.Sounds.Play("nope");
-			_shelfHint.Text = "The tray is full. Click a part on it to put it back.";
-			return;
-		}
-		else
-		{
-			NotePart(part);
-			_shelfHint.Text = $"{part.DisplayName} is in your notes now ({workshop.Notes.GetCount(part)}).";
-		}
-
-		RefreshAll(withTray: false);
+		NotePart(part);
+		RefreshAll();
+		_shelfHint.Text = $"{part.DisplayName} is in your notes now ({workshop.Notes.GetCount(part)}).";
 	}
 
 	private static void NotePart(PartKey part)
@@ -351,70 +302,7 @@ public partial class BenchView
 		Session.Sounds.Play("click");
 	}
 
-	private string BuildShelfHint() => UsesHands
-		? "Click a device to work on it, or an empty box to write the part down."
-		: Session.Workshop.Tray.Count > 0
-		? "Click a device to work on it. Press D to go back with your new parts."
-		: "Click a device to work on it, or a spare part to bring it to the bench.";
-
-	// --- The tray ---
-
-	private void RefreshTray()
-	{
-		UiFactory.Clear(_trayContent);
-
-		var tray = Session.Workshop.Tray;
-		for (var i = 0; i < tray.Count; i++)
-		{
-			var part = tray[i];
-			var slot = new Rect2(TraySlot(i), TraySlotSize);
-			_trayContent.AddChild(CreatePartIcon(part.Model, part.Component, new Rect2(slot.Position + new Vector2(5, 2), PartIconSize)));
-			AddTag(_trayContent, "NEW", slot.Position + new Vector2(-4, 34), "#2f6f9f");
-			AddArea(_trayContent, slot, $"New {part.DisplayName}\nClick to put it back on the shelf", () => PutBack(part));
-		}
-
-		// A little pile that grows, up to a point.
-		var scrap = Session.Workshop.ScrapParts;
-		var pile = new PixelCanvas();
-		_trayContent.AddChild(pile);
-		for (var i = 0; i < Mathf.Min(scrap, 7); i++)
-			pile.Box(656 + i * 19, 98 + i * 7 % 12, 24, 20, i % 3 == 0 ? "#4a4e56" : i % 3 == 1 ? "#3d5a44" : "#5f5248");
-		AddText(_trayContent, scrap > 0 ? $"x{scrap}" : "empty", new Vector2(scrap > 0 ? 806 : 718, 90), scrap > 0 ? "#f0e6d8" : "#8a8090");
-		AddArea(_trayContent, new Rect2(648, 80, 196, 50), "Old parts. Nilla at the market buys them.", () => { }).MouseDefaultCursorShape = Control.CursorShape.Arrow;
-	}
-
-	private void PutBack(PartKey part)
-	{
-		if (IsSliding)
-			return;
-
-		Session.Workshop.PutBack(part);
-		Session.Sounds.Play("pick_up");
-		RefreshAll();
-	}
-
-	/// <summary>Shows a part moving across the screen, so it's clear where it went.</summary>
-	private void Fly(PartKey part, Vector2 from, Vector2 to)
-	{
-		var icon = CreatePartIcon(part.Model, part.Component, new Rect2(from, PartIconSize));
-		_tray.AddChild(icon);
-
-		var tween = icon.CreateTween();
-		tween.TweenProperty(icon, "position", to, FlySeconds).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-		tween.TweenCallback(Callable.From(() =>
-		{
-			icon.QueueFree();
-			RefreshTray();
-		}));
-	}
-
-	// The new part goes from the tray into the device, and the old one into the box.
-	private void ShowSwap(ComponentType type)
-	{
-		var part = PartKey.For(Device.Model, type);
-		Fly(part, TraySlot(0), MatPoint(180, 180));
-		Fly(part, MatPoint(100, 180), OldPartsCenter);
-	}
+	private const string ShelfHint = "Click a device to work on it, or an empty box to write the part down.";
 
 	// --- Pictures of parts ---
 
@@ -507,21 +395,6 @@ public partial class BenchView
 			crust.Rect(at.X, at.Y, width, 4, "#3fa58c").Rect(at.X, at.Y, 2, 2, "#a8ecd0");
 			spots++;
 		}
-	}
-
-	/// <summary>Shows where the new part on the tray belongs.</summary>
-	private void AddGlow(ComponentType type, Rect2 rect)
-	{
-		if (Device.Assembly.IsInstalled(type) || !_bench.HasFetched(type))
-			return;
-
-		var (position, size) = (rect.Position, rect.Size);
-		var color = new Color("#7fd0ff");
-		var glow = new PixelCanvas();
-		glow.Rect(position.X, position.Y, size.X, 3, color).Rect(position.X, position.Y + size.Y - 3, size.X, 3, color)
-			.Rect(position.X, position.Y, 3, size.Y, color).Rect(position.X + size.X - 3, position.Y, 3, size.Y, color)
-			.Rect(position.X, position.Y, size.X, size.Y, new Color(color, 0.15f));
-		_badges.AddChild(glow);
 	}
 
 	private static void AddTag(Node parent, string text, Vector2 corner, string color)

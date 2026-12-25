@@ -1,16 +1,15 @@
 [
   {
     "Title": "Basics",
-    "Text": "In: heat, pry, unscrew the shield, unplug the battery. Always in that order.\n\nOut again: plug everything in with the battery last, screw the shield on, seal with glue.\n\nNever pry with the screwdriver. It's metal, and screens crack. Ask me how I know.",
-    "HandsText": "In: heat, pry, unscrew the shield, battery out. Always in that order.\n\nYou don't need a tool for the parts. Drag them out, and the cable comes along.\n\nOut again: every part in its place, the shield with its four screws, glue around the edge, and then the screen.\n\nNever pry with the screwdriver. It's metal, and screens crack. Ask me how I know."
+    "Text": "In: heat, pry, unscrew the shield, battery out. Always in that order.\n\nYou don't need a tool for the parts. Drag them out, and the cable comes along.\n\nOut again: every part in its place, the shield with its four screws, glue around the edge, and then the screen.\n\nNever pry with the screwdriver. It's metal, and screens crack. Ask me how I know."
   },
   {
     "Title": "Meter",
-    "Text": "What the meter shows when a part is healthy:\n\nBattery: 3.7 to 4.2V\nPort: 4.8 to 5.2V\nScreen: 45 to 55 ohm\nBoard: 1.7 to 1.9V\nCamera: 2.7 to 2.9V\nKeyboard: 90 to 110 ohm\nFan: 18 to 24 ohm\n\nFar too low? Swap it. Just below? Look for green contacts, and brush them (8). After three of a kind you'll know it by heart."
+    "Text": "What the meter shows when a part is healthy:\n\nBattery: 3.7 to 4.2V\nPort: 4.8 to 5.2V\nScreen: 45 to 55 ohm\nBoard: 1.7 to 1.9V\nCamera: 2.7 to 2.9V\nKeyboard: 90 to 110 ohm\nFan: 18 to 24 ohm\n\nFar too low? Swap it. Just below? Look for green contacts, and brush them (6). After three of a kind you'll know it by heart."
   },
   {
     "Title": "Water",
-    "Text": "Rain, sweat, a dropped cup of tea. Water leaves a green crust on the metal contacts, and then the power can't get through.\n\nThe part is NOT broken. The meter shows only a little less than it should.\n\nOpen it up, take the shield off, and scrub the green away with the brush (8). Then measure again.\n\nI threw away good batteries for a whole autumn before I knew. Don't tell anyone."
+    "Text": "Rain, sweat, a dropped cup of tea. Water leaves a green crust on the metal contacts, and then the power can't get through.\n\nThe part is NOT broken. The meter shows only a little less than it should.\n\nOpen it up, take the shield off, and scrub the green away with the brush (6). Then measure again.\n\nI threw away good batteries for a whole autumn before I knew. Don't tell anyone."
   },
   {
     "Title": "Lint",
@@ -19,14 +18,12 @@
   {
     "Title": "Battery",
     "Component": "Battery",
-    "Text": "Signs: dies after an hour, or shuts off at 30%.\n\nThe meter should say 3.8V. A tired battery says 0.2V.\n\nUnplug it with the spudger, lift it out with the tweezers, put in the new one and plug it in. The easiest job in the shop.",
-    "HandsText": "Signs: dies after an hour, or shuts off at 30%.\n\nThe meter should say 3.7 to 4.2V. A tired battery says a lot less.\n\nDrag it out, and drag a new one in from the drawer. The easiest job in the shop."
+    "Text": "Signs: dies after an hour, or shuts off at 30%.\n\nThe meter should say 3.7 to 4.2V. A tired battery says a lot less.\n\nDrag it out, and drag a new one in from the drawer. The easiest job in the shop."
   },
   {
     "Title": "Port",
     "Component": "ChargingPort",
-    "Text": "Signs: won't charge at all, or the plug feels loose.\n\nThe meter says 5.0V if it's fine, OPEN if it's broken.\n\nUnplug the BATTERY first, then the port. Swap it with the tweezers. Plug in the port, then the battery.",
-    "HandsText": "Signs: won't charge at all, or the plug feels loose.\n\nThe meter should say 4.8 to 5.2V.\n\nDrag the BATTERY out first, then the port. A new port from the drawer, then the battery back in."
+    "Text": "Signs: won't charge at all, or the plug feels loose.\n\nThe meter should say 4.8 to 5.2V.\n\nDrag the BATTERY out first, then the port. A new port from the drawer, then the battery back in."
   },
   {
     "Title": "Screen",
@@ -36,23 +33,20 @@
   {
     "Title": "Board",
     "Component": "Motherboard",
-    "Text": "Signs: won't turn on, or restarts by itself.\n\nYou need the micro-soldering station before people will trust you with these.\n\nIf the meter says SHORT, someone unplugged a part with the battery still in. Don't let it be you. I fried two in my first year.",
-    "HandsText": "Signs: won't turn on, or restarts by itself.\n\nYou need the micro-soldering station before people will trust you with these.\n\nIt also dies if you pull out a part with the battery still in. Don't let it be you. I fried two in my first year."
+    "Text": "Signs: won't turn on, or restarts by itself.\n\nYou need the micro-soldering station before people will trust you with these.\n\nIt also dies if you pull out a part with the battery still in. Don't let it be you. I fried two in my first year."
   },
   {
     "Title": "Soldering",
-    "Text": "Repairing by hand (H), a dead board can be saved at the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.",
-    "HandsText": "Drag the board to the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.\n\nHold the iron on a leg until the solder shines, and let go. All six, then lift the chip off. New chip in, all six again.\n\nIf it smokes, you were dreaming. Breathe, and do that leg again."
+    "Text": "Drag the board to the soldering station. A new chip costs a lot less than a new board.\n\nPower: 1.8V\nCharging: 5.0V\nMemory: 1.2V\nSound: 3.3V\n\nOne of them shows too little. That's the one.\n\nHold the iron on a leg until the solder shines, and let go. All six, then lift the chip off. New chip in, all six again.\n\nIf it smokes, you were dreaming. Breathe, and do that leg again."
   },
   {
     "Title": "Camera",
     "Component": "Camera",
-    "Text": "Signs: blurry photos, or a black camera app.\n\nOnly the fancy phones have one worth fixing. It's small, so use the tweezers and a steady hand.\n\nBattery out first, then the camera. Take a test photo when you're done. I always took one of the cat.",
-    "HandsText": "Signs: blurry photos, or a black camera app.\n\nOnly the fancy phones have one worth fixing. It's small, so aim well.\n\nBattery out first, then the camera. Take a test photo when you're done. I always took one of the cat."
+    "Text": "Signs: blurry photos, or a black camera app.\n\nOnly the fancy phones have one worth fixing. It's small, so aim well.\n\nBattery out first, then the camera. Take a test photo when you're done. I always took one of the cat."
   },
   {
     "Title": "Apps",
-    "Text": "Half of them have nothing broken. Look before you touch.\n\nSlow: check the storage, and what is running. Empty the trash, and remove what nobody has opened for months.\n\nAds: they tell who sent them. Find the app with the same maker.\n\nNever delete the photos. I did it once. I still get no cake from her."
+    "Text": "Half of them have nothing broken. Look before you touch.\n\nSlow: check the storage, and what is running. Empty the trash, and remove what nobody has opened for months. Too many photos? Offer to move them to a USB stick. It takes a while.\n\nAds: they tell who sent them. Find the app with the same maker.\n\nNever delete the photos. I did it once. I still get no cake from her."
   },
   {
     "Title": "Tablets",
@@ -61,13 +55,11 @@
   {
     "Title": "Keyboard",
     "Component": "Keyboard",
-    "Text": "Laptops have no glue. Put the heat gun away, unscrew the cover, and count the screws.\n\nSigns: dead keys, or one that never stops typing.\n\nBattery out first, then unplug the keyboard and lift it out. Somebody will say they never eat at the computer. The crumbs know.",
-    "HandsText": "Laptops have no glue. Put the heat gun away, unscrew the cover, and count the screws.\n\nSigns: dead keys, or one that never stops typing.\n\nBattery out first, then drag the keyboard out. Somebody will say they never eat at the computer. The crumbs know."
+    "Text": "Laptops have no glue. Put the heat gun away, unscrew the cover, and count the screws.\n\nSigns: dead keys, or one that never stops typing.\n\nBattery out first, then drag the keyboard out. Somebody will say they never eat at the computer. The crumbs know."
   },
   {
     "Title": "Fan",
     "Component": "Fan",
-    "Text": "Signs: loud, hot, or both.\n\nMost of the time it's only dust. Brush the vents, no need to open it, and they can wait at the counter.\n\nIf the meter says ERR, the fan is worn out. Battery first, then swap it.",
-    "HandsText": "Signs: loud, hot, or both.\n\nMost of the time it's only dust. Brush the vents, no need to open it, and they can wait at the counter.\n\nFar below 18 ohm on the meter? The fan is worn out. Battery first, then swap it."
+    "Text": "Signs: loud, hot, or both.\n\nMost of the time it's only dust. Brush the vents, no need to open it, and they can wait at the counter.\n\nFar below 18 ohm on the meter? The fan is worn out. Battery first, then swap it."
   }
 ]

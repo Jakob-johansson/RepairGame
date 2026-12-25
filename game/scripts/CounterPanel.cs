@@ -280,6 +280,7 @@ public partial class CounterPanel : PanelContainer
         foreach (var (type, button) in _accessoryButtons)
         {
             var info = AccessoryCatalog.Get(type);
+            button.Visible = AccessoryCatalog.Fits(type, customer.Device.Model);
             button.Text = $"{info.Name} {info.Price} kr ({GameSession.Instance.Workshop.Accessories.GetCount(type)} left)";
             button.Disabled = !day.CanSuggest(type);
         }
