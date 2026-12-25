@@ -93,7 +93,7 @@ The notes say the feel is missing a goal with stakes. A small weekly rent would 
 Each is a small step on its own.
 
 - **Sound:** *(built, including rain. No music yet)* the bell on the counter, a door, rain, a click when a part comes loose. Probably the biggest lift of all for the least work.
-- **Biscuit the cat:** *(built: he waits in the park and moves in after three visits)* he is on the notice board already. One morning he sits outside the shop. He could become the mascot.
+- **A cat:** *(built, and there are two of them now: Golfen and Balder wait in the park and move in after three visits each)* he is on the notice board already. One morning he sits outside the shop. He could become the mascot.
 - **Rain:** *(built)* on rainy evenings Sune really does sell umbrellas, and is confused by it.
 - **Dad's humming:** Inga says he hummed while he worked. A short tune at the bench that later turns up somewhere else in town.
 - **Speech bubbles with icons** *(built)* over customers, as in the concept art.

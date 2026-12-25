@@ -130,6 +130,12 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 The **Booking page** upgrade (1 200 kr, 35 reputation) brings one or two requests every morning, for one of the next two days.
 At most three a day can be accepted, and they pay 10% more. Saying no is free.
 
+**Soldering** is what the micro-soldering station is for, when repairing by hand. A broken motherboard has one bad chip out of four
+(power, charging, memory, sound). Take the board out, drag it to the station, and find the chip that shows less than what is printed next to it.
+Melt its six legs loose, lift it off, and solder a new one in its place. Let go of the iron when the solder shines: too short does nothing,
+and too long smokes and that leg has to be done again. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
+Two of each chip are included. More are ordered on the Chips page and arrive the next morning. Swapping the whole board still works.
+
 **Accessories** are ordered at the computer and hang on the hooks the next morning. The hint follows from the repair:
 
 | Repair | Suggest | Costs | Sells for |
@@ -224,7 +230,7 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. It is the only look now
 - [x] The cafe (from day 3): Emelie, and a thermos of coffee that makes customers more patient
 - [x] Ralf's bar (from day 5, evenings) with a pub quiz on Fridays
-- [x] The park (from day 2) with a bench by the water, and Biscuit the cat who moves in after three visits
+- [x] The park (from day 2) with a bench by the water, and the cats Golfen and Balder, who each move in after three visits
 - [x] A walk where both legs and arms take turns, in step with how fast people move
 - [x] New tools on the bench, and every phone model looks different, both outside and inside
 - [x] Rain now and then: fewer customers, but more patient ones
@@ -235,6 +241,11 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] FixItFast opens on day 10: customers compare prices, some come to have a bad repair fixed, and Viggo has a story of his own
 - [x] A title screen (continue, new game, settings, quit) and a menu behind Esc that pauses the game
 - [x] The game saves when the player goes to bed, and only then. Leaving in the middle of a day asks first, because that day is lost
+- [x] Room for four games, with name, day and money on the title screen
+- [x] A character creator: name, gender, hair, clothes, hat and height. The mirror in the flat changes the look later
+- [x] Soldering: broken motherboards are saved with a new chip at the soldering station
+- [x] Footsteps for wood, stone, grass and snow, and new sounds for doors, money, the brush, boxes, pages and buttons
+- [x] The guides for heat, prying and glue are drawn along the edge of the device, and the brush is thin enough for a port
 - [x] Habits for the townspeople: Agneta, Lisa, Mehmet, Kevin and Ralf are in different places every morning and evening of the week, and stay in when it rains
 - [x] Evening work: the bench works after closing time, and the day report waits at the bed
 - [x] The parts in stock for the customer's model are shown while they say what's wrong
@@ -509,7 +520,8 @@ Not everything is locked behind a number of days. Progression mixes story events
 - **Seasons change the work, not only the picture.** Each one has its own faults, otherwise they would only be paint.
 - **The late money goes to somebody else.** With every upgrade bought there was nothing to save for. The youth workshop costs more than all the rest and gives nothing back but evenings.
 - **Good work is a reward, never a demand.** A flawless repair can give a little extra. An ordinary one is still a good repair.
-- **Sleeping is the only save.** A day is played from morning to bed, so its choices count. A new game doesn't replace the old one until its first night.
+- **Gender never changes how the game plays.** It decides the build of the figure, and whether people say son, daughter or kid. All clothes and hair are for everybody.
+- **Sleeping is the only save.** A day is played from morning to bed, so its choices count. A new game gets a place of its own, and its first morning is saved at once so the new character isn't lost.
 - **Many faces, few stories.** Twenty everyday customers take turns, and nobody comes back until eight others have been in, or while the shop still has their device. Only a few of them have a life in town.
 - **New parts are fetched by hand.** A part used to be swapped automatically if it was in stock, and it was hard to tell the new one from the old. Now nothing new goes into a device unless the player has brought it, and a part that tested fine is never replaced by accident.
 - **Evenings are free time at the bench.** The clock stands still after closing, so working late costs nothing and is never required.
