@@ -65,20 +65,15 @@ Side view was chosen over top-down because movement is simpler (left/right), few
 Its own scene, entered with **E** at the bench and left with **Esc**.
 
 - A list of every device in the shop (the quick fix at the counter and the repair shelf), with pickup times
-- The selected device lies on a repair mat and is taken apart step by step
+- The selected device lies on a big repair mat, with the tools and the parts around it
 - The shelves are to the left of the bench, in the same scene: **A** slides there and **D** slides back. They show every device with its name, pickup day and progress, and the spare parts of each model
-- New parts must be fetched from the shelf onto a tray (room for three) before they can be put in. Old parts end up in a box that Nilla buys
-- Tested parts are tagged OK, BAD or NEW
 - A customer ticket shows the complaint, what is known about each component and how many spare parts are in stock
-- Pick a tool (buttons or keys 1–8) and click the case or a component
-- Tools: heat gun, pry tool, screwdriver, spudger, tweezers, multimeter, glue, brush
+- Tools (keys 1-6): heat gun, pry tool, screwdriver, multimeter, glue, brush
 
-**A battery replacement:** heat → pry open → unscrew shield → disconnect battery → remove → fetch a new one from the shelf → install it → connect → screw shield on → seal.
+Every step is a movement:
 
-**By hand (prototype, switch with H on the bench):** the same devices, but every step is a movement, and there are fewer of them.
-
-- Hold the heat gun and follow the edge until it glows, run the pick along it, and hold the screwdriver on each screw
-- Drag parts out of the phone and new ones in from a drawer above the mat. Cables come along with the part
+- Hold the heat gun and follow the edge until it glows, run the pick along all four sides, and hold the screwdriver on each screw
+- Drag parts out of the device and new ones in from a drawer above the mat. Cables come along with the part. Old parts end up in a box that Nilla buys
 - Then it goes together again: the shield with its four screws, a line of glue around the edge, and the screen dragged on top. Then it either starts or it doesn't
 - The meter shows a number, and Dad's journal says what is normal. After three repairs of the same kind, or with the Smart meter upgrade, the answer is given directly
 - A dropped device has visible cracks in the glass, on phones, tablets and laptops. Other screen faults have to be measured
@@ -90,7 +85,8 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 - Slow: a full storage (empty the trash, remove a forgotten game) or an app that is stuck
 - Strange ads: the ad tells who sent it, and the app from the same maker has to go
 - Can't read anything: the text size or the brightness is wrong
-- Handing it back too early lowers the price. Deleting the photos or an app they use costs reputation
+- Handing it back too early lowers the price. Removing an app they use costs reputation
+- The photos are never deleted. The player can offer to move them to a USB stick: it frees a lot of space but takes 15 minutes
 - After three problems of the same kind, or with the app scanner upgrade, suspicious apps are marked
 
 **A quick fix:** brush the lint out of the charging port. No need to open the device.
@@ -101,7 +97,6 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 |---|---|
 | Wrong tool, wrong order, cold adhesive | Message only |
 | Disconnecting a part while the battery is still connected | 30% chance to fry the motherboard |
-| Prying with the metal screwdriver | 50% chance to crack the screen |
 
 ## Core loop (today)
 
@@ -130,17 +125,26 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 The **Booking page** upgrade (1 200 kr, 35 reputation) brings one or two requests every morning, for one of the next two days.
 At most three a day can be accepted, and they pay 10% more. Saying no is free.
 
-**Soldering** is what the micro-soldering station is for, when repairing by hand. A broken motherboard has one bad chip out of four
+**Soldering** is what the micro-soldering station is for. A broken motherboard has one bad chip out of four
 (power, charging, memory, sound). Take the board out, drag it to the station, and find the chip that shows less than what is printed next to it.
 Melt its six legs loose, lift it off, and solder a new one in its place. Let go of the iron when the solder shines: too short does nothing,
 and too long smokes and that leg has to be done again. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
 Two of each chip are included. More are ordered on the Chips page and arrive the next morning. Swapping the whole board still works.
+A broken board that was swapped out isn't thrown away: it waits at the station, and when it's mended it's a spare part in the drawer. That can be done
+any evening, also with nothing on the bench. Every model has a board of its own, with the same shape and colour as the one in the device.
+
+**Used devices** can be bought in three places: from Sune, at the flea market, and from ads on the computer (**Rummage**, from day 3, four new ads every
+morning). Honest sellers write what's wrong. About one ad in three is a scam: an empty box, a printed picture, a plastic shop dummy, a copy, or nothing at all.
+The list only shows the title and the price, but the ad itself always has the words that give it away, and the price never does. What was bought comes in the
+mail the next morning, and after a scam the page quotes what the ad did say.
 
 **Accessories** are ordered at the computer and hang on the hooks the next morning. The hint follows from the repair:
 
 | Repair | Suggest | Costs | Sells for |
 |---|---|---|---|
 | Battery | Power bank | 110 kr | 249 kr |
+| Laptop: screen, keyboard, fan or board | Laptop sleeve | 75 kr | 199 kr |
+| Laptop: help with apps | Mouse | 60 kr | 149 kr |
 | Screen, or a phone from the window | Screen guard | 25 kr | 79 kr |
 | Charging port | Cable | 35 kr | 99 kr |
 | Everything else | Case | 45 kr | 129 kr |
@@ -227,7 +231,7 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Errands on the notice board: find a phone for Lisa, Mehmet, Kevin or Agneta
 - [x] Sound effects (M turns them off)
 - [x] Portraits, softer light in the rooms and a first polish of the bench art
-- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. It is the only look now
+- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. The player, and everybody from the side and the back, come from my references in `tools/modern_art/reference/`. The fronts of the townspeople are read from `people-1` and `people-2` in `concept-art/`. `shop`, `cafe` and `lake` there are only inspiration. It is the only look now
 - [x] The cafe (from day 3): Emelie, and a thermos of coffee that makes customers more patient
 - [x] Ralf's bar (from day 5, evenings) with a pub quiz on Fridays
 - [x] The park (from day 2) with a bench by the water, and the cats Golfen and Balder, who each move in after three visits
@@ -254,7 +258,10 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Repairs can be promised up to six days ahead
 - [x] Notes behind N: parts to order (all bought with one click at the computer) and free text
 - [x] Goals, hints and news as notices in the top right corner that fade away, and the player's own phone behind Tab with a to do list and old messages
-- [x] Shelves next to the bench, a tray for new parts, a box for old ones, and tags for new and broken parts
+- [x] Shelves next to the bench, a box for old parts, and tags for new and broken parts
+- [x] Rooms drawn from the front in people's scale, with the player behind the counter
+- [x] Swapped motherboards are kept and can be soldered later, on a board that looks like the one in the device
+- [x] Ads for used devices on the computer, where careful reading keeps the money safe
 - [x] Furniture for the flat, bought at the computer upstairs
 - [x] A side story, and a weekly event at home that reacts to what has happened (see `story-spoilers.md`)
 - [x] Four seasons with their own faults, looks and weather, in both looks
@@ -322,7 +329,7 @@ The first place outside the shop. The street is done, and the café, market hall
 
 - **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell (done)
 - **Online bookings:** (done, as the **Booking page** upgrade) customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
-- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`)
+- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`, and people who are only out and about, see `Passersby.cs`)
 - **Dad's story** chapter by chapter (chapter 2 has its first big event, see `docs/story-spoilers.md`)
 - **FixItFast** and the competition chapter (first part done: the shop, the prices and Viggo)
 - **Staff**
@@ -523,7 +530,7 @@ Not everything is locked behind a number of days. Progression mixes story events
 - **Gender never changes how the game plays.** It decides the build of the figure, and whether people say son, daughter or kid. All clothes and hair are for everybody.
 - **Sleeping is the only save.** A day is played from morning to bed, so its choices count. A new game gets a place of its own, and its first morning is saved at once so the new character isn't lost.
 - **Many faces, few stories.** Twenty everyday customers take turns, and nobody comes back until eight others have been in, or while the shop still has their device. Only a few of them have a life in town.
-- **New parts are fetched by hand.** A part used to be swapped automatically if it was in stock, and it was hard to tell the new one from the old. Now nothing new goes into a device unless the player has brought it, and a part that tested fine is never replaced by accident.
+- **New parts are fetched by hand.** A part used to be swapped automatically if it was in stock, and it was hard to tell the new one from the old. Now the player drags the new part from the drawer. The tray that came in between was one step too many.
 - **Evenings are free time at the bench.** The clock stands still after closing, so working late costs nothing and is never required.
 - **A day off costs trust, not money.** Everybody who was promised that day comes on the next open day instead, for -1 reputation each. Planned in advance it costs nothing.
 - **Waiting is worth a discount.** Two days are free, after that the price drops 5% per extra day, so a long queue is a choice with a price.
@@ -533,6 +540,8 @@ Not everything is locked behind a number of days. Progression mixes story events
 - **Fewer customers are lost.** The queue used to grow faster than anybody could work, and ten or more gave up every day. High reputation now brings fewer extra customers, and one that gives up costs 3 reputation instead of 4.
 - **Furniture earns nothing.** Everything else in the game is an investment. This is only for the player.
 - **Rent is a nudge, not a threat.** It gives the week a goal. Missing it blocks upgrades but never ends the game.
+- **One way to repair.** The clicking way and the tray are gone. Doing the work by hand is what makes a repair feel like a repair, and two ways had to be explained and tested twice.
+- **A scam can always be read.** Losing money to pure luck would only be annoying. The sign is in the text every time, there is always an honest ad, and a test checks both.
 - **The hand-drawn originals are kept.** They live untouched in `docs/original-art/sprites`, and the pictures from the game's first look are in `docs/original-art/first-look`.
 - **One look.** The first, brown look was removed. Two looks meant that everything had to be drawn and tested twice.
 - **Sune gives clues, not facts.** He says what he has noticed, some clues fit more than one fault, and friends get a second clue. He takes any phone back for half the price, so a bad buy hurts but never blocks.
