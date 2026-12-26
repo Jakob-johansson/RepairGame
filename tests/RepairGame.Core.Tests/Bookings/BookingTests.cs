@@ -132,6 +132,40 @@ public class BookingTests
     }
 
     [Fact]
+    public void AFullDay_CanBecomeAnotherDay()
+    {
+        var workshop = CreateWorkshop();
+        for (var i = 0; i < BookingCalendar.MaxPerDay; i++)
+        {
+            AddBooking(workshop, day: 2, HalfPastTen + 30 * i, isAccepted: true);
+            AddBooking(workshop, day: 4, HalfPastTen + 30 * i, isAccepted: true);
+        }
+        workshop.DaysOff.Add(3);
+        var booking = AddBooking(workshop, day: 2, minute: 14 * 60);
+
+        var otherDay = workshop.Bookings.FindOtherDay(booking, workshop.DaysOff);
+        workshop.Bookings.AcceptOn(booking, otherDay);
+
+        Assert.Equal(5, booking.Day); // day 3 is a day off, and day 4 is full too
+        Assert.True(booking.IsAccepted);
+    }
+
+    [Fact]
+    public void Requests_AreNeverForAFullDay()
+    {
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var workshop = CreateWorkshop();
+            for (var i = 0; i < BookingCalendar.MaxPerDay; i++)
+                AddBooking(workshop, day: 2, HalfPastTen + 30 * i, isAccepted: true);
+
+            CreateDay(workshop, dayNumber: 1, seed);
+
+            Assert.DoesNotContain(workshop.Bookings.Requests, b => b.Day == 2);
+        }
+    }
+
+    [Fact]
     public void Requests_DoNotPileUp()
     {
         var workshop = CreateWorkshop();

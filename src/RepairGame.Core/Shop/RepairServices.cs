@@ -19,6 +19,7 @@ public static class RepairServices
         ComponentType.Fan => workshop.Upgrades.Has(UpgradeType.LaptopBench) || workshop.Upgrades.Has(UpgradeType.ConsoleCorner),
         ComponentType.Stick or ComponentType.CartridgeSlot or ComponentType.DiscDrive or ComponentType.PowerSupply
             => workshop.Upgrades.Has(UpgradeType.ConsoleCorner),
+        ComponentType.Crown or ComponentType.Sensor => workshop.Upgrades.Has(UpgradeType.WatchKit),
         _ => false
     };
 
@@ -37,6 +38,7 @@ public static class RepairServices
         DeviceCategory.Tablet => workshop.Upgrades.Has(UpgradeType.TabletKit),
         DeviceCategory.Laptop => workshop.Upgrades.Has(UpgradeType.LaptopBench),
         DeviceCategory.Console => workshop.Upgrades.Has(UpgradeType.ConsoleCorner),
+        DeviceCategory.Watch => workshop.Upgrades.Has(UpgradeType.WatchKit),
         _ => true
     };
 }

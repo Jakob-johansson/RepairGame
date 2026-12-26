@@ -7,6 +7,7 @@ using Godot;
 /// </summary>
 public partial class PauseMenu : CanvasLayer
 {
+    private PanelContainer _panel = null!;
     private Label _title = null!;
     private Label _status = null!;
     private VBoxContainer _buttons = null!;
@@ -32,7 +33,7 @@ public partial class PauseMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(420, 0) };
+        var panel = _panel = new PanelContainer { CustomMinimumSize = new Vector2(420, 0) };
         center.AddChild(panel);
         var margin = UiFactory.CreateMargin(24);
         panel.AddChild(margin);
@@ -66,7 +67,7 @@ public partial class PauseMenu : CanvasLayer
 
         _settings = new SettingsPanel();
         _settings.Closed += () => ShowSettings(false);
-        content.AddChild(_settings);
+        AddChild(_settings);
 
         _status = UiFactory.CreateLabel("Going to bed saves the game.");
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -136,10 +137,10 @@ public partial class PauseMenu : CanvasLayer
 
     private void ShowSettings(bool show)
     {
-        _title.Text = show ? "SETTINGS" : "PAUSED";
+        _title.Text = "PAUSED";
         _settings.Visible = show;
-        _buttons.Visible = !show;
-        _status.Visible = !show;
+        _panel.Visible = !show;
+        _buttons.Visible = _status.Visible = true;
         _warning.Visible = false;
         _settings.Refresh();
     }

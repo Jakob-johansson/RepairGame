@@ -42,6 +42,9 @@ public class RepairJobGenerator
     /// <summary>How often a vague customer also has a theory. 0 is never.</summary>
     public double GuessChance { get; set; }
 
+    /// <summary>How often somebody who has something to hide does so. 0 is never.</summary>
+    public double WhiteLieChance { get; set; }
+
     /// <summary>Not while the player still learns to swap parts.</summary>
     public const int MoistureFromDay = 5;
 
@@ -68,7 +71,9 @@ public class RepairJobGenerator
         [ComponentType.Stick] = new[] { "The hero only walks to the left.", "The stick came off. I was losing." },
         [ComponentType.CartridgeSlot] = new[] { "I have to blow on every game. Now I'm dizzy.", "It wiggles when I put a game in, and then it freezes." },
         [ComponentType.DiscDrive] = new[] { "It eats discs, but it never plays them.", "It sounds like a coffee grinder when I put a disc in." },
-        [ComponentType.PowerSupply] = new[] { "It was thunder last night. Since then it's dead.", "It smells like toast, and we didn't make any." }
+        [ComponentType.PowerSupply] = new[] { "It was thunder last night. Since then it's dead.", "It smells like toast, and we didn't make any." },
+        [ComponentType.Crown] = new[] { "I turn the little wheel, and nothing happens.", "The wheel on the side came off in a door." },
+        [ComponentType.Sensor] = new[] { "It says my heart stopped on Tuesday.", "It says I ran nine kilometres. I was knitting." }
     };
 
     /// <summary>How often a broken screen has cracked glass, and doesn't only flicker.</summary>
@@ -122,6 +127,22 @@ public class RepairJobGenerator
     /// <summary>How often a hot console has nothing broken in it, only paste that has dried.</summary>
     public const double DryPasteChance = 0.5;
 
+    private static readonly string[] StuckCrownComplaints =
+    {
+        "The little wheel is stuck. I work in a bakery.",
+        "Something crunches when I turn the wheel."
+    };
+
+    private static readonly string[] LeakingComplaints =
+    {
+        "There is fog on the inside of the glass.",
+        "I went swimming with it. The box said I could.",
+        "It has a small lake in it. No fish yet."
+    };
+
+    /// <summary>How often a watch has nothing broken in it, only a seal that lets water in.</summary>
+    public const double LeakingChance = 0.3;
+
     private static readonly string[] DustyFanComplaints =
     {
         "It sounds like a hair dryer.",
@@ -159,7 +180,7 @@ public class RepairJobGenerator
         var models = offeredModels ?? DeviceCatalog.Phones;
         var model = models[_random.Next(models.Count)];
 
-        if (canNeedAppHelp && model.Category != DeviceCategory.Console && (appHelpChance ?? AppHelpChance) is > 0 and var chance && _random.NextDouble() < chance)
+        if (canNeedAppHelp && model.Category is not (DeviceCategory.Console or DeviceCategory.Watch) && (appHelpChance ?? AppHelpChance) is > 0 and var chance && _random.NextDouble() < chance)
             return CreateAppHelp(model, priceMultiplier, busyCustomers);
 
         if (canBeVague && SeasonalChance > 0 && _random.NextDouble() < SeasonalChance
@@ -277,6 +298,7 @@ public class RepairJobGenerator
             { IsHandheld: true } when _random.Next(2) == 0 => (ComponentType.Stick, FaultType.OffCentre, OffCentreComplaints),
             { IsHandheld: true } => (ComponentType.CartridgeSlot, FaultType.Dirty, DustySlotComplaints),
             { HasPaste: true } when _random.Next(2) == 0 => (ComponentType.DiscDrive, FaultType.StuckDisc, StuckDiscComplaints),
+            { IsWatch: true } => (ComponentType.Crown, FaultType.Dirty, StuckCrownComplaints),
             { IsScrewed: true } => (ComponentType.Fan, FaultType.Dirty, DustyFanComplaints),
             _ => (ComponentType.ChargingPort, FaultType.Dirty, QuickFixComplaints)
         };
@@ -291,6 +313,10 @@ public class RepairJobGenerator
         DeviceModel model, IReadOnlyList<ComponentType> repairable, double priceMultiplier,
         IReadOnlyCollection<string>? busyCustomers, bool canBeVague)
     {
+        if (model.IsWatch && repairable.Contains(ComponentType.Sensor) && _random.NextDouble() < LeakingChance)
+            return new RepairJob(PickCustomerName(busyCustomers), Pick(LeakingComplaints),
+                Device.CreateWithFault(model, ComponentType.Sensor, FaultType.Leaking), (int)Math.Round(_priceList.GetRepairPrice(model, ComponentType.Crown) * priceMultiplier));
+
         var brokenType = repairable[_random.Next(repairable.Count)];
         if (model.HasPaste && brokenType == ComponentType.Fan && _random.NextDouble() < DryPasteChance)
             return new RepairJob(PickCustomerName(busyCustomers), Pick(DryPasteComplaints),

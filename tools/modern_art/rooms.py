@@ -2,18 +2,54 @@
 import sys
 from multiprocessing import Pool
 
-from indoors import B, DARKWOOD, MID, PINE, SEASONS, W, Room
+from canvas import OUT, Image
+from indoors import B, DARKWOOD, MID, PINE, SEASONS, H, W, Room
 from soft import ell, poly, rect, stroke, tone
 
 # --- The shop ---
 
 WALLS = ("#d6a88b", "#dcb596", "#d9b08e", "#8098ae")                # one for each time it is rebuilt
+SHOP_GLASS = (77, 60)                                                # the window. The one in the street looks the same, see town.py
 RUGS = (("#96483f", "#dba36a"), ("#96483f", "#dba36a"), ("#3f6070", "#dfc08a"), ("#6a4478", "#e8b46a"))
 
 
 def shop(stage, evening=False, season="spring", only_window=False):
+    c = paint_shop(stage, evening, season)
+    if not only_window: c.save_piece(f"counter_{stage}", lambda room: counter(room, stage), 124, 86, 124, 78)
+    dust = c.rnd.getstate()
+    c.mood()
+    if stage == 0: c.save_window("shop")
+    if only_window: return
+    c.save_room(f"shop_{stage}")
+
+    # What is behind the sign (to the left of x = 250) and behind the picture, for when the player takes them down.
+    bare = paint_shop(stage, evening, season, sign=False, picture=False)
+    bare.rnd.setstate(dust)
+    bare.mood()
+    part = Image(W, H)
+    for y in range(H):
+        for x in range(W):
+            if bare.px[y][x] != c.px[y][x]: part.px[y][x] = bare.px[y][x]
+    part.save(OUT / "rooms" / f"shop_{stage}_bare{c.time}.png")
+    if not evening: save_places(stage)
+
+
+def save_places(stage):
+    """Where the paint goes, for ShopPainter. Red = the wall, green = the wall behind the sign, blue = behind the picture, white = the rug."""
+    full, other = paint_shop(stage), paint_shop(stage, wall="#30d040", rug="#30d040")
+    bare, other_bare = paint_shop(stage, sign=False, picture=False), paint_shop(stage, wall="#30d040", sign=False, picture=False)
+    places = Image(W, H)
+    for y in range(H):
+        for x in range(W):
+            if full.px[y][x] != other.px[y][x]: places.px[y][x] = (255, 0, 0, 255) if y < B else (255, 255, 255, 255)
+            elif bare.px[y][x] != other_bare.px[y][x]: places.px[y][x] = (0, 255, 0, 255) if x < 250 else (0, 0, 255, 255)
+    places.save(OUT / "rooms" / f"shop_{stage}_places.png")
+
+
+def paint_shop(stage, evening=False, season="spring", wall=None, rug=None, sign=True, picture=True):
+    """Without any light. The same dice are rolled no matter what is left out, so the rest looks the same."""
     c = Room(5, evening, season)
-    wall = WALLS[stage]
+    wall = wall or WALLS[stage]
     c.shell(wall, "#8c4f43" if stage < 3 else "#5c5470")
     if stage == 0:
         c.bare(0, 24, [(0, 24), (0, 28), (0, 26), (0, 20)], wall).bare(362, 22, [(3, 22), (0, 24), (2, 22)], wall)
@@ -22,10 +58,10 @@ def shop(stage, evening=False, season="spring", only_window=False):
         c.r(0, 9, W, 2, "#3a3448").r(0, 11, W, 1, "#8fe0ff", True)
         c.shine += [(x, 14, 44, 0.22) for x in range(10, W, 36)]
 
-    c.window(awning="#5f82b4" if stage < 3 else "#7a5a9c")
+    c.window(awning="#5f82b4" if stage < 3 else "#7a5a9c", up=9, size=SHOP_GLASS)
     before = [row[:] for row in c.px]
-    c.potted(60, 83)
-    c.front |= {(x, y) for y in range(60, 84) for x in range(50, 72) if c.px[y][x] != before[y][x]}
+    c.potted(59, 96)
+    c.front |= {(x, y) for y in range(73, 97) for x in range(49, 71) if c.px[y][x] != before[y][x]}
     c.door(5, "#44689e" if stage < 3 else "#6a4a86")
 
     if stage < 2:
@@ -38,6 +74,7 @@ def shop(stage, evening=False, season="spring", only_window=False):
         c.box(54, 138, 57, 10, tone(t, -0.1), 1).box(50, 122, 9, 26, tone(t, 0.06), 3, light=0.3).box(106, 122, 9, 26, tone(t, 0.06), 3, light=0.3)
         c.box(64, 120, 12, 12, "#e0b060", 2, light=0.25)
 
+    before = [row[:] for row in c.px], set(c.glow), list(c.shine)
     if stage == 0:
         for x in (150, 226):
             for y in range(8, 25, 4): c.r(x, y, 1, 3, "#7c7478").r(x + 1, y + 2, 1, 2, "#5a4a50")
@@ -45,18 +82,15 @@ def shop(stage, evening=False, season="spring", only_window=False):
         c.text(159, 30, "PHONE REPAIRS", tone("#96592f", -0.5)).text(158, 29, "PHONE REPAIRS", "#ffd595")
     else:
         c.neon(158, 29, "PHONE REPAIRS", ("", "#ffc070", "#ffc070", "#ff9ac0")[stage])
+    if not sign: c.px, c.glow, c.shine = before
 
-    if stage < 2:
-        c.tools(145, 52)
-    else:                                                            # the display case. The game puts the phones in it
-        c.cast(136, 52, 56, 40, 3).box(136, 52, 56, 40, "#8f5638", 1, light=0.3).r(139, 55, 50, 34, "#3a3a50").r(139, 55, 50, 2, "#fff0c0", True)
-        c.r(139, 83, 50, 6, "#a05a5a").r(139, 83, 50, 1, "#c88078").line([(182, 60), (176, 74)], "#6a6a84").line([(186, 60), (178, 79)], "#5a5a74")
-        c.shine.append((164, 66, 30, 0.6))
+    c.tools(145, 52)
     # The extras hang here, so everybody at the counter sees them. The game puts them on the two shelves.
     c.cast(194, 47, 48, 41, 3).box(194, 47, 48, 41, DARKWOOD, 1, light=0.3).r(197, 50, 42, 35, "#e0b888").r(197, 50, 42, 1, tone("#e0b888", -0.3))
     for y in (65, 84): c.r(197, y - 1, 42, 1, tone("#e0b888", -0.2)).box(196, y, 44, 4, MID, 0, light=0.32)
     c.shine.append((218, 62, 34, 0.3))
-    c.picture(258, 22, 22, 28, 0 if stage < 3 else 1).notes(288, 44)
+    if picture: c.picture(258, 22, 22, 28, 0 if stage < 3 else 1)
+    c.notes(288, 44)
 
     # The rack is a bit taller than a person and narrow, so that the desk gets the space.
     fb, teal, red, blue, box = B + 3, "#3f9080", "#b2524a", "#7c90a8", "#c08a54"
@@ -90,23 +124,21 @@ def shop(stage, evening=False, season="spring", only_window=False):
     c.box(359, 127, 13, 13, "#7a5848").sign(338, 55, "STORAGE", 45)
 
     for x in (87, 188, 316): c.lamp(x, "#564852" if stage < 3 else "#5a4a7c")
-    c.rug(128, 136, *RUGS[stage])
+    c.rug(128, 136, rug or RUGS[stage][0], RUGS[stage][1])
     c.shine.append((218, 94, 15, 0.3))                               # the till
-    if not only_window: c.save_piece(f"counter_{stage}", lambda room: counter(room, stage), 124, 86, 124, 78)
-    c.mood()
-    if stage == 0: c.save_window("shop")
-    if not only_window: c.save_room(f"shop_{stage}")
+    return c
 
 
 def counter(c, stage):
-    """Waist high, and it stands out in the room."""
-    side, panel, top = (("#94593c", "#a06747", "#cf9460"), ("#94593c", "#a06747", "#d8a06a"), ("#4e6e78", "#5c808a", "#d8a06a"), ("#5e5084", "#6e6098", "#e4c8a4"))[stage]
+    """Waist high, and it stands out in the room. The front is a glass case with a light in it, and the game puts what is for sale there."""
+    side, cloth, top = (("#94593c", "#8c4650", "#cf9460"), ("#94593c", "#44689e", "#d8a06a"), ("#4e6e78", "#a05a5a", "#d8a06a"), ("#5e5084", "#6a4a86", "#e4c8a4"))[stage]
+    back = ("#f4cc94", "#e8b880", "#d8a070") if stage < 3 else ("#ece4fc", "#d4c8f0", "#b8a8dc")
     c.ground(133, 104, 158, 5).box(137, 130, 96, 28, tone(side, -0.16), 0).box(134, 128, 102, 28, side, 1)
-    for i in range(6): c.box(138 + i * 16, 133, 14, 20, panel, 1, line=-0.4, light=-0.12, dark=-0.1)
+    c.r(138, 129, 94, 26, tone(side, -0.5)).r(139, 130, 92, 24, back[1], True).r(139, 130, 92, 2, "#fffae0", True).r(139, 132, 92, 6, back[0], True).r(139, 146, 92, 5, back[2], True)
+    for x in range(139, 231, 2): c.r(x, 137, 1, 1, back[1], True).r(x + 1, 145, 1, 1, back[2], True)
+    c.r(139, 151, 92, 3, cloth, True).r(139, 151, 92, 1, tone(cloth, 0.25), True)
     c.paint(poly([(134, 116), (236, 116), (240, 123), (130, 123)]), top, light=0.28).grain(140, 118, 92, 4, top, 4).box(129, 122, 112, 6, tone(top, -0.18), 1, light=0.3)
-    c.dim(rect(135, 128, 100, 2, 0), 0.25)
     if stage == 3: c.r(136, 129, 98, 1, "#8fe0ff", True)
-    c.box(206, 136, 8, 9, "#f0d98c", 0, line=-0.35).r(208, 139, 4, 1, "#b8985c").r(208, 141, 3, 1, "#b8985c")
     c.dim(ell(222, 121, 15, 2.4), 0.2).paint(poly([(210, 114), (230, 114), (235, 117), (235, 121), (210, 121)]), "#b98c62").paint(poly([(212, 103), (226, 103), (231, 113), (212, 113)]), "#cda074", light=0.3)
     c.box(216, 98, 3, 6, "#8c6c54", 0).box(210, 90, 17, 9, "#b98c62").r(213, 93, 11, 3, "#3c5c50").r(215, 94, 5, 1, "#8ce0a4", True)
     mug(c, 137, 121)
@@ -255,7 +287,7 @@ def cafe(evening=False, season="spring", only_window=False):
     c.shell(wall, "#8c5c5c", "#94604a", "#a4683f", "#74483c")
     c.door(5, "#b05a50").window(4, "#94614a", awning="#b8564e")
     for x in (92, 172):
-        c.table(x, B + 11).box(x - 4, B - 22, 7, 7, "#e8ddd0", 1).paint(ell(x, B - 25, 3, 3), "#d88a8a").r(x, B - 23, 1, 2, "#5a9250")
+        c.table(x, B + 11).box(x - 4, B - 18, 7, 7, "#e8ddd0", 1).paint(ell(x, B - 21, 3, 3), "#d88a8a").r(x, B - 19, 1, 2, "#5a9250")
         c.side_chair(x - 23, -1, B + 11, "#7c6a9c"), c.side_chair(x + 23, 1, B + 11, "#7c6a9c")
     c.neon(158, 24, "FIKA", "#ffb878", 2)
     c.picture(140, 58, 24, 28, 2).picture(172, 52, 28, 22, 1).big_plant(204, B + 5, "#b8564e")
@@ -299,8 +331,8 @@ def bar():
     for r, t in ((16, "#2c2030"), (14, "#e0cca8"), (11, "#b0445a"), (8, "#e0cca8"), (5, "#b0445a"), (2, "#ffd890")): c.paint(ell(168, 50, r, r), t, None, 0.1, 0.1)
     c.line([(170, 47), (178, 42)], "#f0e8e0").r(178, 40, 3, 3, "#6ab0dc")
     for x in (92, 172):
-        c.table(x, B + 11, "#9c5a40").box(x - 4, B - 21, 8, 5, "#a83c50", 1).r(x - 1, B - 24, 3, 4, "#ffe0a0", True)
-        c.shine.append((x, B - 22, 34, 0.7))
+        c.table(x, B + 11, "#9c5a40").box(x - 4, B - 17, 8, 5, "#a83c50", 1).r(x - 1, B - 20, 3, 4, "#ffe0a0", True)
+        c.shine.append((x, B - 18, 34, 0.7))
         c.side_chair(x - 23, -1, B + 11, "#8a4464"), c.side_chair(x + 23, 1, B + 11, "#8a4464")
 
     c.neon(208, 30, "BAR", "#ff8090", 2)

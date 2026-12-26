@@ -8,6 +8,17 @@ public enum PasteState
     Fresh
 }
 
+/// <summary>The rubber ring below the back of a watch. An old one never gets tight again.</summary>
+public enum SealState
+{
+    Old,
+    Gone,
+
+    /// <summary>A new one lies in its groove, but has only been pressed down in some places, if any.</summary>
+    Loose,
+    Pressed
+}
+
 public class DeviceAssembly
 {
     private readonly HashSet<ComponentType> _disconnected = new();
@@ -28,6 +39,9 @@ public class DeviceAssembly
     /// <summary>Only means something while the fan is out. Not saved either: then it has dried again.</summary>
     public PasteState Paste { get; internal set; }
 
+    /// <summary>Only means something while a watch is open.</summary>
+    public SealState Seal { get; internal set; }
+
     internal DeviceAssembly(bool hasShield = true)
     {
         IsShieldOn = hasShield;
@@ -46,6 +60,7 @@ public class DeviceAssembly
     {
         IsOpen = true;
         IsHeated = false;
+        Seal = SealState.Old;
     }
 
     internal void Close()

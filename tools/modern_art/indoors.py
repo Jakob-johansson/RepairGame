@@ -172,16 +172,16 @@ class Room(Soft):
         return self.paint(poly([(x + 2, 128), (x + 23, 128), (x + 25, 133), (x, 133)]), tone(c, 0.12), light=0.3).box(x - 1, 132, 27, 4, tone(c, -0.12), 1)
 
     def side_chair(self, x, side, y, c):
-        """From the side, below somebody who sits at x. The seat is 15 pixels up, and side is where the back is: -1 left, 1 right."""
+        """From the side, below somebody who sits at x. The seat is 11 pixels up, and side is where the back is: -1 left, 1 right."""
         back = x - 11 if side < 0 else x + 7
         self.ground(x - 9, 18, y - 1, 2)
-        for lx in (x - 8, x + 6): self.box(lx, y - 14, 3, 14, "#5a3a34", 0)
-        return self.box(back, y - 40, 4, 28, tone(c, -0.12), 1).box(x - 10, y - 16, 21, 5, c, 1, light=0.3)
+        for lx in (x - 8, x + 6): self.box(lx, y - 10, 3, 10, "#5a3a34", 0)
+        return self.box(back, y - 36, 4, 28, tone(c, -0.12), 1).box(x - 10, y - 12, 21, 5, c, 1, light=0.3)
 
     def table(self, x, y, c=PINE):
         """A small round one, seen from the front."""
-        self.ground(x - 9, 18, y - 1, 3).box(x - 2, y - 23, 4, 21, "#5a3a34", 0).box(x - 8, y - 4, 16, 4, "#5a3a34", 1)
-        return self.box(x - 17, y - 27, 34, 5, c, 2, light=0.3)
+        self.ground(x - 9, 18, y - 1, 3).box(x - 2, y - 19, 4, 17, "#5a3a34", 0).box(x - 8, y - 4, 16, 4, "#5a3a34", 1)
+        return self.box(x - 17, y - 23, 34, 5, c, 2, light=0.3)
 
     def door(self, x, c="#44689e", glass=True, frame=DARKWOOD):
         """42 wide. A grown-up reaches a bit above four fifths of it."""
@@ -218,12 +218,14 @@ class Room(Soft):
 
     # --- The window ---
 
-    def window(self, ox=0, wood=MID, awning="#5f82b4", up=0, sill=True):
-        """Towards the road, the fence and the park. ox = how far to the right of the one in the shop, up = how much higher above the street."""
-        x0, y0, w, h = GLASS[0] + ox, GLASS[1], GLASS[2], GLASS[3]
+    def window(self, ox=0, wood=MID, awning="#5f82b4", up=0, sill=True, size=GLASS[2:]):
+        """Towards the road, the fence and the park. ox = how far to the right of the one in the shop, up = how much higher above the street.
+        size = how big the glass is. The game has to know it too, see RoomPicture."""
+        x0, y0, (w, h) = GLASS[0] + ox, GLASS[1], size
+        bar = x0 + (w - 6) // 2
         x1, y1 = x0 + w, y0 + h
         self.glass = (x0, y0, w, h)
-        self.cast(x0 - 4, 29, 76, 56).board(x0 - 5, 28, 78, 56, wood).r(x0 - 1, y0 - 1, w + 2, h + 1, tone(wood, -0.6))
+        self.cast(x0 - 4, 29, w + 8, h + 9).board(x0 - 5, 28, w + 10, h + 9, wood).r(x0 - 1, y0 - 1, w + 2, h + 1, tone(wood, -0.6))
         high, low, cloud, hill, hill_light, grass, water, tree, tree_mid, tree_light = VIEWS[self.season]
 
         def out(m, t):
@@ -233,9 +235,9 @@ class Room(Soft):
         for x, y in ((5, 47), (46, 44)):
             x += x0
             out(ell(x + 8, y, 8, 3) | ell(x + 6, y - 2, 4, 4) | ell(x + 11, y - 1, 4, 3), cloud); out(rect(x + 1, y + 2, 14, 1, 0), tone(cloud, -0.12))
-        for x, r in ((1, 9), (17, 7), (33, 10), (49, 8), (65, 9)): out(ell(x0 + x, 62 + up, r, 7), hill); out(ell(x0 + x - 1, 60 + up, r * 0.6, 4), hill_light)
+        for x, r in ((1, 9), (17, 7), (33, 10), (49, 8), (65, 9), (80, 7)): out(ell(x0 + x, 62 + up, r, 7), hill); out(ell(x0 + x - 1, 60 + up, r * 0.6, 4), hill_light)
         out(rect(x0, 62 + up, w, 20, 0), grass); out(ell(x0 + 27, 65 + up, 12, 2.2), water); out(rect(x0 + 21, 64 + up, 8, 1, 0), tone(water, 0.5))
-        for x, y, r in ((11, 55, 9), (55, 53, 10)):
+        for x, y, r in ((11, 55, 9), (w - 13, 53, 10)):
             x, y = x + x0, y + up
             out(rect(x - 1, y + 6, 3, 9, 0), "#7c5a48"); out(ell(x, y, r, r * 0.8), tree); out(ell(x - 1, y - 2, r * 0.75, r * 0.5), tree_mid); out(ell(x - 3, y - 4, r * 0.4, r * 0.25), tree_light)
         for x in range(x0 + 1, x1, 5): out(rect(x, 65 + up, 1, 6, 0), "#5a5266")
@@ -243,13 +245,13 @@ class Room(Soft):
         for x in range(x0 + 4, x1, 15): out(rect(x, 76 + up, 7, 1, 0), "#efe2c4")
         if self.evening: self._sunset(up)
         if awning:
-            for i in range(8):
+            for i in range(w // 9 + 1):
                 t = awning if i % 2 == 0 else "#f6f0ea"
                 out(rect(x0 + i * 9, y0, 9, 5, 0) | ell(x0 + 4.5 + i * 9, 38, 4.3, 2.4), mix(t, "#4a3a64", 0.55) if self.evening else t)
-        self.board(x0 + 31, 30, 6, 53, wood)
-        self.front |= rect(x0 + 31, 30, 6, 53, 0)
-        if sill: self.board(x0 - 10, 83, 88, 7, wood).dim(rect(x0 - 7, 90, 83, 2, 0), 0.16)
-        if not self.evening: self.sun += [(x0 + 1, x0 + 31), (x0 + 37, x0 + 68)]
+        self.board(bar, 30, 6, h + 6, wood)
+        self.front |= rect(bar, 30, 6, h + 6, 0)
+        if sill: self.board(x0 - 10, y1 + 3, w + 20, 7, wood).dim(rect(x0 - 7, y1 + 10, w + 15, 2, 0), 0.16)
+        if not self.evening: self.sun += [(x0 + 1, bar), (bar + 6, x1)]
         return self
 
     def _sunset(self, up):
@@ -282,7 +284,7 @@ class Room(Soft):
         if y >= B:
             for lx, power in self.lamps: k += 0.34 * power * math.exp(-((x - lx) / 46) ** 2 - ((y - 164) / 15) ** 2)
         for a, b in self.sun:                                        # the light from the window, on the wall and on the floor
-            if 92 <= y < B and a <= x + (y - 90) * 0.3 < b: k += 0.13
+            if self.glass[1] + self.glass[3] + 12 <= y < B and a <= x + (y - 90) * 0.3 < b: k += 0.13
             if B + 6 <= y < B + 22 and a + 22 <= x + (y - 90) * 0.55 < b + 20: k += 0.34
         return min(1, k)
 

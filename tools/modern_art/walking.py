@@ -106,13 +106,13 @@ def reaching(stand, colors):
 
 
 def sitting(stand, colors, drinks):
-    """On a chair, 15 pixels above the floor, holding a cup. The hand is on the table, or at the mouth."""
+    """On a chair, 11 pixels above the floor, holding a cup. The hand is on the table, or at the mouth."""
     skin, top, pants, shoes = (color(colors[k]) for k in ("skin", "top", "pants", "shoes"))
-    c, down = Canvas(W, H), 4
+    c, down = Canvas(W, H), 8
     c.shift, c.is_sitting = stand.shift + down, True
     for x, tone in ((2, -0.26), (0, -0.07)):
-        shoe(c, 29 + x, GROUND, 0, shade(shoes, -0.2 if x else 0))
-        limb(c, [(20 + x, 48), (29 + x, 48), (29 + x, GROUND - 1.5)], shade(pants, tone), 5, 0 if x else 0.07)
+        shoe(c, 31 + x, GROUND, 0, shade(shoes, -0.2 if x else 0))
+        limb(c, [(20 + x, 52), (31 + x, 52), (31 + x, GROUND - 1.5)], shade(pants, tone), 5, 0 if x else 0.07)
     for y in range(46):
         for x in range(W):
             p = stand.get(x, y)
@@ -126,7 +126,7 @@ def sitting(stand, colors, drinks):
 
 def cup(c, drinks):
     """Not a part of the person, so it's added after the clothes have got their colours."""
-    x, y = (29, 32) if drinks else (32, 39)
+    x, y = (29, 36) if drinks else (32, 43)
     c.r(x - 1, y - 1, 6, 6, LINE).r(x, y, 4, 4, "#e8dcc8").r(x, y, 4, 1, "#7a4a34")
 
 

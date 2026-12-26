@@ -77,6 +77,8 @@ public partial class TownView : StreetView
     {
         AddStreetPicture($"main_street_{Session.Workshop.Upgrades.ShopStage}");
 
+        if (Session.Workshop.Look.HasOwnName)
+            AddShopName();
         if (HasFixItFast)
             AddFixItFast();
 
@@ -232,15 +234,31 @@ public partial class TownView : StreetView
             AddGlow(new Vector2(1650, 330), 1.8f);
     }
 
-    // The same phones as on the window sill inside.
-    private void AddWindowPhones()
+    /// <summary>The player's own name for the shop, painted over the letters above the door.</summary>
+    private void AddShopName()
     {
-        var phones = new PixelCanvas();
-        AddChild(phones);
-        var models = Session.Workshop.OwnPhones.Where(p => p.IsInWindow).Take(3).Select(p => p.Device.Model).ToList();
-        for (var i = 0; i < models.Count; i++)
-            DeviceIcons.AddTo(phones, models[i], new Rect2(282 + i * 40, FrontY - 70, 22, 40));
+        var stage = Session.Workshop.Upgrades.ShopStage;
+        var board = stage == 0 ? new Rect2(96, 116, 138, 14) : new Rect2(112, 107, 148, 29); // in pixels of the picture
+        if (ArtStyle.Find(SeasonLook.PictureName($"town/main_street_{stage}_{(IsEvening ? "evening" : "day")}")) is not { } street)
+            return;
+
+        // The colour of the board follows the light outside.
+        var paint = street.GetImage().GetPixelv((Vector2I)board.Position);
+        var sign = new Node2D { Position = board.Position * PixelCanvas.Pixel };
+        AddChild(sign);
+        var size = board.Size * PixelCanvas.Pixel;
+        sign.AddChild(new PixelCanvas().Rect(0, 0, size.X, size.Y, paint));
+
+        var look = Session.Workshop.Look;
+        var ink = stage == 0 ? new Color(IsEvening ? "#b8946c" : "#e8d0a8") : ShopPicture.InkOf(look, stage);
+        if (ink.Luminance < 0.4f)
+            ink = new Color("#eef6ff"); // the board is dark, whatever the sign inside looks like
+        sign.AddChild(ShopPicture.CreateName(look.Name, size, ink, glows: stage > 0));
     }
+
+    // The same phones as on the window sill inside.
+    private void AddWindowPhones() =>
+        DeviceIcons.FillWindow(this, Session.Workshop.OnDisplay.Select(p => p.Device.Model).Where(m => m.StandsInWindow), FrontY - 26, (286, 334), (346, 422));
 
     private void BuildStreetThings()
     {

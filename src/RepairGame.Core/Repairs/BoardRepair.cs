@@ -240,7 +240,7 @@ public class BoardRepair
         if (spot.IsNew)
             return NotPossible($"That's the new one. Solder its {Board.LegsPerChip} legs.");
         if (!spot.IsLoose)
-            return NotPossible("It's stuck. Melt all its legs loose first (1), or you'll tear up the board.");
+            return NotPossible("It's stuck. Melt all its legs loose first ({tool_1}), or you'll tear up the board.");
 
         spot.LiftOff();
         return Done($"The old {chip} chip is off. Now a new one from the drawer.");

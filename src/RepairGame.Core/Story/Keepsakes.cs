@@ -1,3 +1,4 @@
+using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 
 namespace RepairGame.Core.Story;
@@ -62,6 +63,9 @@ public static class PhoneMemories
         new("steps", "Maja", "A step counter. 31 204 steps in one night, and a photo of a sunrise.",
             "\"The night I decided to stay here,\" says Maja. \"I walked around the lake until I was sure.\"")
     ];
+
+    /// <summary>Nobody writes notes on a console, or on a watch.</summary>
+    internal static bool CanHave(DeviceModel model) => model.Category is not (DeviceCategory.Console or DeviceCategory.Watch);
 
     public static PhoneMemory? Find(string? id) => All.FirstOrDefault(m => m.Id == id);
 

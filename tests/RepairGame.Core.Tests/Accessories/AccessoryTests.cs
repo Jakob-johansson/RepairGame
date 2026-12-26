@@ -41,7 +41,7 @@ public class AccessoryTests
     {
         var workshop = CreateWorkshop();
 
-        Assert.All(AccessoryCatalog.All, a => Assert.Equal(AccessoryShelf.StartingCount, workshop.Accessories.GetCount(a.Type)));
+        Assert.All(AccessoryCatalog.OnTheShelf, a => Assert.Equal(AccessoryShelf.StartingCount, workshop.Accessories.GetCount(a.Type)));
     }
 
     [Fact]
@@ -193,6 +193,27 @@ public class AccessoryTests
 
         Assert.Equal(1, loaded.Accessories.GetCount(Accessory.Case));
         Assert.Equal(3, loaded.Accessories.GetOrdered(Accessory.Cable));
+    }
+
+    [Fact]
+    public void UsbSticks_ComeWithTheAdapter_AndAreNotSoldBeforeIt()
+    {
+        var workshop = CreateWorkshop();
+        Assert.False(workshop.CanOrderAccessories(Accessory.UsbStick, 1));
+
+        workshop.BuyUpgrade(UpgradeType.UsbAdapter);
+
+        Assert.Equal(AccessoryShelf.StarterSticks, workshop.Accessories.GetCount(Accessory.UsbStick));
+        Assert.True(workshop.CanOrderAccessories(Accessory.UsbStick, 1));
+    }
+
+    [Fact]
+    public void OldSave_HasNoUsbSticks()
+    {
+        var save = SaveGameMapper.Capture(CreateWorkshop(), 1, 0);
+        save = save with { Accessories = save.Accessories!.Where(a => a.Type != Accessory.UsbStick).ToList() };
+
+        Assert.Equal(0, SaveGameMapper.RestoreWorkshop(save, PriceList.Default()).Accessories.GetCount(Accessory.UsbStick));
     }
 
     [Fact]

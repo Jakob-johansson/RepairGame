@@ -8,7 +8,7 @@ using RepairGame.Core.Town;
 /// What all parts of town have in common: walking around, places to press E at, houses, walls and light.
 /// Each district builds its own street on top of this. Time stands still here.
 /// </summary>
-public abstract partial class StreetView : Node2D
+public abstract partial class StreetView : Node2D, IWalkable
 {
     private const float SpotRange = 56f;
 
@@ -66,14 +66,16 @@ public abstract partial class StreetView : Node2D
         Hud.Refresh(Hint);
     }
 
+    public bool CanWalk => !DialogueBox.Visible && !_panels.Any(p => p.Visible) && !Session.IsTransitioning;
+
     public override void _PhysicsProcess(double delta)
     {
-        var canWalk = !DialogueBox.Visible && !_panels.Any(p => p.Visible) && !Session.IsTransitioning;
+        var canWalk = CanWalk;
         var direction = canWalk ? Input.GetVector("move_left", "move_right", "move_up", "move_down") : Vector2.Zero;
         _player.Walk(direction);
 
         var spot = canWalk ? NearestSpot() : null;
-        _prompt.Text = spot is null ? "" : $"[E] {spot.Name}";
+        _prompt.Text = spot is null ? "" : $"[{Keys.NameOf("interact")}] {spot.Name}";
         _prompt.Position = _player.Position + new Vector2(-150, -150);
         Hud.Refresh(Hint);
     }
@@ -162,30 +164,8 @@ public abstract partial class StreetView : Node2D
         if (!IsEvening)
             return;
 
-        var gradient = new Gradient();
-        gradient.SetColor(0, Colors.White);
-        gradient.SetColor(1, Colors.Black);
-
-        // Light can't make a picture brighter than it is, so a little warmth is added on top instead.
-        _glows.AddChild(new Sprite2D
-        {
-            Position = position,
-            Scale = Vector2.One * scale * 0.6f,
-            Modulate = new Color("#ffb060", 0.2f),
-            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
-            Texture = CreateGlowTexture(gradient)
-        });
+        _glows.AddChild(UiFactory.CreateGlow(position, Vector2.One * scale * 0.6f, 0.2f));
     }
-
-    private static GradientTexture2D CreateGlowTexture(Gradient gradient) => new()
-    {
-        Gradient = gradient,
-        Fill = GradientTexture2D.FillEnum.Radial,
-        FillFrom = new Vector2(0.5f, 0.5f),
-        FillTo = new Vector2(1f, 0.5f),
-        Width = 256,
-        Height = 256
-    };
 
     /// <summary>The whole street as one picture.</summary>
     protected void AddStreetPicture(string name) => ArtStyle.AddPicture(

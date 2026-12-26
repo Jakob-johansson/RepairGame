@@ -43,6 +43,9 @@ public partial class Workshop
     /// <summary>What the player has bought for the flat upstairs.</summary>
     public HomeInterior Home { get; } = new();
 
+    /// <summary>The colours, the sign and the posters in the shop.</summary>
+    public ShopLook Look { get; } = new();
+
     /// <summary>The phone from the forgotten box that the player is working on, or null. See <see cref="ForgottenBox"/>.</summary>
     public RepairJob? ForgottenJob { get; internal set; }
 
@@ -129,17 +132,24 @@ public partial class Workshop
 
         if (type == UpgradeType.MicroSolderingStation)
             Chips.AddStarterChips();
+        if (type == UpgradeType.UsbAdapter)
+            Accessories.AddStarterSticks();
         if (type == UpgradeType.TabletKit)
             Inventory.AddStarterParts(DeviceCatalog.PomeloSlate);
         if (type == UpgradeType.LaptopBench)
             Inventory.AddStarterParts(DeviceCatalog.LumoBook);
         if (type == UpgradeType.ConsoleCorner)
+            AddFirstModels(DeviceCategory.Console);
+        if (type == UpgradeType.WatchKit)
+            AddFirstModels(DeviceCategory.Watch);
+    }
+
+    private void AddFirstModels(DeviceCategory category)
+    {
+        foreach (var model in DeviceCatalog.All.Where(m => m.Category == category && m.FirstDay == 1))
         {
-            foreach (var model in DeviceCatalog.All.Where(m => m.Category == DeviceCategory.Console && m.FirstDay == 1))
-            {
-                Learn(model.Id); // saves from before there were consoles
-                Inventory.AddStarterParts(model);
-            }
+            Learn(model.Id); // saves from before there were any
+            Inventory.AddStarterParts(model);
         }
     }
 
@@ -196,5 +206,20 @@ public partial class Workshop
 
         Wallet.Spend(FurnitureCatalog.Get(type).Cost);
         Home.Add(type);
+    }
+
+    // --- The look of the shop ---
+
+    public bool CanBuyDecor(DecorItem item) => !Look.Has(item) && Wallet.CanAfford(item.Cost);
+
+    /// <summary>Buys it and puts it up at once.</summary>
+    public void BuyDecor(DecorItem item, DecorSpot spot)
+    {
+        if (!CanBuyDecor(item))
+            throw new InvalidOperationException("It's already bought, or not enough money for it.");
+
+        Look.Add(item);
+        Look.Use(spot, item);
+        Wallet.Spend(item.Cost);
     }
 }

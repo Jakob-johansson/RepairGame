@@ -130,8 +130,8 @@ public partial class BenchView
         _stationOnBench = new Control { Position = StationPlace.Position, Size = StationPlace.Size };
         AddChild(_stationOnBench);
         ArtStyle.AddPicture(_stationOnBench, "bench/solder_station", new Rect2(Vector2.Zero, StationPlace.Size));
-        AddArea(_stationOnBench, new Rect2(Vector2.Zero, StationPlace.Size), "Soldering station (D)", () => SlideTo(Place.Station));
-        AddTag(_stationOnBench, "Solder (D)", new Vector2(4, 76), "#4a4476");
+        AddArea(_stationOnBench, new Rect2(Vector2.Zero, StationPlace.Size), Keys.Fill("Soldering station ({move_right})"), () => SlideTo(Place.Station));
+        AddTag(_stationOnBench, Keys.Fill("Solder ({move_right})"), new Vector2(4, 76), "#4a4476");
 
         _station = new Node2D { Position = new Vector2(ScreenWidth, 0) };
         AddChild(_station);
@@ -157,7 +157,9 @@ public partial class BenchView
         foreach (var chip in AllChips)
         {
             var drawer = ChipDrawerRect(chip).Position;
-            AddText(_station, chip.ToString(), drawer + new Vector2(136, 14));
+
+            // "Charging", there is no room for the word chip. Other languages have one word for both.
+            AddText(_station, Language.Of($"{chip} chip").Replace(" chip", ""), drawer + new Vector2(136, 14));
             _chipCounts[chip] = AddText(_station, "", drawer + new Vector2(136, 42));
 
             // What the chip should show is printed on the board, like on real ones.
@@ -174,7 +176,8 @@ public partial class BenchView
         _stationResult = AddText(_station, "", new Vector2(30, 536));
         _stationHint = AddText(_station, "", new Vector2(30, 560), "#f0dcc0");
 
-        var back = new Button { Text = "< Bench (A)", Position = new Vector2(24, 494), FocusMode = Control.FocusModeEnum.None };
+        var back = new Button { Position = new Vector2(24, 494), FocusMode = Control.FocusModeEnum.None };
+        Keys.Write(back, "< Bench ({move_left})");
         back.Pressed += () => SlideTo(Place.Bench);
         _station.AddChild(back);
 
@@ -232,7 +235,8 @@ public partial class BenchView
 
     // --- Going there and back ---
 
-    private bool HasBoardFromBench => !_isBenchEmpty && !Device.Assembly.IsInstalled(ComponentType.Motherboard);
+    private bool HasBoardFromBench => !_isBenchEmpty && Device.Model.Components.Contains(ComponentType.Motherboard)
+        && !Device.Assembly.IsInstalled(ComponentType.Motherboard);
 
     /// <summary>The board from the device on the bench first (null here), and then the old ones that were swapped out.</summary>
     private List<OldBoard?> BoardsToChoose()
@@ -349,7 +353,7 @@ public partial class BenchView
     {
         if (tool is not (Tool.HeatGun or Tool.Multimeter))
         {
-            Say("Here you only need the iron (1) and the meter (4).");
+            Say("Here you only need the iron ({tool_1}) and the meter ({tool_4}).");
             return;
         }
 
@@ -507,7 +511,7 @@ public partial class BenchView
         if (Session.IsClockPaused)
             LetGoAtStation();
 
-        _stationHint.Text = BuildStationHint();
+        _stationHint.Text = Keys.Fill(BuildStationHint());
         HeatLeg(delta);
         TugAtChip();
         if (_heatedLeg is null && !Session.IsClockPaused)
@@ -636,15 +640,15 @@ public partial class BenchView
 
         if (board.IsRuined)
             return _oldBoard is not null ? "Too many burns. It went into the box with old parts."
-                : Session.Workshop.Inventory.Has(PartKey.For(Device.Model, ComponentType.Motherboard)) ? "Too many burns. Back to the bench (A), and drag in a new board."
+                : Session.Workshop.Inventory.Has(PartKey.For(Device.Model, ComponentType.Motherboard)) ? "Too many burns. Back to the bench ({move_left}), and drag in a new board."
                 : "Too many burns. Only a new board helps, so order one at a computer.";
 
         if (AllChips.Any(chip => _board.GetHeat(chip) > BoardRepair.HotBoard))
             return "The board glows. Let it cool for a few seconds, or it blisters.";
 
-        var part = Device.GetComponent(ComponentType.Motherboard);
-        if (board.IsWorking)
-            return part.IsMended ? "Take it back to the bench (A), and drag it into its place."
+        // The device on the bench may be a watch, without a motherboard, while an old board is mended here.
+        if (board.IsWorking && _oldBoard is null && Device.GetComponent(ComponentType.Motherboard) is var part)
+            return part.IsMended ? "Take it back to the bench ({move_left}), and drag it into its place."
                 : part.IsCorroded ? "The chips are fine. It only got wet, so brush it at the bench (A, then 6)."
                 : "Every chip on it works. It's something else in the device.";
 
@@ -656,9 +660,9 @@ public partial class BenchView
                     : Session.Workshop.Chips.GetOrdered(chip) > 0 ? $"A new {chip} chip comes with the mail tomorrow. The board can wait here."
                     : $"No {chip} chip left. Order one at a computer, under Chips.";
             if (spot is { IsNew: true, IsFastened: false })
-                return spot.IsLoose ? "Is the dot on the chip by the white mark? Click the chip to turn it, then solder (1)."
+                return spot.IsLoose ? "Is the dot on the chip by the white mark? Click the chip to turn it, then solder ({tool_1})."
                     : HoldsIron ? "Hold it on each leg, and let go when the solder shines."
-                    : $"Take the iron (1), and solder all the legs of the {chip} chip.";
+                    : $"Take the iron ({{tool_1}}), and solder all the legs of the {chip} chip.";
             if (spot.IsLoose)
                 return $"Drag the old {chip} chip off the board.";
             if (!spot.IsFastened)
@@ -667,11 +671,11 @@ public partial class BenchView
 
         if (_badChip is { } bad)
             return HoldsIron ? $"Hold it on a leg of the {bad} chip, and let go when the solder shines."
-                : $"The {bad} chip shows too little. Take the iron (1) and melt its legs loose.";
+                : $"The {bad} chip shows too little. Take the iron ({{tool_1}}) and melt its legs loose.";
 
         return HoldsProbe ? "Hold the probe on a chip, and compare with the number on the board."
-            : board.LooksBurnt ? "Something has burnt here. Measure it to be sure (4)."
-            : "Which chip is bad? Take the meter (4) and measure them.";
+            : board.LooksBurnt ? "Something has burnt here. Measure it to be sure ({tool_4})."
+            : "Which chip is bad? Take the meter ({tool_4}) and measure them.";
     }
 
     // --- Drawing ---
@@ -738,24 +742,49 @@ public partial class BenchView
             on.DrawSetTransform(Vector2.Zero);
     }
 
-    /// <summary>The board glows around a chip that has been heated for long, first red and then orange.</summary>
+    // How far the heat reaches over the board: from a chip that is hot all over, and from the tip of the iron.
+    private const float ChipHeatReach = 34;
+    private const float IronHeatReach = 58;
+
+    // Which pixels of 4 x 4 are filled first. That makes a soft edge out of whole pixels.
+    private static readonly int[] Dither = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+    /// <summary>
+    /// The board itself glows below the legs. It starts under the iron and spreads, and it stays around a chip that has been heated a lot.
+    /// Yellow all the way around means that the whole board needs a rest.
+    /// </summary>
     private void DrawGlow(BoardChip chip)
     {
-        var heat = _board!.GetHeat(chip, _heatedLeg?.Chip == chip ? _heatedFor : 0);
-        if (heat < 0.25f)
+        var isHeated = _heatedLeg?.Chip == chip;
+        var heat = Mathf.Min(1, _board!.GetHeat(chip, isHeated ? _heatedFor : 0) / BoardRepair.HotBoard);
+        var melted = isHeated ? Mathf.Min(1, _heatedFor / BoardRepair.SecondsToMelt(_heatedLeg!.Value.Leg)) : 0;
+        if (heat < 0.08f && melted < 0.05f)
             return;
 
-        var isHot = heat > BoardRepair.HotBoard;
-        var color = isHot ? new Color("#ff9a3c") : new Color("#c8483c");
-        var strength = Mathf.Min(1, heat) * (isHot ? 0.75f + 0.25f * Mathf.Sin(Seconds * 12) : 0.7f);
-        for (var ring = 0; ring < 7; ring++)
-        {
-            var rect = ChipRect(chip).Grow(8 + ring * 5);
-            var length = (rect.Size.X + rect.Size.Y) * 2;
-            for (var along = 0f; along < length; along += Dot * 3)
-                if (((int)(along / (Dot * 3)) + ring) % 2 == 0)
-                    DrawDot(PointOnEdge(rect, along), color with { A = strength * (1 - ring / 7f) }, Dot * 2);
-        }
+        var body = ChipRect(chip);
+        var iron = isHeated ? LegRect(chip, _heatedLeg!.Value.Leg).GetCenter() : body.GetCenter();
+        var area = body.Grow(IronHeatReach);
+        var pulse = 1 + 0.04f * Mathf.Sin(Seconds * 5);
+        for (var y = 0; y < area.Size.Y / Dot; y++)
+            for (var x = 0; x < area.Size.X / Dot; x++)
+            {
+                var at = area.Position + new Vector2(x, y) * Dot;
+                var fromChip = at.DistanceTo(at.Clamp(body.Position, body.End));
+                var warmth = Mathf.Max(
+                    heat * pulse * (1 - fromChip / ChipHeatReach),
+                    melted * pulse * (1 - at.DistanceTo(iron) / (IronHeatReach * (0.4f + 0.6f * melted))));
+                if (warmth <= 0.04f || !IsOnBoard(at - _boardCorner))
+                    continue;
+
+                // From red to yellow: the colder colours look like dirt on a green board. Between two of them, some of the pixels already have the next one.
+                var threshold = Dither[y % 4 * 4 + x % 4] / 16f;
+                if (warmth > threshold * 0.12f)
+                    DrawDot(at, WarmthColors[Mathf.Clamp((int)(1.4f + warmth * 2.8f + threshold), 2, WarmthColors.Length - 1)] with { A = 0.15f + 0.7f * Mathf.Min(1, warmth) });
+            }
+
+        if (heat > 0.7f)
+            for (var i = 0; i < 4; i++)
+                DrawSteam(new Vector2(body.Position.X + body.Size.X * (i + 0.5f) / 4, body.Position.Y - 12), i * 5);
     }
 
     private static readonly string[] WholeBoard = [" # # # # ", "ggggggggg", "gkkgggggg", "gkkggyyyg", "ggggggggg", "gyyygkkgg", "gggggkkgg", "ggggggggg", " # # # # "];

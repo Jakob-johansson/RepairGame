@@ -87,6 +87,6 @@ public partial class YearEndPanel : PanelContainer
         Session.Sounds.Play("talk");
         _title.Text = _pages[_page].Title;
         _text.Text = _pages[_page].Text;
-        _next.Text = _page == _pages.Count - 1 ? "Close (E)" : $"Next (E)  {_page + 1}/{_pages.Count}";
+        Keys.Write(_next, _page == _pages.Count - 1 ? "Close ({interact})" : $"Next ({{interact}})  {_page + 1}/{_pages.Count}");
     }
 }

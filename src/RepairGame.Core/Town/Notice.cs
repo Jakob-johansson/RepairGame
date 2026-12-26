@@ -7,10 +7,16 @@ public record Notice(string Title, string Text);
 
 public static class NoticeBoard
 {
+    private static readonly Notice Cats =
+        new("The cats by the lake", "They're called Golfen and Balder. They belong to nobody, and think everybody belongs to them.");
+
+    private static readonly Notice CatsAtHome =
+        new("The cats by the lake", "Has anybody seen Golfen and Balder? The ducks say that they have moved. The ducks are relieved.");
+
     private static readonly Notice[] Everyday =
     [
         new("The cafe", "Open mornings and evenings. Ask Emelie for a thermos. A queue with coffee is a happy queue."),
-        new("The cats by the lake", "They're called Golfen and Balder. They belong to nobody, and think everybody belongs to them."),
+        Cats,
         new("Quiz night", "Every Friday evening at the bar. Three right wins 300 kr. No phones on the table."),
         new("The park", "The path along the lake is open. Please stop throwing phones in the fountain."),
         new("Flea market", "Every Saturday on the market square, at the end of the road. Bring cash and low expectations."),
@@ -18,7 +24,11 @@ public static class NoticeBoard
     ];
 
     /// <summary>What's on the board today: Sune's ad, and two notes that change from day to day. FixItFast covers one of them when they have something to shout.</summary>
-    public static IReadOnlyList<Notice> ForDay(int dayNumber) =>
+    /// <param name="areCatsHome">Both cats live with the player now, so nobody sees them by the lake.</param>
+    public static IReadOnlyList<Notice> ForDay(int dayNumber, bool areCatsHome = false) =>
+        NotesOn(dayNumber).Select(n => areCatsHome && n == Cats ? CatsAtHome : n).ToList();
+
+    private static IEnumerable<Notice> NotesOn(int dayNumber) =>
     [
         new("Sune's Umbrellas", $"Open {SuneShop.DescribeOpenDays()}, evenings only. No refunds. No questions."),
         FixItFast.IsBuilding(dayNumber)

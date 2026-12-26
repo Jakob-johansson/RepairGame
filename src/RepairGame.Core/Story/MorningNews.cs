@@ -32,6 +32,8 @@ public record NewsItem(NewsKind Kind, string Text);
 /// <summary>The first thing the player reads in the morning: the most important news, then deliveries and bookings.</summary>
 public static class MorningNews
 {
+    public const string FleaMarketNews = "The flea market is open on the square, until you open the shop and again tonight.";
+
     private const int MostParts = 3;
     private const int MostNames = 4;
 
@@ -60,6 +62,7 @@ public static class MorningNews
         Add(NewsKind.Headline, headline);
         Add(NewsKind.Town, built);
         Add(NewsKind.Town, town);
+        Add(NewsKind.Town, FleaMarket.IsOpen(day) && day.DayNumber > MarketDistrict.OpensOnDay ? FleaMarketNews : null);
         Add(NewsKind.NewModel, release);
         Add(NewsKind.Upgrade, upgrades);
         Add(NewsKind.Surprise, surprise);
@@ -108,7 +111,7 @@ public static class MorningNews
     private static string? FindHeadline(WorkDay day, Workshop workshop, IReadOnlySet<string> seen) =>
         LongTable.IsPlannedFor(workshop, day.DayNumber, seen) ? "Tonight is the night. After closing, people are coming to the shop."
         : day.DayNumber == UsedAdGenerator.FirstDay ? "Rummage is open to everybody now: ads for used phones, on the computer. Read them all the way through."
-        : day.DayNumber == MarketDistrict.OpensOnDay ? "The road to the market square is open."
+        : day.DayNumber == MarketDistrict.OpensOnDay ? "The road to the market square is open, and it's flea market day. It's there until you open the shop, and again tonight."
         : day.DayNumber == FixItFast.BuildsFromDay ? "Somebody is hammering at the end of the street."
         : day.DayNumber == FixItFast.OpensOnDay ? "A trumpet woke you up. FixItFast opens today, at the end of the street."
         : Seasons.Announce(day.DayNumber) is { } season ? season

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0pt881utp1id"
-path="res://.godot/imported/test_tv.png-39bd78a2daecec60867c433d5654a6c2.ctex"
+uid="uid://dbfgxokovns1h"
+path="res://.godot/imported/watch_screen.png-682889e754a02d03e4e9367fb35271e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/devices/test_tv.png"
-dest_files=["res://.godot/imported/test_tv.png-39bd78a2daecec60867c433d5654a6c2.ctex"]
+source_file="res://assets/sprites/devices/pomelo-wink/watch_screen.png"
+dest_files=["res://.godot/imported/watch_screen.png-682889e754a02d03e4e9367fb35271e5.ctex"]
 
 [params]
 

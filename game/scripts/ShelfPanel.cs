@@ -56,7 +56,7 @@ public partial class ShelfPanel : PanelContainer
         {
             var tab = new Button
             {
-                Text = $" {kind}s",
+                Text = " " + kind.Plural(),
                 Icon = UiIcons.For(offered.First(m => m.Category == kind)),
                 Disabled = kind == _kind && !_showsOwn,
                 FocusMode = FocusModeEnum.None
@@ -193,7 +193,7 @@ public partial class ShelfPanel : PanelContainer
         }
 
         var inWindow = _workshop.OwnPhones.Count(p => p.IsInWindow);
-        _phones.AddChild(Skins.CreateText($"In the window: {inWindow} of {_workshop.WindowSpots} places. What should they cost?", new Color("#8a7458")));
+        _phones.AddChild(Skins.CreateText($"For sale: {inWindow} of {_workshop.WindowSpots} places. What should they cost?", new Color("#8a7458")));
 
         // Broken ones are only counted, so the list never grows taller than the screen.
         foreach (var phone in _workshop.OwnPhones.Where(p => !p.IsInWindow && p.Device.IsWorking).Take(4))

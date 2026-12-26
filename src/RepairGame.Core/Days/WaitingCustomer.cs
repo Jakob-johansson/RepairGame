@@ -12,7 +12,7 @@ public class WaitingCustomer
     public DroppedOffJob? Pickup { get; }
     public bool IsPickup => Pickup is not null;
 
-    /// <summary>The phone in the window that this customer wants to buy, or null.</summary>
+    /// <summary>The device for sale that this customer wants to buy, or null.</summary>
     public OwnPhone? Purchase { get; }
     public bool IsBuying => Purchase is not null;
 
@@ -39,9 +39,9 @@ public class WaitingCustomer
         Pickup = pickup;
     }
 
-    /// <summary>A customer who wants to buy a phone from the window.</summary>
+    /// <summary>A customer who wants to buy something that is for sale.</summary>
     public WaitingCustomer(string name, OwnPhone purchase, int arrivedAt, int patience)
-        : this(new RepairJob(name, "I'd like the phone in the window.", purchase.Device, purchase.SalePrice), arrivedAt, patience)
+        : this(new RepairJob(name, purchase.Device.Model.StandsInWindow ? "I'd like the one in the window." : "I'd like the one in the display case.", purchase.Device, purchase.SalePrice), arrivedAt, patience)
     {
         Purchase = purchase;
     }

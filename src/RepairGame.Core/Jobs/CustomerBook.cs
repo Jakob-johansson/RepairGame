@@ -15,7 +15,8 @@ public enum VisitEnd
 
 /// <param name="HappyVisits">How many times they have left with a smile.</param>
 /// <param name="Part">What was wrong the last time, or null when it wasn't about a part.</param>
-public record CustomerCard(string Name, int HappyVisits, int LastDay, string ModelId, ComponentType? Part, VisitEnd LastEnd)
+/// <param name="IsHonest">Once told the truth and was not laughed at. Since then there are no more stories.</param>
+public record CustomerCard(string Name, int HappyVisits, int LastDay, string ModelId, ComponentType? Part, VisitEnd LastEnd, bool IsHonest = false)
 {
     public bool IsRegular => HappyVisits >= CustomerBook.VisitsToBeRegular;
 }
@@ -46,7 +47,16 @@ public class CustomerBook
         var isHappy = end is VisitEnd.Repaired or VisitEnd.CleanJob or VisitEnd.Helped;
         _cards[job.CustomerName] = new CustomerCard(
             job.CustomerName, (Find(job.CustomerName)?.HappyVisits ?? 0) + (isHappy ? 1 : 0),
-            day, job.Device.Model.Id, job.FirstFault, end);
+            day, job.Device.Model.Id, job.FirstFault, end, IsHonest(job.CustomerName));
+    }
+
+    public bool IsHonest(string name) => Find(name) is { IsHonest: true };
+
+    /// <summary>After <see cref="Record"/>, for somebody who was relieved to talk about it.</summary>
+    internal void RecordHonesty(string name)
+    {
+        if (Find(name) is { } card)
+            _cards[name] = card with { IsHonest = true };
     }
 
     internal void Restore(CustomerCard card) => _cards[card.Name] = card;
@@ -77,6 +87,7 @@ public class CustomerBook
             VisitEnd.GaveUp => "I couldn't wait last time. Today I have more time.",
             VisitEnd.Helped => "I haven't pressed anything red since last time. Almost.",
             _ when job.IsRescue => "I know, I know. I should have come to you first.",
+            _ when card.IsHonest && !card.IsRegular => "I'll tell you the truth right away this time.",
             _ when card.IsRegular => "Me again! I don't even look at other shops." + (isOther ? $" The {model} says hello." : ""),
             _ when isSameModelAgain => $"The {model} you fixed still works! This is my other one.",
             VisitEnd.CleanJob when isOther => $"You found the fault in my {model} at once. Now it's this one.",

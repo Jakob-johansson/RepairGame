@@ -24,7 +24,9 @@ public class PhoneOfferGenerator
         [ComponentType.Stick] = 35,
         [ComponentType.CartridgeSlot] = 25,
         [ComponentType.DiscDrive] = 30,
-        [ComponentType.PowerSupply] = 30
+        [ComponentType.PowerSupply] = 30,
+        [ComponentType.Crown] = 25,
+        [ComponentType.Sensor] = 25
     };
 
     // Some clues fit more than one fault. That is the gamble.

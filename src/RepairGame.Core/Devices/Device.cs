@@ -37,7 +37,7 @@ public class Device
             isDirty: type == faultyComponent && fault == FaultType.Dirty,
             isCorroded: type == faultyComponent && fault == FaultType.Corroded)
         {
-            Need = type == faultyComponent && fault is (FaultType.OffCentre or FaultType.DryPaste or FaultType.StuckDisc) ? fault : null
+            Need = type == faultyComponent && fault is not (FaultType.Broken or FaultType.Dirty or FaultType.Corroded) ? fault : null
         });
 
         return new Device(model, components);

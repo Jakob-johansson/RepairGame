@@ -45,12 +45,15 @@ public partial class GameHud: CanvasLayer
         _stars = new StarRating();
         header.AddChild(_stars);
 
-        _phoneButton = new Button { Text = "Phone (Tab)", FocusMode = Control.FocusModeEnum.None };
+        _phoneButton = new Button { FocusMode = Control.FocusModeEnum.None };
         _phoneButton.Pressed += () => GameSession.Instance.OpenPhone();
+        Keys.Write(_phoneButton, IsAtBench ? "Phone" : "Phone ({phone})");
         header.AddChild(_phoneButton);
 
         // Straight on the floor, so it's part of the picture and not one more notice.
-        _controlsLabel = UiFactory.CreateLabel($"{(HasBar ? "W/A/S/D" : "A/D")} to walk     E to interact     Tab for your phone     Esc for the menu");
+        _controlsLabel = UiFactory.CreateLabel();
+        Keys.Write(_controlsLabel, (HasBar ? "{move_up}/{move_left}/{move_down}/{move_right}" : "{move_left}/{move_right}")
+            + " to walk     {interact} to interact     {phone} for your phone     {menu} for the menu");
         _controlsLabel.Position = new Vector2(0, 596);
         _controlsLabel.Size = new Vector2(1152, 32);
         _controlsLabel.HorizontalAlignment = HorizontalAlignment.Center;
@@ -71,7 +74,6 @@ public partial class GameHud: CanvasLayer
         // The bench has two buttons of its own up here, so there is less room for the date.
         var date = $"day {session.DayNumber}, {Calendar.WeekdayOf(session.DayNumber)}";
         _dayLabel.Text = IsAtBench ? $"D{date[1..]}" : $"{Seasons.Of(session.DayNumber)}, {date}";
-        _phoneButton.Text = IsAtBench ? "Phone" : "Phone (Tab)";
         _clockLabel.Text = day.IsClosed || !day.HasOpened
             ? $"{GameTime.Format(day.CurrentTime)} (closed)"
             : GameTime.Format(day.CurrentTime);

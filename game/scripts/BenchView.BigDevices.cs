@@ -5,7 +5,7 @@ using Godot;
 using RepairGame.Core.Devices;
 
 /// <summary>
-/// Tablets and laptops on the mat. They are drawn in code until there is a sprite in assets/sprites/devices/,
+/// Everything that isn't a phone, on the mat. They are drawn in code until there is a sprite in assets/sprites/devices/,
 /// for example "laptop_battery.png" or "tablet_closed.png". All positions are in mat pixels.
 /// </summary>
 public partial class BenchView
@@ -60,12 +60,19 @@ public partial class BenchView
     private static readonly BigLayout LaptopLayout = new("laptop", LaptopBase, LaptopVents, LaptopBase, LaptopParts, new Vector2(8, -34));
 
     private static BigLayout LayoutOf(DeviceModel model) =>
-        model.IsHandheld ? HandheldLayout
+        model.IsWatch ? WatchLayout
+        : model.IsHandheld ? HandheldLayout
         : model.HasPaste ? TvConsoleLayout
         : model.IsScrewed ? LaptopLayout : TabletLayout;
 
     private void DrawBigDevice()
     {
+        if (IsWatch)
+        {
+            DrawWatch();
+            return;
+        }
+
         var layout = LayoutOf(Device.Model);
         var isLaptop = layout == LaptopLayout;
 
@@ -95,6 +102,7 @@ public partial class BenchView
     private void DrawBigPart(string prefix, ComponentType type, BigPart part)
     {
         var name = $"{prefix}_{type.ToString().ToLowerInvariant()}";
+        var isSeenFromInside = IsWatch && type == ComponentType.Screen; // as long as it's in there
         var draw = PartArt(type);
         var assembly = Device.Assembly;
         var component = Device.GetComponent(type);
@@ -102,8 +110,8 @@ public partial class BenchView
         var isInHand = IsInHand(type);
         if (assembly.IsInstalled(type) && !isInHand)
         {
-            var area = AddArt(part.Slot, name, draw);
-            if (type == ComponentType.Screen)
+            var area = AddArt(part.Slot, isSeenFromInside ? $"{name}_inside" : name, draw);
+            if (type == ComponentType.Screen && !isSeenFromInside)
                 AddCracks(area);
             ShowStuckDisc(type, area);
             if (!assembly.IsConnected(type))
@@ -113,8 +121,8 @@ public partial class BenchView
             return;
         }
 
-        // The frame of a console already has holes, and below its fan is the chip.
-        if (Device.Model.Category != DeviceCategory.Console)
+        // The frame of a console or a watch already has holes, and below the fan of a console is the chip.
+        if (Device.Model.Category is DeviceCategory.Tablet or DeviceCategory.Laptop)
             AddArt(part.Slot, $"{prefix}_empty_{type.ToString().ToLowerInvariant()}", (c, w, h) => c.Inset(0, 0, w, h, "#1c1f26"));
 
         if (isInHand)
@@ -217,6 +225,9 @@ public partial class BenchView
             c.Box(0, 0, w, h, "#a09cba").Rect(12, 12, w - 24, h * 0.3f, "#e8c050").Rect(12, h * 0.6f, w - 24, 4, "#2f3338").Rect(12, h * 0.7f, w - 24, 4, "#2f3338"),
         ComponentType.DiscDrive => (c, w, h) =>
             c.Box(0, 0, w, h, "#5c4348").Box(32, 18, w - 64, h - 36, "#b4b0cc").Ellipse(w / 2, h / 2, h * 0.32f, h * 0.32f, new Color("#5a5470")),
+        ComponentType.Crown => (c, w, h) => c.Rect(0, h / 2 - 4, w / 2, 8, "#cfcbe4").Box(w / 2, 2, w / 2, h - 4, "#77719a"),
+        ComponentType.Sensor => (c, w, h) =>
+            c.Ellipse(w / 2, h / 2, w / 2, h / 2, new Color("#77719a")).Ellipse(w / 2, h / 2, w / 4, h / 4, new Color("#2f7258")),
         ComponentType.Fan => (c, w, h) =>
         {
             c.Box(0, 0, w, h, "#5d666f").Ellipse(w / 2, h / 2, w / 2 - 10, h / 2 - 10, new Color("#1c1f26"));

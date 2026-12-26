@@ -1,10 +1,12 @@
 using System;
 using System.Linq;
 using Godot;
+using RepairGame.Core.Accessories;
 using RepairGame.Core.Apps;
 using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Shop;
 
 /// <summary>
 /// A customer's phone, tablet or laptop, held up so the player can tap around in it. Everything on its screen is built again
@@ -156,7 +158,8 @@ public partial class PhoneHelpPanel : Control
         _askButton = UiFactory.CreateMenuButton("Is it better now?", Ask);
         _askButton.Icon = UiIcons.Get("yes");
         content.AddChild(_askButton);
-        var close = UiFactory.CreateMenuButton("Put it down (Esc)", () => Closed?.Invoke());
+        var close = UiFactory.CreateMenuButton("", () => Closed?.Invoke());
+        Keys.Write(close, "Put it down ({cancel})");
         close.ThemeTypeVariation = UiFactory.DangerButton;
         content.AddChild(close);
     }
@@ -331,7 +334,7 @@ public partial class PhoneHelpPanel : Control
     private void ShowNow()
     {
         _wait.Visible = false;
-        _stick.Visible = !Help.HasPhotos || _copyLeft > 0;
+        _stick.Visible = Help.ArePhotosOnStick || _copyLeft > 0;
         UiFactory.Clear(_page);
         _dark.Color = new Color(0, 0, 0, Darkness[Help.Brightness - 1]);
         RefreshCard();
@@ -369,7 +372,7 @@ public partial class PhoneHelpPanel : Control
 
         var icons = Help.Apps.Select(app => (app.Name, Open: (Action)(() => ShowApp(app)), IsSuspect: Spots && Help.IsSuspect(app)))
             .Append(("Photos", ShowPhotos, false))
-            .Append(("Settings", ShowSettings, false))
+            .Append(("Setup", ShowSettings, false))
             .ToList();
 
         for (var i = 0; i < icons.Count; i++)
@@ -456,13 +459,34 @@ public partial class PhoneHelpPanel : Control
     private void ShowPhotos()
     {
         var list = StartPage("Photos", ShowHome);
-        AddLine(list, Help.HasPhotos ? $"4 812 photos, {FormatGb(AppHelp.PhotosGb)}. Mostly cats and food." : "No photos here. They are all on the USB stick.", Ink);
+        AddLine(list, Help.HasPhotos ? $"4 812 photos, {FormatGb(AppHelp.PhotosGb)}."
+            : Help.ArePhotosOnStick ? "No photos here. They are all on the USB stick." : "No photos here. Not one.", Ink);
         AddLine(list, $"In the trash: {FormatGb(Help.TrashGb)}", Faded);
 
         if (Help.TrashGb > 0)
             list.AddChild(CreateButton("Empty the trash", "#5a7fc0", Colors.White, () => Do(Help.EmptyTrash, ShowPhotos, "page")));
-        if (Help.HasPhotos)
-            list.AddChild(CreateButton("Move to a USB stick", "#4a8a6a", Colors.White, () => Tap(SuggestStick)));
+        if (!Help.HasPhotos)
+            return;
+
+        // The button is there without a stick too, so the player sees what could have been done.
+        var sticks = Session.Workshop.Accessories.GetCount(Accessory.UsbStick);
+        var hasAdapter = Session.Workshop.Upgrades.Has(UpgradeType.UsbAdapter);
+        var move = CreateButton("Move to a USB stick", _day.CanMovePhotos ? "#4a8a6a" : "#b9c0d4", _day.CanMovePhotos ? Colors.White : Faded, () => Tap(SuggestStick));
+        move.Disabled = !_day.CanMovePhotos;
+        list.AddChild(move);
+        AddLine(list, !hasAdapter ? "Takes a USB adapter. The builders have one."
+            : sticks == 0 ? "Out of USB sticks. Order more on the computer." : $"USB sticks left: {sticks}", Faded);
+        list.AddChild(CreateButton("Delete photos", "#c8505a", Colors.White, () => Tap(ConfirmDeletePhotos)));
+    }
+
+    // Asking comes first, and the answer says if it's a good idea.
+    private void ConfirmDeletePhotos()
+    {
+        _answerLabel.Text = $"\"{Help.PhotoOpinion}\"";
+        var list = StartPage("Are you sure?", ShowPhotos);
+        AddLine(list, "Delete all 4 812 photos? They can't be brought back.", Ink);
+        list.AddChild(CreateButton("Delete them", "#c8505a", Colors.White, () => Do(Help.DeletePhotos, ShowPhotos, "app_gone")));
+        list.AddChild(CreateButton("Keep them", "#ffffff", Ink, () => Tap(ShowPhotos)));
     }
 
     private void SuggestStick()
@@ -470,7 +494,7 @@ public partial class PhoneHelpPanel : Control
         _answerLabel.Text = "\"On a stick? So I get to keep them all?\"";
         var list = StartPage("USB stick", ShowPhotos);
         AddLine(list, $"Copy 4 812 photos to a USB stick, so they don't fill up the {_shownJob!.Device.Model.Category.ToString().ToLowerInvariant()}?", Ink);
-        AddLine(list, $"Takes {WorkDay.PhotoMinutes} minutes.", Faded);
+        AddLine(list, $"Takes {WorkDay.PhotoMinutes} minutes. The customer pays {AccessoryCatalog.Get(Accessory.UsbStick).Price} kr for the stick.", Faded);
         list.AddChild(CreateButton("Copy them", "#4a8a6a", Colors.White, () => Tap(StartCopying)));
         list.AddChild(CreateButton("Not now", "#ffffff", Ink, () => Tap(ShowPhotos)));
     }
@@ -577,13 +601,13 @@ public partial class PhoneHelpPanel : Control
     {
         var button = new Button { Text = text, FocusMode = FocusModeEnum.None, ClipText = true, CustomMinimumSize = new Vector2(0, 44) };
         var fill = new Color(color);
-        foreach (var (state, shade) in new[] { ("normal", fill), ("hover", fill.Darkened(0.07f)), ("pressed", fill.Darkened(0.18f)) })
+        foreach (var (state, shade) in new[] { ("normal", fill), ("disabled", fill), ("hover", fill.Darkened(0.07f)), ("pressed", fill.Darkened(0.18f)) })
         {
             var box = new StyleBoxFlat { BgColor = shade, ContentMarginLeft = 10, ContentMarginRight = 10 };
             box.SetCornerRadiusAll(4);
             button.AddThemeStyleboxOverride(state, box);
         }
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color" })
             button.AddThemeColorOverride(state, ink);
         button.AddThemeFontSizeOverride("font_size", FontSizeOrNormal);
         button.Pressed += onPressed;

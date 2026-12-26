@@ -1,3 +1,5 @@
+using RepairGame.Core.Jobs;
+
 namespace RepairGame.Core.Shop;
 
 public class Reputation
@@ -36,11 +38,17 @@ public class Reputation
     /// <summary>On top of the bonus for a happy customer. People talk about who did it right.</summary>
     public void RecordRescue() => Change(RescueBonus);
 
+    /// <summary>It works, but they paid for a new part and got one with scratches.</summary>
+    public void RecordUsedPart() => Change(-1);
+
     /// <summary>Things that have nothing to do with money, like the long table or a phone that finds its way home.</summary>
     public void RecordGoodDeed(int bonus) => Change(RequireNonNegative(bonus));
 
     public void RecordTurnedAway() => Change(-TurnedAwayPenalty);
     public void RecordMissedPickup() => Change(-MissedPickupPenalty);
+
+    /// <summary>Somebody who wasn't telling the truth, and didn't like to hear it.</summary>
+    public void RecordOffended() => Change(-WhiteLies.OffendedPenalty);
 
     /// <summary>Something the customer wanted to keep disappeared from their phone.</summary>
     public void RecordLostThings(int damage) => Change(-RequireNonNegative(damage));

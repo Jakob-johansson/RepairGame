@@ -131,7 +131,9 @@ public class ConsoleTests
             var repair = new HandsOnRepair(new RepairJob("Hugo", "", device, 1), _workshop, new Random(seed));
             repair.RemoveCover();
             repair.TakeOut(ComponentType.Fan);
-            return device.GetComponent(ComponentType.Motherboard).IsBroken;
+            var board = device.GetComponent(ComponentType.Motherboard);
+            Assert.Equal(board.IsBroken, board.IsTested); // sparks can't be missed, so the ticket says it too
+            return board.IsBroken;
         });
         Assert.InRange(fried, 15, 45);
     }

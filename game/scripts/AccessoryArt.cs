@@ -40,6 +40,14 @@ public static class AccessoryArt
                 canvas.Blob(18, 30, 8, 8, "#2c2a3a").Rect(14, 26, 4, 2, "#9a94bc").Rect(29, 22, 6, 4, "#ffa04c").Rect(31, 4, 2, 12, "#2c2a3a");
                 canvas.Rect(46, 22, 4, 4, "#e0a848").Rect(46, 34, 4, 4, "#7ad0c0").Rect(40, 28, 4, 4, "#e8e0f0").Rect(52, 28, 4, 4, "#ffa04c");
                 break;
+            case Accessory.Strap:
+                canvas.Box(12, 2, 16, 36, "#c8583e").Rect(16, 6, 2, 28, "#e8a080").Rect(18, 34, 4, 2, "#2c2a3a").Rect(18, 28, 4, 2, "#2c2a3a").Rect(18, 22, 4, 2, "#2c2a3a");
+                canvas.Box(36, 22, 16, 36, "#c8583e").Rect(40, 26, 2, 24, "#e8a080").Box(34, 50, 20, 12, "#e0a848").Rect(38, 54, 12, 4, "#2c2a3a");
+                break;
+            case Accessory.UsbStick:
+                canvas.Box(22, 4, 20, 20, "#c4c1da").Rect(26, 10, 4, 6, "#2c2a3a").Rect(34, 10, 4, 6, "#2c2a3a");
+                canvas.Box(16, 22, 32, 38, "#c8583e").Rect(20, 26, 4, 30, "#e8a080").Rect(28, 32, 12, 14, "#f3e8d6").Rect(30, 36, 8, 2, "#a08878").Rect(30, 40, 6, 2, "#a08878").Rect(30, 52, 6, 4, "#8df0a8");
+                break;
         }
     }
 
@@ -70,6 +78,9 @@ public static class AccessoryArt
             case Accessory.Controller:
                 canvas.Box(x, y - 10, 6, 10, "#8a4640").Box(x + 12, y - 10, 6, 10, "#8a4640").Box(x, y - 16, 18, 12, "#a85a50")
                     .Rect(x + 4, y - 12, 4, 4, "#2c2a3a").Rect(x + 12, y - 12, 2, 4, "#ffc870").Rect(x + 8, y - 22, 2, 6, "#2c2a3a");
+                break;
+            case Accessory.Strap:
+                canvas.Box(x + 1, y - 24, 6, 24, "#c8583e").Box(x + 9, y - 20, 6, 20, "#c8583e").Rect(x + 3, y - 20, 2, 2, "#2c2a3a").Rect(x + 3, y - 16, 2, 2, "#2c2a3a").Rect(x + 9, y - 22, 6, 4, "#e0a848");
                 break;
         }
     }

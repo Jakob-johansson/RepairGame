@@ -43,7 +43,9 @@ public class UsedAdGenerator(Random random)
         [ComponentType.Stick] = ["Everybody in the game runs to the left. All the time.", "The stick is worn down. We played a lot that winter."],
         [ComponentType.CartridgeSlot] = ["It can't find the game. The game is right there.", "The slot is loose. You can shake the game in, sometimes."],
         [ComponentType.DiscDrive] = ["It takes the disc, thinks for a while and gives it back.", "The drive has started to growl. At me, I think."],
-        [ComponentType.PowerSupply] = ["Lightning, one evening in July. It hasn't said a word since.", "There was a pop, and then a smell. Now there's nothing."]
+        [ComponentType.PowerSupply] = ["Lightning, one evening in July. It hasn't said a word since.", "There was a pop, and then a smell. Now there's nothing."],
+        [ComponentType.Crown] = ["The wheel on the side turns and turns, and nobody at home notices.", "The little wheel fell off in the garden. I have it in a jar."],
+        [ComponentType.Sensor] = ["It can't find my pulse. My doctor can.", "It counts steps when I sit still, and none when I walk."]
     };
 
     private static readonly string[] HonestTitles = ["{m}, needs repair", "{m} for somebody handy", "{m}, broken", "{m}, sold as it is", "Broken {m}, cheap"];

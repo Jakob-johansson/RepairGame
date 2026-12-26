@@ -50,20 +50,33 @@ public partial class Workshop
             ScrapParts++;
     }
 
-    /// <summary>Swaps the part for a new one from the shelf.</summary>
+    /// <summary>Swaps the part for a new one from the shelf, or for one from the box of used parts.</summary>
+    /// <param name="isDead">Only for used parts: this one doesn't work either.</param>
     /// <returns>What happened to the old one.</returns>
-    public OldPart ReplaceComponent(RepairJob job, ComponentType type)
+    public OldPart ReplaceComponent(RepairJob job, ComponentType type, bool isUsed = false, bool isDead = false)
     {
-        if (job.Device.GetComponent(type).IsReplaced)
+        var component = job.Device.GetComponent(type);
+        if (component.IsReplaced)
             throw new InvalidOperationException($"{type} has already been replaced.");
 
-        Inventory.Take(PartKey.For(job.Device.Model, type));
-
-        // Swapping a part that worked teaches nobody anything.
-        if (job.Device.GetComponent(type).IsBroken)
-            LearnFrom(type);
+        var part = PartKey.For(job.Device.Model, type);
+        if (isUsed)
+            Inventory.TakeUsed(part);
         else
+            Inventory.Take(part);
+
+        // Swapping a part that worked teaches nobody anything, and neither does a second try with the same one.
+        if (!component.IsBroken)
             job.WastedParts++;
+        else if (!component.IsUsed)
+            LearnFrom(type);
+
+        if (isUsed)
+        {
+            component.ReplaceWithUsed(isDead);
+            ScrapParts++;
+            return OldPart.Scrap;
+        }
 
         var oldBoard = type == ComponentType.Motherboard ? new OldBoard(job.Device.Model, BoardRepair.GetBoard(job)) : null;
         job.Device.ReplaceComponent(type);

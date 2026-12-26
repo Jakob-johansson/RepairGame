@@ -65,7 +65,7 @@ public partial class NoticePanel : PanelContainer
         foreach (var column in _columns)
             UiFactory.Clear(column);
 
-        var notices = NoticeBoard.ForDay(dayNumber).ToList();
+        var notices = NoticeBoard.ForDay(dayNumber, GameSession.Instance.Workshop is { Golfen.HasMovedIn: true, Balder.HasMovedIn: true }).ToList();
 
         // The big order needs a lot of space, so two of the others have to go.
         if (CreateOrder(dayNumber) is { } order)

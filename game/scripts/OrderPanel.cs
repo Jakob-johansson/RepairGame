@@ -26,7 +26,7 @@ public partial class OrderPanel : Control
     /// <summary>The computer in the flat, where things for the flat can be bought too.</summary>
     public bool IsAtHome { get; init; }
 
-    private enum Page { Parts, Accessories, Chips, Used, Cart, Calendar, Bookings, Builders, Home }
+    private enum Page { Parts, Accessories, Chips, Used, Cart, Calendar, Bookings, Builders, Decor, Home }
 
     /// <param name="Accent">The colour of the header and the buttons.</param>
     private sealed record Site(string Address, string Name, string Slogan, string Accent, string Background);
@@ -71,6 +71,7 @@ public partial class OrderPanel : Control
         Page.Used => new("www.rummage.market" + (_openAd is null ? "/devices" : $"/ad-by-{_openAd.Seller.ToLowerInvariant().Replace(' ', '-')}"), "Rummage", "Everybody sells. Nobody checks.", "#b0522f", "#faf3ec"),
         Page.Calendar => new("my.calendar/week", "My week", "Nobody is promised anything on a day off.", "#b0483e", "#f8f1ee"),
         Page.Builders => new("www.hammerandson.build/your-shop", "Hammer & Son", "We start at once, and sing while we work.", "#a8642a", "#f8f2e8"),
+        Page.Decor => new("www.hammerandson.build/paint-and-posters", "Hammer & Son", "Hold the mouse over something, and see it on your wall.", "#a8642a", "#f8f2e8"),
         Page.Home => new("www.nestling.shop", "Nestling", "Things for the flat. None of them earn any money.", "#3f7f52", "#f0f5ec"),
         _ => new("our-shop.book/requests", "Our shop", $"They say what's wrong first. At most {BookingCalendar.MaxPerDay} a day.", "#6a4fb0", "#f3f0fa")
     };
@@ -239,6 +240,7 @@ public partial class OrderPanel : Control
             case Page.Cart: ShowCart(); break;
             case Page.Calendar: ShowCalendar(); break;
             case Page.Builders: ShowUpgrades(); break;
+            case Page.Decor: ShowDecor(); break;
             case Page.Home: ShowFurniture(); break;
             case Page.Bookings: ShowBookings(); break;
         }
@@ -255,6 +257,7 @@ public partial class OrderPanel : Control
             AddTab(Page.Used, "Used");
         AddTab(Page.Calendar, "Calendar");
         AddTab(Page.Builders, "Builders");
+        AddTab(Page.Decor, "Decor");
         if (IsAtHome)
             AddTab(Page.Home, "Home");
 
@@ -291,7 +294,7 @@ public partial class OrderPanel : Control
         foreach (var kind in offered.Select(m => m.Category).Distinct())
         {
             var first = offered.First(m => m.Category == kind);
-            var button = CreateButton($" {kind}s", () =>
+            var button = CreateButton(" " + kind.Plural(), () =>
             {
                 _selectedModel = first;
                 Refresh();
@@ -332,11 +335,19 @@ public partial class OrderPanel : Control
         picture.CustomMinimumSize = new Vector2(64, 64);
 
         var (card, buttons) = CreateProduct(picture, UiFactory.ShortName(part.Component),
-            $"In stock: {workshop.Inventory.GetCount(part)}", workshop.GetOrdered(part));
+            workshop.Inventory.GetUsedCount(part) is > 0 and var used ? $"Stock: {workshop.Inventory.GetCount(part)} +{used} used" : $"In stock: {workshop.Inventory.GetCount(part)}", workshop.GetOrdered(part));
 
         if (IsDealer)
         {
-            AddBuyButton(buttons, $"Buy ({workshop.GetDealerPrice(part)} kr)", _day!.CanBuyFromDealer(part), () => OnDealerPressed(part));
+            var hasUsed = _day!.UsedParts.Contains(part);
+            AddBuyButton(buttons, hasUsed ? $"New {workshop.GetDealerPrice(part)} kr" : $"Buy ({workshop.GetDealerPrice(part)} kr)", _day.CanBuyFromDealer(part), () => OnDealerPressed(part));
+            if (hasUsed)
+                AddBuyButton(buttons, $"Used {workshop.GetUsedPrice(part)} kr", _day.CanBuyUsed(part), () =>
+                {
+                    _day.BuyUsed(part);
+                    OrderPlaced?.Invoke($"One used {part.DisplayName}. \"Four of five work. Measure it!\" says Nilla.");
+                    Refresh();
+                });
             return card;
         }
 
@@ -350,7 +361,7 @@ public partial class OrderPanel : Control
     {
         var shelf = _workshop!.Accessories;
         var grid = AddGrid();
-        foreach (var accessory in AccessoryCatalog.All)
+        foreach (var accessory in AccessoryCatalog.All.Where(a => _workshop!.Sells(a.Type)))
         {
             var picture = new Control { CustomMinimumSize = new Vector2(64, 64) };
             var canvas = new PixelCanvas();
@@ -473,7 +484,7 @@ public partial class OrderPanel : Control
     private Button CreateNotesButton()
     {
         var count = _workshop!.Notes.Parts.Values.Sum();
-        var button = CreateButton(count > 0 ? $"Order everything in your notes: {count} part(s), {_day!.NotedPartsCost} kr" : "No parts in your notes (N)", () =>
+        var button = CreateButton(count > 0 ? $"Order everything in your notes: {count} part(s), {_day!.NotedPartsCost} kr" : Keys.Fill("No parts in your notes ({notes})"), () =>
         {
             _day!.OrderNotedParts();
             OrderPlaced?.Invoke($"Ordered {count} part(s) from your notes. They arrive tomorrow.");

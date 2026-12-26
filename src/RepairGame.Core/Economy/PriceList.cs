@@ -33,7 +33,9 @@ public class PriceList
             [ComponentType.Stick] = (70, 349),
             [ComponentType.CartridgeSlot] = (90, 379),
             [ComponentType.DiscDrive] = (280, 699),
-            [ComponentType.PowerSupply] = (190, 529)
+            [ComponentType.PowerSupply] = (190, 529),
+            [ComponentType.Crown] = (60, 329),
+            [ComponentType.Sensor] = (160, 449)
         },
         new()
         {

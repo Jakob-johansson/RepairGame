@@ -27,6 +27,7 @@ public partial class GameSession : Node
     private int _lastBalance;
 
     public SoundPlayer Sounds { get; } = new();
+    private readonly MusicPlayer _music = new();
     public NotesPanel Notes { get; } = new();
     private readonly PhonePanel _phone = new();
     private readonly NoticeStack _notices = new();
@@ -128,18 +129,21 @@ public partial class GameSession : Node
             GuessChance = 0.4,
             AppHelpChance = 0.2,
             SeasonalChance = 0.3,
-            MoistureChance = 0.1
+            MoistureChance = 0.1,
+            WhiteLieChance = 0.35
         };
         Dialogues = LoadData(DialoguePath, DialogueLibrary.FromJson, new DialogueLibrary([]));
         Journal = LoadData<IReadOnlyList<JournalPage>>(JournalPath, JournalPage.ListFromJson, []);
 
         BuildFade();
         AddChild(Sounds);
+        AddChild(_music);
         AddChild(_notices);
         AddChild(_caption);
         AddChild(Notes);
         AddChild(_phone);
         AddChild(_menu);
+        AddChild(new Gamepad());
 
         // The game is loaded before the title screen, which shows the day. Any scene can also be started on its own from Godot.
         LoadLastNight();
@@ -149,16 +153,18 @@ public partial class GameSession : Node
     {
         if (what == NotificationWMCloseRequest)
             Quit();
+        else if (what == NotificationApplicationFocusOut)
+            LeaveWindow();
+        else if (what == NotificationApplicationFocusIn)
+            GameSettings.SetAway(false);
     }
 
-    // Godot moves between buttons with Tab, so the phone has to take the key before them.
-    public override void _Input(InputEvent @event)
+    /// <summary>The player went to another program. The menu is only needed while the clock is going.</summary>
+    private void LeaveWindow()
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false, AltPressed: false, Keycode: Key.Tab } || GetTree().Paused || !CanTakeOutPhone)
-            return;
-
-        OpenPhone();
-        GetViewport().SetInputAsHandled();
+        GameSettings.SetAway(true);
+        if (GameSettings.PausesWhenAway && IsClockRunning && Day.HasOpened && !GetTree().Paused)
+            _menu.Open();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -167,7 +173,9 @@ public partial class GameSession : Node
             (GetTree().CurrentScene as TitleView)?.RefreshSettings();
         else if (@event.IsActionPressed("cancel") && !IsAtTitle && !IsTransitioning)
             _menu.Open();
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.N })
+        else if (@event.IsActionPressed("phone"))
+            OpenPhone();
+        else if (@event.IsActionPressed("notes"))
             OpenNotes();
         else
             return;
@@ -225,7 +233,7 @@ public partial class GameSession : Node
                 _notices.Add($"Goal: {goal}", new Color("#ffc870"), isHint: true);
         }
 
-        if (goal is null && _hints.TryShow(hint, DayNumber))
+        if (goal is null && GameSettings.ShowsTips && _hints.TryShow(hint, DayNumber))
             _notices.Add(hint, new Color("#c8c0ea"), isHint: true);
     }
 
@@ -239,15 +247,12 @@ public partial class GameSession : Node
         Notes.Open(job?.Device.Model);
     }
 
-    /// <summary>The keys that work everywhere: F11 and M.</summary>
+    /// <summary>The keys that work everywhere: sound and full screen.</summary>
     public bool TryShortcut(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
-            return false;
-
-        if (key.Keycode == Key.M)
+        if (@event.IsActionPressed("mute"))
             SwitchSound();
-        else if (key.Keycode == Key.F11)
+        else if (@event.IsActionPressed("fullscreen"))
             GameSettings.SetFullscreen(!GameSettings.IsFullscreen);
         else
             return false;
@@ -261,7 +266,7 @@ public partial class GameSession : Node
     private void SwitchSound()
     {
         GameSettings.SetMuted(!GameSettings.IsMuted);
-        Say(GameSettings.IsMuted ? "Sound off. Press M to turn it on again." : "Sound on.");
+        Say(GameSettings.IsMuted ? Keys.Fill("Sound off. Press {mute} to turn it on again.") : "Sound on.");
     }
 
     // One place that hears all money, so a new way to earn or spend never needs its own sound.
@@ -274,19 +279,22 @@ public partial class GameSession : Node
         _lastBalance = balance;
     }
 
+    private bool IsClockRunning => !Day.IsOver && !IsAtTitle && !IsTransitioning && !IsClockPaused;
+
     public override void _Process(double delta)
     {
         PlayMoneySound();
+        _music.Update(GetTree().CurrentScene, Day.IsOver, (float)delta);
         Sounds.SetRain(Weather.IsRainy(DayNumber), GetTree().CurrentScene is StreetView or ParkView);
 
-        if (Day.IsOver || IsAtTitle || IsTransitioning || IsClockPaused)
+        if (!IsClockRunning)
             return;
 
         var speed = OS.IsDebugBuild() && Input.IsActionPressed("fast_forward")
             ? GameMinutesPerSecond * 20
             : GameMinutesPerSecond;
 
-        _minuteAccumulator += (float)delta * speed;
+        _minuteAccumulator += (float)delta * speed * GameSettings.DayFactor;
         var minutes = (int)_minuteAccumulator;
 
         if (minutes > 0)
@@ -294,11 +302,28 @@ public partial class GameSession : Node
             _minuteAccumulator -= minutes;
             var wasClosed = Day.IsClosed;
             var hadLateAd = Day.LateAd is not null;
+            var wereHere = Day.Queue.ToHashSet();
             Day.Advance(minutes);
+            if (Day.Queue.Any(customer => !wereHere.Contains(customer)))
+                RingDoorBell();
             if (Day.LateAd is { } ad && !hadLateAd)
                 AnnounceFind(ad);
             if (Day.IsClosed && !wasClosed)
                 AnnounceClosing();
+        }
+    }
+
+    // In the shop the bell rings when the player sees the door open, see ShopView. Everywhere else in the house this is how they know.
+    private void RingDoorBell()
+    {
+        switch (GetTree().CurrentScene)
+        {
+            case BenchView:
+                Sounds.Play("shop_door");
+                break;
+            case StorageView or ApartmentView:
+                Sounds.Play("shop_door", -8); // through a wall
+                break;
         }
     }
 

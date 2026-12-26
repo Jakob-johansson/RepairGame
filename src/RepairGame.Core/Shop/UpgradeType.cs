@@ -19,5 +19,7 @@ public enum UpgradeType
     YouthTools,
     YouthDoors,
     ConsoleCorner,
-    SecondBench
+    SecondBench,
+    WatchKit,
+    UsbAdapter
 }

@@ -1,3 +1,4 @@
+using RepairGame.Core.Accessories;
 using RepairGame.Core.Apps;
 using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
@@ -29,6 +30,12 @@ public class AppHelpTests
         day.OpenShop(new RepairJob("Bengt", "It's so slow.", Device.CreateWorking(DeviceCatalog.PomeloX), 100, appHelp: help));
         day.AcceptQuickFix();
         return day;
+    }
+
+    private void BuyAdapter()
+    {
+        _workshop.Upgrades.Add(UpgradeType.UsbAdapter);
+        _workshop.Accessories.AddStarterSticks();
     }
 
     [Fact]
@@ -136,16 +143,21 @@ public class AppHelpTests
     [Fact]
     public void MovingThePhotos_SolvesAFullPhone_ButTakesTime()
     {
+        BuyAdapter();
         var help = Generator(1).CreateFullPhone();
         var day = CreateDayWith(help);
         var reputation = _workshop.Reputation.Value;
         var time = day.CurrentTime;
+        var money = _workshop.Wallet.Balance;
 
         Assert.False(day.MovePhotos().IsMistake);
 
         Assert.True(help.IsSolved);
         Assert.Equal(0, help.Damage);
+        Assert.True(help.ArePhotosOnStick);
         Assert.Equal(time + WorkDay.PhotoMinutes, day.CurrentTime);
+        Assert.Equal(AccessoryShelf.StarterSticks - 1, _workshop.Accessories.GetCount(Accessory.UsbStick));
+        Assert.Equal(money + AccessoryCatalog.Get(Accessory.UsbStick).Price, _workshop.Wallet.Balance);
         Assert.Throws<InvalidOperationException>(() => day.MovePhotos());
 
         day.AskAboutApps();
@@ -156,10 +168,67 @@ public class AppHelpTests
     [Fact]
     public void PhotosOnAStick_DontFixAStuckApp()
     {
+        BuyAdapter();
         var help = Generator(1).CreateStuckApp();
         CreateDayWith(help).MovePhotos();
 
         Assert.False(help.IsSolved);
+    }
+
+    [Fact]
+    public void MovingPhotos_TakesBothTheAdapterAndAStick()
+    {
+        var day = CreateDayWith(Generator(1).CreateFullOfPhotos(lovesPhotos: true));
+        Assert.False(day.CanMovePhotos);
+        Assert.Throws<InvalidOperationException>(() => day.MovePhotos());
+
+        _workshop.Upgrades.Add(UpgradeType.UsbAdapter);
+        Assert.False(day.CanMovePhotos);
+
+        _workshop.Accessories.AddStarterSticks();
+        Assert.True(day.CanMovePhotos);
+    }
+
+    [Fact]
+    public void FullOfPhotos_IsOnlySolvedByThePhotos()
+    {
+        foreach (var help in Seeds.Select(s => Generator(s).CreateFullOfPhotos(lovesPhotos: false)))
+        {
+            Assert.All(help.Apps, a => Assert.True(a.IsMissed));
+            help.EmptyTrash();
+            Assert.False(help.IsSolved);
+
+            Assert.False(help.DeletePhotos().IsMistake);
+            Assert.True(help.IsSolved);
+            Assert.False(help.ArePhotosOnStick);
+            Assert.Equal(0, help.Damage);
+        }
+    }
+
+    [Fact]
+    public void DeletingLovedPhotos_CostsMoreThanSendingThemHome()
+    {
+        var help = Generator(1).CreateFullOfPhotos(lovesPhotos: true);
+        var day = CreateDayWith(help);
+        var reputation = _workshop.Reputation.Value;
+
+        Assert.True(help.DeletePhotos().IsMistake);
+        Assert.True(help.IsSolved);
+        Assert.Throws<InvalidOperationException>(() => help.DeletePhotos());
+        day.AskAboutApps();
+        day.CompleteQuickFix();
+
+        Assert.Equal(reputation - AppHelp.DamageForPhotos, _workshop.Reputation.Value);
+        Assert.True(AppHelp.DamageForPhotos > Reputation.TurnedAwayPenalty);
+    }
+
+    [Fact]
+    public void Everybody_HasAnOpinionAboutTheirPhotos()
+    {
+        var all = Seeds.Select(s => Generator(s).Generate().Help).ToList();
+
+        Assert.All(all, h => Assert.NotEmpty(h.PhotoOpinion));
+        Assert.Contains(all, h => !h.LovesPhotos);
     }
 
     [Theory]
@@ -173,7 +242,7 @@ public class AppHelpTests
 
         foreach (var app in help.Apps.Where(a => a.IsMissed).ToList())
             Assert.True(help.Uninstall(app).IsMistake);
-        day.MovePhotos();
+        help.EmptyTrash();
         Assert.True(help.IsSolved);
         var damage = help.Damage;
         Assert.True(damage >= AppHelp.DamagePerApp);
@@ -245,7 +314,7 @@ public class AppHelpTests
         var models = Enumerable.Range(0, 300)
             .Select(_ => generator.Generate(offeredModels: DeviceCatalog.All, canNeedAppHelp: true)).Where(j => j.AppHelp is not null).Select(j => j.Device.Model).Distinct();
 
-        Assert.Equal(DeviceCatalog.All.Where(m => m.Category != DeviceCategory.Console).OrderBy(m => m.Id), models.OrderBy(m => m.Id));
+        Assert.Equal(DeviceCatalog.All.Where(m => m.Category is not (DeviceCategory.Console or DeviceCategory.Watch)).OrderBy(m => m.Id), models.OrderBy(m => m.Id));
     }
 
     [Fact]

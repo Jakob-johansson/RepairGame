@@ -18,9 +18,7 @@ public static class UiFactory
         var heading = CreateLabel(title.ToUpperInvariant());
         heading.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         header.AddChild(heading);
-        header.AddChild(CreateKeyCap(closesWithE ? "E" : "Esc"));
-        if (closesWithE)
-            header.AddChild(CreateLabel("/ Esc"));
+        header.AddChild(CreateKeyCap(closesWithE ? "{interact} / {cancel}" : "{cancel}"));
 
         var close = new Button
         {
@@ -103,6 +101,7 @@ public static class UiFactory
     };
 
     /// <summary>A key on the keyboard, drawn as a key.</summary>
+    /// <param name="key">What is on it, or an action like "{interact}".</param>
     public static PanelContainer CreateKeyCap(string key)
     {
         var cap = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
@@ -111,7 +110,9 @@ public static class UiFactory
         box.BorderWidthBottom = 3;
         box.BorderColor = new Color("#8f88a8");
         cap.AddThemeStyleboxOverride("panel", box);
-        cap.AddChild(Skins.CreateText(key, Skins.Ink));
+        var label = Skins.CreateText("", Skins.Ink);
+        Keys.Write(label, key);
+        cap.AddChild(label);
         return cap;
     }
 
@@ -206,5 +207,30 @@ public static class UiFactory
         var label = new Label { Text = text };
         label.AddThemeFontSizeOverride("font_size", ToPixelFontSize(fontSize));
         return label;
+    }
+
+    /// <summary>Warm light from a lamp. Light can't make a picture brighter than it is, so a little warmth is added on top instead.</summary>
+    public static Sprite2D CreateGlow(Vector2 position, Vector2 scale, float strength)
+    {
+        var gradient = new Gradient();
+        gradient.SetColor(0, Colors.White);
+        gradient.SetColor(1, Colors.Black);
+
+        return new Sprite2D
+        {
+            Position = position,
+            Scale = scale,
+            Modulate = new Color("#ffb060", strength),
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
+            Texture = new GradientTexture2D
+            {
+                Gradient = gradient,
+                Fill = GradientTexture2D.FillEnum.Radial,
+                FillFrom = new Vector2(0.5f, 0.5f),
+                FillTo = new Vector2(1f, 0.5f),
+                Width = 256,
+                Height = 256
+            }
+        };
     }
 }

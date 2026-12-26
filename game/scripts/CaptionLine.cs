@@ -48,7 +48,7 @@ public partial class CaptionLine : CanvasLayer
             _shown = 0;
 
         _label.Text = text;
-        _secondsLeft = 3.5f + text.Length * 0.06f;
+        _secondsLeft = (3.5f + text.Length * 0.06f) * GameSettings.ReadingFactor;
     }
 
     public void Clear() => _secondsLeft = 0;

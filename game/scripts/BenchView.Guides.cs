@@ -38,17 +38,22 @@ public partial class BenchView
 
             _edgeRect = rect;
             _edge.Clear();
-            var radius = IsPhone ? 12f : 8f;
-            var inner = rect.Grow(-radius);
-            var length = (rect.Size.X + rect.Size.Y) * 2;
-            for (var distance = 0f; distance < length; distance += Dot)
-            {
-                var point = PointOnEdge(rect, distance);
-                var center = point.Clamp(inner.Position, inner.End);
-                var outwards = (point - center).Normalized();
-                _edge.Add(new EdgeStep(center + outwards * radius, distance / length, distance, outwards));
-            }
+            _edge.AddRange(StepsAround(rect, IsPhone ? 12f : 8f));
             return _edge;
+        }
+    }
+
+    /// <summary>Clockwise around something with round corners, one step for every pixel.</summary>
+    private static IEnumerable<EdgeStep> StepsAround(Rect2 rect, float radius)
+    {
+        var inner = rect.Grow(-radius);
+        var length = (rect.Size.X + rect.Size.Y) * 2;
+        for (var distance = 0f; distance < length; distance += Dot)
+        {
+            var point = PointOnEdge(rect, distance);
+            var center = point.Clamp(inner.Position, inner.End);
+            var outwards = (point - center).Normalized();
+            yield return new EdgeStep(center + outwards * radius, distance / length, distance, outwards);
         }
     }
 
@@ -98,28 +103,29 @@ public partial class BenchView
     /// <summary>The glue under the edge starts to glow, from purple to yellow.</summary>
     private void DrawHeat()
     {
-        var flicker = (int)(Seconds * 8);
         for (var i = 0; i < Edge.Count; i++)
         {
-            var step = Edge[i];
-            var warmth = WarmthAt(step.Along);
-            var color = WarmthColors[Mathf.Min((int)(warmth * WarmthColors.Length), WarmthColors.Length - 1)];
-            if (warmth <= 0.02f)
-            {
-                if (IsOnDash(step.Distance))
-                    DrawDot(step.Position, HintColor with { A = 0.75f });
-                continue;
-            }
-
-            DrawDot(step.Position, color);
-            DrawDot(step.Position - step.Out * Dot, color with { A = 0.55f });
-
-            // The warm air around it: loose pixels that never stay in the same place.
-            if (warmth > 0.4f && (i * 7 + flicker * 5) % 11 < 4)
-                DrawDot(step.Position + step.Out * Dot * (1 + (i + flicker) % 3), color with { A = 0.45f });
-            if (warmth > 0.7f && i % 17 == 0)
-                DrawSteam(step.Position, i);
+            var warmth = WarmthAt(Edge[i].Along);
+            if (warmth > 0.02f)
+                DrawWarmth(Edge[i], i, warmth);
+            else if (IsOnDash(Edge[i].Distance))
+                DrawDot(Edge[i].Position, HintColor with { A = 0.75f });
         }
+    }
+
+    /// <summary>One warm pixel of an edge, with hot air and steam around it.</summary>
+    private void DrawWarmth(EdgeStep step, int number, float warmth)
+    {
+        var flicker = (int)(Seconds * 8);
+        var color = WarmthColors[Mathf.Clamp((int)(warmth * WarmthColors.Length), 0, WarmthColors.Length - 1)];
+        DrawDot(step.Position, color);
+        DrawDot(step.Position - step.Out * Dot, color with { A = 0.55f });
+
+        // The warm air around it: loose pixels that never stay in the same place.
+        if (warmth > 0.4f && (number * 7 + flicker * 5) % 11 < 4)
+            DrawDot(step.Position + step.Out * Dot * (1 + (number + flicker) % 3), color with { A = 0.45f });
+        if (warmth > 0.7f && number % 17 == 0)
+            DrawSteam(step.Position, number);
     }
 
     private void DrawSteam(Vector2 from, int seed)
@@ -250,7 +256,7 @@ public partial class BenchView
             _ => new Color("#bcb8d0")
         });
 
-        var direction = Vector2.FromAngle(0.6f - turned * Mathf.Tau * 2);
+        var direction = Vector2.FromAngle(0.6f - turned * Mathf.Tau * (IsWatch ? 1 : 2));
         for (var i = -slot; i <= slot; i++)
             DrawDot(at + lift + direction * i * Dot, new Color("#2a2438"));
     }

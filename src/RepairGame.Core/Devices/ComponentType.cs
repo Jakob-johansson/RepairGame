@@ -14,7 +14,13 @@ public enum ComponentType
     Stick,
     CartridgeSlot,
     DiscDrive,
-    PowerSupply
+    PowerSupply,
+
+    // Only in watches.
+    Crown,
+
+    /// <summary>Feels the pulse. It sits in the back of the watch, so the two of them are one part.</summary>
+    Sensor
 }
 
 public static class ComponentNames

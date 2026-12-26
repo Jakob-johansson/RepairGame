@@ -10,7 +10,6 @@ using RepairGame.Core.Story;
 /// </summary>
 public partial class DialogueBox : PanelContainer
 {
-    private const float LettersPerSecond = 45f;
     private static readonly Vector2 PortraitSize = new(120, 156);
 
     /// <summary>In the rooms people stand at the bottom, so there the box is at the top.</summary>
@@ -31,10 +30,17 @@ public partial class DialogueBox : PanelContainer
 
     private static GameSession Session => GameSession.Instance;
 
+    /// <summary>Everyone of them is in this group.</summary>
+    public const string Group = "dialogue_boxes";
+
+    /// <summary>The next step is to choose something to say.</summary>
+    public bool IsWaitingForAnswer => _choices.Visible;
+
     private bool IsTyping => _textLabel.VisibleCharacters >= 0;
 
     public override void _Ready()
     {
+        AddToGroup(Group);
         CustomMinimumSize = new Vector2(800, 0);
 
         // One edge stays put, so the box grows towards the middle when there are answers to pick from.
@@ -111,10 +117,10 @@ public partial class DialogueBox : PanelContainer
         if (!Visible || !IsTyping)
             return;
 
-        _lettersShown += (float)delta * LettersPerSecond;
+        _lettersShown += (float)delta * GameSettings.LettersPerSecond;
         _textLabel.VisibleCharacters = (int)_lettersShown;
 
-        if (_textLabel.VisibleCharacters >= _textLabel.Text.Length)
+        if (_textLabel.VisibleCharacters >= Language.Of(_textLabel.Text).Length)
             ShowWholeLine();
     }
 
@@ -124,14 +130,15 @@ public partial class DialogueBox : PanelContainer
         if (!Visible)
             return;
 
-        if (@event.IsActionPressed("interact"))
+        // First the numbers, in case the player uses one of them to talk.
+        if (_choices.Visible
+            && @event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: >= Key.Key1 and <= Key.Key3 } key
+            && key.PhysicalKeycode - Key.Key1 < _runner!.CurrentLine.Choices!.Count)
+            Choose((int)(key.PhysicalKeycode - Key.Key1));
+        else if (@event.IsActionPressed("interact"))
             Continue();
         else if (@event.IsActionPressed("cancel"))
             Skip();
-        else if (_choices.Visible
-            && @event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.Key1 and <= Key.Key3 } key
-            && key.Keycode - Key.Key1 < _runner!.CurrentLine.Choices!.Count)
-            Choose((int)(key.Keycode - Key.Key1));
         else
             return;
 
@@ -248,9 +255,9 @@ public partial class DialogueBox : PanelContainer
         _relationLabel.Text = _runner.Dialogue.Customer is { } person and not SundayCalls.Caller
             ? Session.Workshop.Relationships.Describe(person)
             : "";
-        _promptLabel.Text = _runner.IsWaitingForChoice ? "" : _runner.IsLastLine ? "[E] Close" : "[E] Next";
+        _promptLabel.Text = _runner.IsWaitingForChoice ? "" : Keys.Fill(_runner.IsLastLine ? "[{interact}] Close" : "[{interact}] Next");
         _choices.Visible = false;
-        _textLabel.Text = Session.Workshop.Player.FillIn(line.Text);
+        _textLabel.Text = Keys.Fill(Session.Workshop.Player.FillIn(line.Text));
         _textLabel.VisibleCharacters = 0;
         _lettersShown = 0;
 

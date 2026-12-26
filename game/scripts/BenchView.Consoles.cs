@@ -19,9 +19,6 @@ public partial class BenchView
 
     private static readonly Rect2 TvConsoleBody = new(24, 56, 212, 140);
     private static readonly Rect2 DiscSlot = new(64, 174, 92, 10);
-    private static readonly Rect2 TestTv = new(262, 46, 192, 160);
-    private static readonly Rect2 TestTvGlass = new(282, 84, 116, 92);
-    private static readonly Rect2 TestPad = new(300, 236, 88, 52);
 
     private static readonly Dictionary<ComponentType, BigPart> HandheldParts = new()
     {
@@ -75,7 +72,7 @@ public partial class BenchView
     private bool IsTvConsole => Device.Model.HasPaste;
 
     /// <summary>The chip that the fan sits on, on the board in its place.</summary>
-    private Rect2 ChipRectOnBoard => FromMat(new Rect2(TvConsoleParts[ComponentType.Motherboard].Slot.Position + new Vector2(48, 34), new Vector2(26, 26)));
+    private static Rect2 ChipRectOnBoard => FromMat(new Rect2(TvConsoleParts[ComponentType.Motherboard].Slot.Position + new Vector2(48, 34), new Vector2(26, 26)));
 
     private bool IsChipBare => IsTvConsole && !IsCovered && !Device.Assembly.IsInstalled(ComponentType.Fan)
         && Device.Assembly.IsInstalled(ComponentType.Motherboard) && !IsInHand(ComponentType.Motherboard);
@@ -102,8 +99,6 @@ public partial class BenchView
 
     private void DrawClosedTvConsole()
     {
-        AddArt(TestTv, "test_tv", DrawScreen);
-        AddArt(TestPad, "test_pad", (c, w, h) => c.Box(0, 0, w, h, "#a85a50"));
         AddArt(TvConsoleBody, "console_closed", (c, w, h) => c.Box(0, 0, w, h, "#8c4a44").Inset(40, h - 22, 92, 10, "#1c1f26"));
         AddArt(TvConsoleLayout.Opening, "console_vents", (c, w, h) =>
         {
@@ -137,7 +132,7 @@ public partial class BenchView
         if (Device.Model.Category != DeviceCategory.Console)
             return false;
 
-        if (CanPlay && _selectedTool is null && ScreenRect.HasPoint(_pointer))
+        if (Device.Model.IsHandheld && CanPlay && _selectedTool is null && ScreenRect.HasPoint(_pointer))
         {
             StartPlaying();
             return true;
@@ -179,7 +174,7 @@ public partial class BenchView
 
         if (_selectedTool != Tool.PryTool)
         {
-            Say("Fingers are too thick for the slot. Take the pick (2).");
+            Say("Fingers are too thick for the slot. Take the pick ({tool_2}).");
             return true;
         }
 
@@ -351,30 +346,13 @@ public partial class BenchView
         if (Device.Assembly.IsClosed)
         {
             if (IsTvConsole)
-            {
-                DrawCable();
                 DrawDisc(pulse);
-            }
-            DrawConsoleScreen(pulse);
+            else
+                DrawHandheldScreen(pulse);
         }
         else if (IsChipBare)
         {
             DrawPaste(pulse);
-        }
-    }
-
-    /// <summary>From the console to the test TV.</summary>
-    private void DrawCable()
-    {
-        var from = FromMat(TvConsoleBody);
-        var start = new Vector2(from.End.X - 4, from.End.Y - 40);
-        var end = FromMat(TestTv).Position + new Vector2(6, FromMat(TestTv).Size.Y - 24);
-        for (var i = 0; i <= 30; i++)
-        {
-            var share = i / 30f;
-            var at = start.Lerp(end, share) + new Vector2(0, Mathf.Sin(share * Mathf.Pi) * 14);
-            DrawDot(at + new Vector2(0, 2), GuideShadow with { A = 0.35f }, Dot * 2);
-            DrawDot(at, new Color("#2a2438"), Dot * 2);
         }
     }
 
@@ -470,18 +448,19 @@ public partial class BenchView
             if (IsOn && Device.Components.Any(c => c.Need == FaultType.OffCentre))
                 return _selectedTool is null ? "Drag the stick, and hold the dot in the middle of the ring."
                     : "The dot should stand in the ring. Put the tool down, and drag the stick.";
-            return !HasStuckDisc ? null
+            return !HasStuckDisc ? IsTvConsole && Device.Components.All(c => !c.IsTested && !c.IsMeasured)
+                    ? "See what it says on the TV first ({move_left}), or open it with the screwdriver ({tool_3})." : null
                 : _selectedTool == Tool.PryTool ? "Hold the button on the disc and pull it down, slowly."
-                : "Something sticks out of the slot. Take the pick (2).";
+                : "Something sticks out of the slot. Take the pick ({tool_2}).";
         }
 
         if (IsChipBare && Device.GetComponent(ComponentType.Motherboard) is not { IsTested: true, IsFaulty: true })
             return Device.Assembly.Paste switch
             {
-                PasteState.Old => "Old paste on the chip. Wipe it off with the brush (6).",
+                PasteState.Old => "Old paste on the chip. Wipe it off with the brush ({tool_6}).",
                 PasteState.Wiped => _selectedTool == Tool.Adhesive
                     ? "Hold the button on the chip, and let go when the drop is between the rings."
-                    : "Now a drop of new paste on the chip (5).",
+                    : "Now a drop of new paste on the chip ({tool_5}).",
                 _ => "Drag the fan onto the paste, the old one or a new one."
             };
 

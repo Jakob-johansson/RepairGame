@@ -27,7 +27,29 @@ public class BookingCalendar
     public IEnumerable<Booking> AcceptedOn(int day) => Accepted.Where(b => b.Day == day);
 
     public bool CanAccept(Booking booking) =>
-        !booking.IsAccepted && _bookings.Contains(booking) && AcceptedOn(booking.Day).Count() < MaxPerDay;
+        !booking.IsAccepted && _bookings.Contains(booking) && !IsFull(booking.Day);
+
+    /// <summary>The player can only promise so much on one day.</summary>
+    public bool IsFull(int day) => AcceptedOn(day).Count() >= MaxPerDay;
+
+    /// <summary>The next day with room for this customer, when the one they asked for is full.</summary>
+    public int FindOtherDay(Booking booking, DaysOff daysOff)
+    {
+        var day = daysOff.NextOpenDay(booking.Day);
+        while (IsFull(day))
+            day = daysOff.NextOpenDay(day);
+        return day;
+    }
+
+    /// <summary>Says yes, but to another day than the customer asked for.</summary>
+    public void AcceptOn(Booking booking, int day)
+    {
+        if (booking.IsAccepted || !_bookings.Contains(booking) || IsFull(day))
+            throw new InvalidOperationException("That booking can't be moved there.");
+
+        booking.Day = day;
+        booking.IsAccepted = true;
+    }
 
     public void Accept(Booking booking)
     {
@@ -65,7 +87,7 @@ public class BookingCalendar
     /// <summary>New requests for the days ahead, never for today, so there is always time to order parts.</summary>
     internal void AddRequests(int today, Func<RepairJob> createJob, Random random, DaysOff daysOff)
     {
-        var openDays = Enumerable.Range(today + 1, MaxDaysAhead).Where(d => !daysOff.Contains(d)).ToList();
+        var openDays = Enumerable.Range(today + 1, MaxDaysAhead).Where(d => !daysOff.Contains(d) && !IsFull(d)).ToList();
         if (openDays.Count == 0)
             return;
 

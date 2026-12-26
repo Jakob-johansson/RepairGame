@@ -91,7 +91,10 @@ public partial class Workshop
     public int GetAccessoryCost(Accessory type, int quantity) => AccessoryCatalog.Get(type).Cost * quantity;
 
     public bool CanOrderAccessories(Accessory type, int quantity) =>
-        quantity > 0 && Wallet.CanAfford(GetAccessoryCost(type, quantity));
+        quantity > 0 && Sells(type) && Wallet.CanAfford(GetAccessoryCost(type, quantity));
+
+    /// <summary>Nobody needs USB sticks without the adapter.</summary>
+    public bool Sells(Accessory type) => !AccessoryCatalog.Get(type).IsForPhotos || Upgrades.Has(UpgradeType.UsbAdapter);
 
     internal int OrderAccessories(Accessory type, int quantity)
     {
@@ -156,6 +159,15 @@ public partial class Workshop
     {
         Wallet.Spend(GetDealerPrice(part));
         Inventory.Add(part, 1);
+    }
+
+    public int GetUsedPrice(PartKey part) =>
+        (int)Math.Round(GetPartCost(part.Model, part.Component) * PartsDealer.UsedPriceShare / 5) * 5;
+
+    internal void BuyUsedFromDealer(PartKey part)
+    {
+        Wallet.Spend(GetUsedPrice(part));
+        Inventory.AddUsed(part);
     }
 
     // --- Deliveries ---

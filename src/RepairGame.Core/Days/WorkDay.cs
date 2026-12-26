@@ -250,10 +250,13 @@ public partial class WorkDay
         QuickFixJob = null;
     }
 
+    /// <summary>There is nothing to give up on when it's already fixed.</summary>
+    public bool CanCancelQuickFix => QuickFixJob is { IsDone: false };
+
     public void CancelQuickFix()
     {
-        if (QuickFixJob is null)
-            throw new InvalidOperationException("No quick fix in progress.");
+        if (!CanCancelQuickFix)
+            throw new InvalidOperationException("No quick fix in progress, or it's already fixed.");
 
         if (AppHelp is { Damage: > 0 } help)
             _workshop.Reputation.RecordLostThings(help.Damage);
@@ -269,19 +272,27 @@ public partial class WorkDay
 
     public bool CanExplainNotReady => NextCustomer?.Pickup is { } pickup && !pickup.Job.Device.IsWorking;
 
-    public void HandBackPickup()
+    /// <summary>What the next customer said that turned out to be something else, or null.</summary>
+    public WhiteLie? LieToTalkAbout => CanHandBackPickup && NextCustomer!.Job is { IsLieFound: true } job ? job.Lie : null;
+
+    /// <returns>What the customer says about it, or null when there was nothing to talk about.</returns>
+    public TruthAnswer? HandBackPickup(TruthTalk talk = TruthTalk.SayNothing)
     {
+        var answer = LieToTalkAbout is null ? null : WhiteLies.Answer(NextCustomer!.Job, talk);
         if (!CanHandBackPickup)
             throw new InvalidOperationException("There is no finished device to hand back.");
 
         var pickup = Dequeue().Pickup!;
         _workshop.CompletePickup(pickup);
         _workshop.Relationships.RecordPickup(pickup.Job.CustomerName, DayNumber);
-        if (pickup.Job.Tip > 0)
-            _workshop.Wallet.Earn(pickup.Job.Tip);
-        Report.RecordCompleted(pickup.Job.Price + pickup.Job.Tip, pickup.Job.IsCleanJob);
+        var extra = pickup.Job.Tip + (answer?.Extra ?? 0);
+        if (extra > 0)
+            _workshop.Wallet.Earn(extra);
+        Report.RecordCompleted(pickup.Job.Price + extra, pickup.Job.IsCleanJob);
         _workshop.Customers.Record(pickup.Job, pickup.Job.IsCleanJob ? VisitEnd.CleanJob : VisitEnd.Repaired, DayNumber);
         _workshop.Reputation.RecordHappyCustomer();
+        if (pickup.Job.HasUsedParts)
+            _workshop.Reputation.RecordUsedPart();
         if (pickup.Job.IsRescue)
             _workshop.Reputation.RecordRescue();
         if (CustomerStories.Find(pickup.Job.StoryId) is { } visit)
@@ -289,6 +300,24 @@ public partial class WorkDay
             _workshop.FinishVisit(visit);
             _workshop.LastStoryDay = DayNumber;
         }
+
+        if (answer is not null)
+            RememberTruth(pickup.Job.CustomerName, talk);
+        return answer;
+    }
+
+    private void RememberTruth(string name, TruthTalk talk)
+    {
+        var isProud = WhiteLies.IsProud(name);
+        if (talk == TruthTalk.TellThem && !isProud)
+        {
+            _workshop.Reputation.RecordGoodDeed(WhiteLies.RelievedBonus);
+            _workshop.Customers.RecordHonesty(name);
+        }
+        else if (talk == TruthTalk.SayNothing && isProud)
+            _workshop.Reputation.RecordGoodDeed(WhiteLies.DiscreetBonus);
+        else if (talk == TruthTalk.ChargeExtra && isProud)
+            _workshop.Reputation.RecordOffended();
     }
 
     public void ExplainNotReady()
@@ -426,7 +455,7 @@ public partial class WorkDay
         Report.RecordPhoneBought(offer.Price);
 
         var phone = _workshop.BuyPhone(offer);
-        if (phone.Device.Model.Category != DeviceCategory.Console && _random.NextDouble() < PhoneMemories.Chance)
+        if (PhoneMemories.CanHave(phone.Device.Model) && _random.NextDouble() < PhoneMemories.Chance)
             phone.MemoryId = PhoneMemories.Next(_workshop)?.Id;
         return phone;
     }
@@ -455,6 +484,28 @@ public partial class WorkDay
         Report.RecordPartsOrdered(_workshop.GetDealerPrice(part));
         _workshop.BuyFromDealer(part);
         _workshop.Notes.RemovePart(part);
+    }
+
+    private List<PartKey>? _usedParts;
+
+    /// <summary>What Nilla has picked out of dead devices today, one of each. No motherboards: those she keeps.</summary>
+    public IReadOnlyList<PartKey> UsedParts =>
+        PartsDealer.IsOpen(this)
+            ? _usedParts ??= RepairServices.OfferedModels(_workshop)
+                .SelectMany(m => m.Components.Where(c => c != ComponentType.Motherboard).Select(c => PartKey.For(m, c)))
+                .Where(_ => _random.NextDouble() < PartsDealer.UsedChance).ToList()
+            : [];
+
+    public bool CanBuyUsed(PartKey part) => UsedParts.Contains(part) && _workshop.Wallet.CanAfford(_workshop.GetUsedPrice(part));
+
+    public void BuyUsed(PartKey part)
+    {
+        if (!CanBuyUsed(part))
+            throw new InvalidOperationException("That part can't be bought right now.");
+
+        Report.RecordPartsOrdered(_workshop.GetUsedPrice(part));
+        _workshop.BuyUsedFromDealer(part);
+        _usedParts!.Remove(part);
     }
 
     public bool CanSellScrap => PartsDealer.IsOpen(this) && _workshop.ScrapParts > 0;
@@ -609,10 +660,16 @@ public partial class WorkDay
             offered = town.Part is { } broken ? [broken] : offered;
         }
 
-        return _generator.Generate(_workshop.PriceMultiplier * priceMultiplier * (town?.Pay ?? 1), offered, models,
+        var job = _generator.Generate(_workshop.PriceMultiplier * priceMultiplier * (town?.Pay ?? 1), offered, models,
             DayNumber >= TwoFaultsFromDay ? TwoFaultsChance : 0, BusyCustomers(), canBeVague: isToday,
             canNeedAppHelp: isToday && DayNumber >= AppHelpFromDay, dayNumber: DayNumber, appHelpChance: town?.AppHelp);
+        return isToday ? HideSomething(job) : job;
     }
+
+    /// <summary>Some people have a story ready. Not those who have told the truth here before.</summary>
+    private RepairJob HideSomething(RepairJob job) =>
+        DayNumber >= WhiteLies.FromDay && _generator.WhiteLieChance > 0 && !_workshop.Customers.IsHonest(job.CustomerName)
+            && _random.NextDouble() < _generator.WhiteLieChance ? WhiteLies.Hide(job, _random) ?? job : job;
 
     /// <summary>Everybody who is in the shop, has left something there or has booked a time.</summary>
     private HashSet<string> BusyCustomers()

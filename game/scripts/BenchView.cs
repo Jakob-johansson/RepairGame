@@ -283,7 +283,7 @@ public partial class BenchView : Node2D
         if (_hud is null)
             return;
 
-        _hintLabel.Text = BuildHint();
+        _hintLabel.Text = Keys.Fill(BuildHint());
         ProcessHands((float)delta);
         ProcessStation((float)delta);
     }
@@ -320,19 +320,16 @@ public partial class BenchView : Node2D
             return;
         }
 
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.J })
+        if (@event.IsActionPressed("journal"))
         {
             ToggleJournal();
             GetViewport().SetInputAsHandled();
             return;
         }
 
-        if (_place != Place.Shelf
-            && @event is InputEventKey { Pressed: true, Echo: false } key
-            && key.Keycode >= Key.Key1
-            && key.Keycode <= Key.Key6)
+        if (_place != Place.Shelf && Keys.FindTool(@event) is { } number)
         {
-            var tool = Tools[(int)(key.Keycode - Key.Key1)].Tool;
+            var tool = Tools[number].Tool;
             if (_place == Place.Station)
                 SelectStationTool(tool);
             else
@@ -341,7 +338,41 @@ public partial class BenchView : Node2D
         }
     }
 
-    /// <summary>The shelves are to the left of the bench, and the soldering station to the right.</summary>
+    /// <summary>For the gamepad: the next tool on the desk that this device needs, and after the last one an empty hand.</summary>
+    public void StepTool(int step)
+    {
+        if (_place == Place.Shelf || IsSliding || Session.IsTransitioning)
+            return;
+
+        var held = _place == Place.Station ? _stationTool : _selectedTool;
+        var tools = _place == Place.Station ? [Tool.HeatGun, Tool.Multimeter] : Tools.Select(t => t.Tool).Where(IsUseful).ToList();
+        var next = held is not null ? tools.IndexOf(held.Value) + step : step > 0 ? 0 : tools.Count - 1;
+        if (next >= 0 && next < tools.Count)
+        {
+            if (_place == Place.Station)
+                SelectStationTool(tools[next]);
+            else
+                SelectTool(tools[next]);
+        }
+        else
+        {
+            TryPutDownTool();
+        }
+    }
+
+    /// <returns>False if there was nothing in the hand.</returns>
+    public bool TryPutDownTool()
+    {
+        if (_place == Place.Station && _stationTool is { } station)
+            SelectStationTool(station); // the same tool again puts it back
+        else if (_place == Place.Bench && _selectedTool is { } tool)
+            SelectTool(tool);
+        else
+            return false;
+        return true;
+    }
+
+    /// <summary>The shelf and the TV are to the left of the bench, and the soldering station to the right.</summary>
     private void Walk(bool toTheLeft)
     {
         if (_place == Place.Shelf ? !toTheLeft : _place == Place.Station && toTheLeft)
@@ -493,21 +524,21 @@ public partial class BenchView : Node2D
 
         var backButton = new Button
         {
-            Text = "Shop (Esc)",
             FocusMode = Control.FocusModeEnum.None,
             Position = Desk(18, 410),
             CustomMinimumSize = new Vector2(128, 0)
         };
+        Keys.Write(backButton, "Shop ({cancel})");
         backButton.Pressed += GoBack;
         AddChild(backButton);
 
         var shelfButton = new Button
         {
-            Text = "< Shelf (A)",
             FocusMode = Control.FocusModeEnum.None,
             Position = Desk(18, 410) + new Vector2(136, 0),
             CustomMinimumSize = new Vector2(ClipboardRect.Size.X - 136, 0)
         };
+        Keys.Write(shelfButton, "< TV, shelf ({move_left})");
         shelfButton.Pressed += () => SlideTo(Place.Shelf);
         AddChild(shelfButton);
     }
@@ -567,9 +598,9 @@ public partial class BenchView : Node2D
                 Size = size,
                 Color = hasSprite ? Colors.Transparent : spot.Color,
                 MouseFilter = Control.MouseFilterEnum.Stop,
-                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-                TooltipText = $"{i + 1} {spot.Name}"
+                MouseDefaultCursorShape = Control.CursorShape.PointingHand
             };
+            Keys.Write(area, $"{{tool_{i + 1}}} {spot.Name}", "tooltip_text");
             area.GuiInput += @event =>
             {
                 if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -628,14 +659,15 @@ public partial class BenchView : Node2D
     {
         var button = new Button
         {
-            Text = "Journal (J)",
             FocusMode = Control.FocusModeEnum.None,
-            Position = new Vector2(1017, 8)
+            Position = new Vector2(1144, 8),
+            GrowHorizontal = Control.GrowDirection.Begin
         };
+        Keys.Write(button, "Journal ({journal})");
         button.Pressed += ToggleJournal;
         _hud!.AddChild(button);
 
-        _journalPanel = new JournalPanel();
+        _journalPanel = new JournalPanel { IsAtBench = true };
         _hud.AddChild(_journalPanel);
     }
 
@@ -643,7 +675,11 @@ public partial class BenchView : Node2D
     {
         if (_journalPanel.Visible)
             _journalPanel.Close();
-        else if (!Session.IsClockPaused) // paused here means someone is talking
+        else if (Session.IsClockPaused) // someone is talking
+            return;
+        else if (_selectedTool == Tool.Multimeter || HoldsProbe) // the numbers are what the player wants to compare with
+            _journalPanel.OpenAt("Meter");
+        else
             _journalPanel.Open();
     }
 
@@ -706,7 +742,7 @@ public partial class BenchView : Node2D
 
         ShowResult(new RepairResult(RepairOutcome.Done,
             IsOwnPhone(job)
-                ? $"Your own {job.Device.Model.Name}. Find out what's wrong with the meter (4)."
+                ? $"Your own {job.Device.Model.Name}. Find out what's wrong with the meter ({{tool_4}})."
                 : IsOrder(job) ? $"A {job.Device.Model.Name} from the big order. Take them one at a time."
                 : $"{job.CustomerName}'s {job.Device.Model.Name}. Pick up a tool and use it."));
 
@@ -727,7 +763,7 @@ public partial class BenchView : Node2D
 
     private void ShowResult(RepairResult result)
     {
-        _resultLabel.Text = _stationResult.Text = result.Message;
+        _resultLabel.Text = _stationResult.Text = Keys.Fill(result.Message);
         _resultLabel.Modulate = _stationResult.Modulate = result.Outcome switch
         {
             RepairOutcome.Done => Colors.White,
@@ -750,7 +786,6 @@ public partial class BenchView : Node2D
         RefreshShelf();
         RefreshHands();
         RefreshStation();
-        _shelfHint.Text = ShelfHint;
     }
 
     private void RefreshDevice()
@@ -762,12 +797,15 @@ public partial class BenchView : Node2D
         _badges = new Node2D { ZIndex = 1 };
         _deviceLayer.AddChild(_badges);
 
-        if (Device.Model.Category != DeviceCategory.Phone)
-        {
+        if (Device.Model.Category == DeviceCategory.Phone)
+            DrawPhone();
+        else
             DrawBigDevice();
-            return;
-        }
+        DrawTrace();
+    }
 
+    private void DrawPhone()
+    {
         var assembly = Device.Assembly;
 
         var caseArea = AddPiece(CaseRect, new Color("#2b2f3a"), "");
@@ -954,6 +992,7 @@ public partial class BenchView : Node2D
         {
             DeviceCategory.Phone => new Rect2(0.1f, 0.11f, 0.8f, 0.76f),
             DeviceCategory.Console => new Rect2(0.27f, 0.143f, 0.46f, 0.66f),
+            DeviceCategory.Watch => new Rect2(0.2f, 0.2f, 0.6f, 0.6f),
             _ => new Rect2(0.06f, 0.07f, 0.88f, 0.86f)
         }));
     }
@@ -1044,24 +1083,33 @@ public partial class BenchView : Node2D
             return $"{UiFactory.ShortName(c.Type)}: [color={color}]{text}[/color] {DescribeStock(c)}";
         });
 
-        // Laptops have more parts than the paper has room for, so their lines are closer together.
-        // About how many lines there are, with LettersPerLine on each. The paper has room for a few more when they are closer.
-        var complaint = Shorten(job.ShortComplaint, (TicketLines - Device.Components.Count) * LettersPerLine);
-        _ticketBody.TooltipText = job.Complaint;
-        var isLong = Device.Components.Count + complaint.Length / LettersPerLine > 5;
-        _ticketBody.AddThemeConstantOverride("line_separation", isLong ? -4 : 0);
+        // What the customer said gets the lines that the parts leave over. The whole text is shown when the mouse is held over the ticket.
+        var price = IsOwnPhone(job) ? $"Sells for {job.Price} kr" : IsForgotten(job) ? "On the house" : $"Pays {job.Price} kr";
+        var more = job.HasSecondComplaint ? " +1 more" : "";
+        var otherLines = Device.Components.Count + 1 + CountTicketLines(price);
+        var complaint = $"\"{job.ShortComplaint}\"{more}";
+        for (var letters = job.ShortComplaint.Length; letters > 20 && CountTicketLines(complaint) + otherLines > MostTicketLines; letters -= 4)
+            complaint = $"\"{Shorten(job.ShortComplaint, letters)}\"{more}";
 
-        _ticketBody.Text =
-            $"\"{complaint}\"{(job.HasSecondComplaint ? " +1 more" : "")}\n" +
-            $"{(IsOwnPhone(job) ? $"Sells for {job.Price} kr" : IsForgotten(job) ? "On the house" : $"Pays {job.Price} kr")}" + (Device.IsWorking ? "  [color=#4a7c44]DONE[/color]" : "") + "\n" +
-            "[color=#6e6559]Part: status (stock)[/color]\n" +
-            string.Join("\n", statusLines);
+        // Many lines are closer together.
+        _ticketBody.TooltipText = job.Complaint;
+        _ticketBody.AddThemeConstantOverride("line_separation", CountTicketLines(complaint) + otherLines > UsualTicketLines ? -4 : 0);
+        _ticketBody.Text = $"{complaint}\n{price}\n"
+            + (Device.IsWorking ? "[color=#4a7c44]DONE[/color]\n" : "[color=#6e6559]Part: status (stock)[/color]\n")
+            + string.Join("\n", statusLines);
     }
 
-    private const int LettersPerLine = 20;
+    private const int UsualTicketLines = 9;
+    private const int MostTicketLines = 11;
 
-    /// <summary>How many lines the complaint and the parts can have together.</summary>
-    private const int TicketLines = 8;
+    /// <summary>How many lines a text needs on the ticket, in the language that is shown.</summary>
+    private int CountTicketLines(string text)
+    {
+        var font = _ticketBody.GetThemeFont("normal_font");
+        var size = _ticketBody.GetThemeFontSize("normal_font_size");
+        var height = font.GetMultilineStringSize(Language.Of(text), HorizontalAlignment.Left, _ticketBody.CustomMinimumSize.X, size).Y;
+        return Mathf.Max(1, Mathf.RoundToInt(height / font.GetHeight(size)));
+    }
 
     /// <summary>Stops after a whole word. The rest is shown when the mouse is held over the ticket.</summary>
     private static string Shorten(string text, int length) =>
@@ -1124,7 +1172,7 @@ public partial class BenchView : Node2D
     private static (string Text, string Color) GetStatus(Component component) =>
         component.IsReplaced && !component.IsBroken ? ("New", "#2f6f9f") :
         component.IsMended ? ("Fixed", "#4a7c44") :
-        !component.IsTested ? ("?", "#6e6559") :
+        !component.IsTested ? (component.IsUsed ? "Used?" : "?", "#6e6559") :
         component.IsBroken ? ("Bad", "#b8453a") :
         component.IsCorroded ? ("Brush", "#2f7f70") : ("OK", "#4a7c44");
 

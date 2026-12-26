@@ -4,12 +4,11 @@ using Godot;
 using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
-using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
 
 /// <summary>
-/// The shelves to the left of the bench: every device in the shop, and all the spare parts. It's the same scene, built just outside
-/// the screen, so the view only slides there.
+/// To the left of the bench: the shelf with every device in the shop, and the TV (BenchView.Tv.cs). It's the same scene, built just
+/// outside the screen, so the view only slides there.
 /// </summary>
 public partial class BenchView
 {
@@ -18,22 +17,17 @@ public partial class BenchView
     private const float FlySeconds = 0.22f;
     private const int DevicesPerPage = 9;
 
-    private Label _sparePartsTitle = null!;
     private static readonly Vector2 PartIconSize = new(56, 46);
 
     private enum PartMark { None, Fine, Broken, Green, New }
 
     private Node2D _shelfContent = null!;
     private Node2D _badges = null!;
-    private Label _shelfHint = null!;
     private Tween? _slide;
     private enum Place { Shelf, Bench, Station }
 
     private Place _place = Place.Bench;
     private int _shelfPage;
-
-    /// <summary>The spare parts that are shown, or null for the same kind as the open device.</summary>
-    private DeviceCategory? _partsPage;
 
     private bool IsSliding => _slide?.IsRunning() == true;
 
@@ -48,22 +42,23 @@ public partial class BenchView
         shelf.AddChild(wall);
         wall.Planks(0, 0, ScreenWidth, 648, 54, "#4d3340");
         var wood = "#7d5148";
-        wall.Box(20, 142, 456, 420, wood).Box(490, 142, 644, 420, wood);
+        wall.Box(20, 142, 456, 420, wood).Box(20, 566, 456, 26, "#33233a").Box(490, 566, 644, 26, "#33233a");
 
         // The post hides where the wall of shelves ends and the desk begins.
         wall.Box(ScreenWidth - 10, -4, 20, 656, wood);
 
+        BuildTv(shelf);
         _shelfContent = new Node2D();
         shelf.AddChild(_shelfContent);
 
         AddText(shelf, "DEVICES", new Vector2(28, 108));
-        _sparePartsTitle = AddText(shelf, "SPARE PARTS", new Vector2(858, 108));
 
-        var back = new Button { Text = "Bench (D) >", Position = new Vector2(1006, 100), FocusMode = Control.FocusModeEnum.None };
+        var back = new Button { Position = new Vector2(1000, 598), FocusMode = Control.FocusModeEnum.None };
+        Keys.Write(back, "Bench ({move_right}) >");
         back.Pressed += () => SlideTo(Place.Bench);
         shelf.AddChild(back);
 
-        _shelfHint = AddText(shelf, "", new Vector2(40, 564));
+        AddText(shelf, "Click a device to work on it.", new Vector2(28, 564));
     }
 
     private static Label AddText(Node parent, string text, Vector2 position, string color = "#f0e6d8")
@@ -130,7 +125,7 @@ public partial class BenchView
     {
         UiFactory.Clear(_shelfContent);
         DrawDevices();
-        DrawSpareParts();
+        RefreshTv();
     }
 
     private static List<RepairJob> JobsByUrgency()
@@ -208,7 +203,6 @@ public partial class BenchView
         if (IsSliding)
             return;
 
-        _partsPage = null;
         SelectJob(job);
         SlideTo(Place.Bench);
     }
@@ -232,105 +226,11 @@ public partial class BenchView
             : ("TO DO", "#6a6070");
     }
 
-    // --- The shelf with spare parts ---
-
-    private void DrawSpareParts()
-    {
-        var canvas = new PixelCanvas();
-        _shelfContent.AddChild(canvas);
-
-        // One page for phones, one for tablets and one for laptops, so everything has room.
-        var offered = RepairServices.OfferedModels(Session.Workshop);
-        var categories = offered.Select(m => m.Category).Distinct().ToList();
-        var shown = _partsPage is { } page && categories.Contains(page) ? page
-            : categories.Contains(Device.Model.Category) ? Device.Model.Category : categories[0];
-        var models = offered.Where(m => m.Category == shown).ToList();
-        var rowHeight = models.Count > 5 ? 68 : 82;
-        _sparePartsTitle.Visible = categories.Count < 4; // no room for it beside four tabs
-        if (categories.Count > 1)
-        {
-            var x = 500f;
-            foreach (var category in categories)
-            {
-                var tab = CreateSmallButton($"{category}s", () =>
-                {
-                    _partsPage = category;
-                    RefreshShelf();
-                });
-                tab.Position = new Vector2(x, 100);
-                tab.Disabled = category == shown;
-                _shelfContent.AddChild(tab);
-                x += 112;
-            }
-        }
-
-        for (var row = 0; row < models.Count; row++)
-        {
-            var model = models[row];
-            var top = 150 + row * rowHeight;
-            var isCurrent = model == Device.Model;
-            AddText(_shelfContent, model.Name.Replace(" ", "\n"), new Vector2(502, top + (rowHeight - 74) / 2 + 4), isCurrent ? "#ffc870" : "#f0e6d8")
-                .AddThemeConstantOverride("line_spacing", -6);
-
-            for (var column = 0; column < model.Components.Count; column++)
-                DrawCompartment(canvas, PartKey.For(model, model.Components[column]), new Rect2(590 + column * 90, top, 84, rowHeight - 8));
-        }
-    }
-
-    private void DrawCompartment(PixelCanvas canvas, PartKey part, Rect2 place)
-    {
-        var workshop = Session.Workshop;
-        var count = workshop.Inventory.GetCount(part);
-        var ordered = workshop.PendingOrders.Concat(workshop.Storage).Where(o => o.Part == part).Sum(o => o.Quantity);
-        var noted = workshop.Notes.GetCount(part);
-        var (x, y, width, height) = (place.Position.X, place.Position.Y, place.Size.X, place.Size.Y);
-
-        // The part that the open device needs is easy to find.
-        var isNeeded = part.Model == Device.Model && Device.GetComponent(part.Component) is { IsBroken: true, IsTested: true };
-        if (isNeeded)
-            canvas.Rect(x - 4, y - 4, width + 8, height + 8, "#ffc870");
-        canvas.Inset(x, y, width, height, isNeeded ? "#5a4632" : "#33233a");
-
-        var icon = CreatePartIcon(part.Model, part.Component, new Rect2(place.Position + new Vector2(14, 4), PartIconSize));
-        icon.Modulate = new Color(1, 1, 1, count > 0 ? 1 : 0.22f);
-        _shelfContent.AddChild(icon);
-
-        AddText(_shelfContent, $"{count}", new Vector2(x + 6, y + height - 26), count > 0 ? "#f0e6d8" : "#ff9c84");
-        if (ordered > 0)
-            AddText(_shelfContent, $"+{ordered}", new Vector2(x + 50, y + height - 26), "#9fd08a");
-        if (noted > 0)
-            AddTag(_shelfContent, $"{noted}", new Vector2(x + width - 24, y + 2), "#a8842c");
-
-        AddArea(_shelfContent, place, $"{part.DisplayName}\nIn stock: {count}"
-            + (ordered > 0 ? $"\nOrdered: {ordered}" : "") + (noted > 0 ? $"\nIn your notes: {noted}" : "")
-            + (count > 0 ? "" : "\nClick to write it down"), () => OnCompartmentClicked(part));
-    }
-
-    private void OnCompartmentClicked(PartKey part)
-    {
-        var workshop = Session.Workshop;
-
-        if (IsSliding)
-            return;
-
-        if (workshop.Inventory.Has(part))
-        {
-            _shelfHint.Text = "New parts are in the drawer at the bench too. Drag them from there.";
-            return;
-        }
-
-        NotePart(part);
-        RefreshAll();
-        _shelfHint.Text = $"{part.DisplayName} is in your notes now ({workshop.Notes.GetCount(part)}).";
-    }
-
     private static void NotePart(PartKey part)
     {
         Session.Workshop.Notes.AddPart(part);
         Session.Sounds.Play("click");
     }
-
-    private const string ShelfHint = "Click a device to work on it, or an empty box to write the part down.";
 
     // --- Pictures of parts ---
 
@@ -431,7 +331,7 @@ public partial class BenchView
         var label = UiFactory.CreateLabel(text);
         label.MouseFilter = Control.MouseFilterEnum.Ignore;
         label.AddThemeColorOverride("font_color", Colors.White);
-        var width = label.GetThemeFont("font").GetStringSize(text, fontSize: UiFactory.ToPixelFontSize(16)).X;
+        var width = label.GetThemeFont("font").GetStringSize(Language.Of(text), fontSize: UiFactory.ToPixelFontSize(16)).X;
         label.Position = new Vector2(5, -5);
 
         var tag = new PixelCanvas { Position = corner };

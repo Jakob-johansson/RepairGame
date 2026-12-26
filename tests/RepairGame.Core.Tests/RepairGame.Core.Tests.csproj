@@ -26,6 +26,7 @@
   <ItemGroup>
     <None Include="..\..\game\assets\dialogue\dialogue.json" Link="dialogue.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\game\assets\journal\journal.json" Link="journal.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\game\assets\texts\*.json" LinkBase="" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
