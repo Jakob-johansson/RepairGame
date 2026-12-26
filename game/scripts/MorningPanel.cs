@@ -14,15 +14,15 @@ public partial class MorningPanel : PanelContainer
 
     public override void _Ready()
     {
-        Position = new Vector2(276, 100);
-        CustomMinimumSize = new Vector2(600, 0);
+        Position = new Vector2(226, 84);
+        CustomMinimumSize = new Vector2(660, 0);
         Skins.MakePaper(this);
         var content = UiFactory.CreatePanelContent(this, "Good morning");
         _date = Skins.CreateText("", new Color("#8a7458"));
         content.AddChild(_date);
         _news = new VBoxContainer();
         _news.AddThemeConstantOverride("separation", 12);
-        content.AddChild(_news);
+        content.AddChild(new SnugScroll(_news, 440));
         Visible = false;
     }
 
@@ -45,6 +45,9 @@ public partial class MorningPanel : PanelContainer
                 NewsKind.Mail => ("mail", Skins.PaperInk),
                 NewsKind.Delivery => ("box", Skins.PaperInk),
                 NewsKind.Booking => ("clock", Skins.PaperInk),
+                NewsKind.Town => ("sun", new Color("#2f6f9f")),
+                NewsKind.Upgrade => ("wrench", new Color("#a8691c")),
+                NewsKind.Radio => ("radio", new Color("#2f6f9f")),
                 NewsKind.Scanner => ("scan", new Color("#a8691c")),
                 _ => ("sun", Skins.PaperInk)
             };

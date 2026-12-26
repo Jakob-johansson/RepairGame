@@ -34,13 +34,13 @@ public partial class OrderPanel : Control
 
     private const string PartsShop = "sparely.shop";
 
-    private const int CardsPerRow = 3;
+    private const int CardsPerRow = 4;
     private const float TopBar = 64;
     private const float PageMargin = 14;
     private const float BarHeight = 40;
 
-    // The notices have the space to the right of it.
-    private static readonly Rect2 Screen = new(26, 14, 850, 552);
+    // Almost the whole window. The notices are at the bottom while it's open.
+    private static readonly Rect2 Screen = new(20, 14, 1112, 556);
 
     private static readonly Site Stall = new("", "", "Nilla's parts", "Use them today. The computer is cheaper.", "#7a5236", "#c9a77c");
 
@@ -106,6 +106,7 @@ public partial class OrderPanel : Control
         AddChild(close);
 
         Visible = false;
+        VisibilityChanged += () => GameSession.Instance.HasNoticesAtBottom = Visible;
     }
 
     private void BuildBrowser()
@@ -174,7 +175,11 @@ public partial class OrderPanel : Control
 
     // The notes can be opened on top of this, and change what can be ordered.
     public override void _EnterTree() => GameSession.Instance.Notes.Closed += OnNotesClosed;
-    public override void _ExitTree() => GameSession.Instance.Notes.Closed -= OnNotesClosed;
+    public override void _ExitTree()
+    {
+        GameSession.Instance.Notes.Closed -= OnNotesClosed;
+        GameSession.Instance.HasNoticesAtBottom = false;
+    }
 
     private void OnNotesClosed()
     {
@@ -605,7 +610,8 @@ public partial class OrderPanel : Control
         }
 
         // What is already there goes last.
-        foreach (var upgrade in UpgradeCatalog.All.OrderBy(u => _workshop.Upgrades.Has(u.Type)))
+        var offers = UpgradeCatalog.All.Where(u => _workshop.Upgrades.Has(u.Type) || u.FirstDay <= _day!.DayNumber + DaysAhead).ToList();
+        foreach (var upgrade in offers.OrderBy(u => _workshop.Upgrades.Has(u.Type)))
         {
             var card = new PanelContainer();
             _content.AddChild(card);
@@ -625,10 +631,17 @@ public partial class OrderPanel : Control
             button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(button);
         }
+
+        if (offers.Count < UpgradeCatalog.All.Count)
+            _content.AddChild(Skins.CreateText("We are drawing something new right now. Look in again later!", Skins.FadedInk, wraps: true));
     }
+
+    // What comes within a week can be read about before it's for sale. The rest is a surprise.
+    private const int DaysAhead = 7;
 
     private string DescribeUpgradeButton(Upgrade upgrade) =>
         _workshop!.Upgrades.Has(upgrade.Type) ? "Yours"
+        : !_workshop.IsUpgradeOut(upgrade) ? $"From day {upgrade.FirstDay}"
         : upgrade.Requires is { } first && !_workshop.Upgrades.Has(first) ? $"First: {UpgradeCatalog.Get(first).Name}"
         : _workshop.Reputation.Value < upgrade.RequiredReputation ? $"Needs {upgrade.RequiredReputation} reputation"
         : $"Buy ({upgrade.Cost} kr)";

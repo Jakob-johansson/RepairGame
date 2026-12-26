@@ -207,6 +207,8 @@ public partial class DialogueBox : PanelContainer
             Session.Announce(note);
         else if (dialogue.When == DialogueMoment.Special && dialogue.Id == LongTable.InviteDialogue(dialogue.Customer!))
             Session.Announce(DescribeGuests(dialogue.Customer!));
+        else if (dialogue.When == DialogueMoment.Special && dialogue.Id == RadioStory.HelpDialogue(dialogue.Customer!))
+            Session.Announce(DescribeStation(dialogue.Customer!));
         else if (dialogue.When == DialogueMoment.Return)
             GiveBack(dialogue.Customer!);
 
@@ -227,6 +229,14 @@ public partial class DialogueBox : PanelContainer
         var count = LongTable.Guests(Session.SeenDialogues).Count;
         return count < LongTable.EnoughGuests ? $"{person} is coming to the long table! {count} of {LongTable.EnoughGuests} so far."
             : $"{person} is coming to the long table! That makes {count}. You can put up the note on the board.";
+    }
+
+    private static string DescribeStation(string person)
+    {
+        var count = RadioStory.Found(Session.SeenDialogues).Count;
+        return count < RadioStory.EnoughHelpers ? $"{person} is in! {count} of {RadioStory.EnoughHelpers} for Radio Main Street."
+            : count > RadioStory.EnoughHelpers ? $"{person} is in, too! It's getting crowded up there."
+            : $"{person} is in! Now the station has everything, except a mast. There is a jar for it on the notice board.";
     }
 
     /// <summary>Everybody has a voice of their own, that follows from the letters in the name.</summary>

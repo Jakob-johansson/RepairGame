@@ -42,6 +42,8 @@ public partial class TownView : StreetView
         ("Viggo", new Vector2(1270, 560))
     ];
 
+    private static readonly Vector2 Clock = new(330, 672);
+
     private YearEndPanel _yearEndPanel = null!;
 
     private static bool IsLastEvening => YearEnd.IsLastEvening(Session.Day);
@@ -87,6 +89,13 @@ public partial class TownView : StreetView
         BuildWalls();
         BuildStreetThings();
         AddGlow(new Vector2(340, 345), 1.7f);
+        if (TownProjects.IsBuilt(Session.Workshop, TownProjects.Mast))
+        {
+            AddChild(TownArt.Create("radio_mast", new Vector2(1240, 106)));
+            AddChild(TownArt.Create(RadioStory.IsOnAir(Session.SeenDialogues) ? "radio_sign_on" : "radio_sign_off", new Vector2(BarDoor.X, 290)));
+        }
+        if (TownProjects.IsBuilt(Session.Workshop, TownProjects.Clock))
+            AddClock();
 
         if (SuneShop.IsOpen(Session.Day))
             AddGlow(new Vector2(600, 190), 1.6f);
@@ -101,6 +110,16 @@ public partial class TownView : StreetView
         AddSpot("Your shop", ShopDoor, () => GoTo(GameSession.ShopScene, GameSession.FromTown));
         AddSpot("Notice board", new Vector2(475, 428), () => _noticePanel.Open(Session.DayNumber));
         AddSpot("Sune's Umbrellas", AlleyDoor, EnterSuneShop);
+
+        if (TownProjects.IsBuilt(Session.Workshop, TownProjects.Lights))
+        {
+            AddChild(new StreetLights(IsEvening));
+            AddSpot("The lights", new Vector2(330, 480), () => TalkAtProject(TownProjects.Lights,
+                "Two hundred and six lights. One of them blinks. It's fine. It's supposed to."));
+        }
+        if (TownProjects.IsBuilt(Session.Workshop, TownProjects.Clock))
+            AddSpot("The town clock", Clock + new Vector2(0, 18), () => TalkAtProject(TownProjects.Clock,
+                "Three minutes slow. The whole street has agreed to be."));
 
         if (IsLastEvening)
         {
@@ -268,6 +287,30 @@ public partial class TownView : StreetView
             [new(-50, 708), new(560, 708, 4), new(1850, 708)],
             [new(1850, 444), new(1210, 444, 4, Facing.Up), new(BarDoor.X, 440), new(BarDoor.X, 414)]);
         AddSparrows(new Vector2(790, 700), new Vector2(822, 712), new Vector2(938, 704), new Vector2(400, 560), new Vector2(436, 572));
+    }
+
+    // Three minutes slow, whatever the time is.
+    private void AddClock()
+    {
+        Sorted.AddChild(TownArt.Create("town_clock", Clock));
+        Block(Clock.X - 26, Clock.Y - 18, Clock.X + 26, Clock.Y);
+        AddGlow(Clock + new Vector2(0, -150), 1.4f);
+
+        var minutes = Session.Day.CurrentTime - 3;
+        var hands = new PixelCanvas { Position = Clock + new Vector2(0, 1) };
+        Sorted.AddChild(hands);
+        AddHand(hands, minutes / 60f / 12, 8);
+        AddHand(hands, minutes % 60 / 60f, 11);
+    }
+
+    private static void AddHand(PixelCanvas canvas, float turn, int length)
+    {
+        var direction = Vector2.Up.Rotated(turn * Mathf.Tau);
+        for (var i = 0; i < length; i++)
+        {
+            var pixel = (direction * i).Round() * PixelCanvas.Pixel;
+            canvas.Rect(pixel.X, pixel.Y - 155, 2, 2, "#3a2c3e");
+        }
     }
 
     private void BuildWalls()

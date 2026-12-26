@@ -7,14 +7,21 @@ using RepairGame.Core.Town;
 /// <summary>The path along the lake. There is nothing to earn here, and that is the point.</summary>
 public partial class ParkView : PlaceView
 {
-    private const float BenchX = 576f;
+    private const float BenchX = 540f;
     private const float GolfenX = 720f;
-    private const float BalderX = 432f;
-    private const float WalkerX = 960f;
+    private const float BalderX = 384f;
+    private const float WalkerX = 884f;
+    private const float BoatX = 634f;
 
-    // The boards and legs of the bench in the picture. They are drawn again in front of whoever sits there.
-    private static readonly Rect2[] BenchParts =
-        [new(246, 184, 84, 7), new(246, 193, 84, 7), new(242, 202, 92, 6), new(250, 182, 5, 38), new(322, 182, 5, 38)];
+    private static bool HasBoat => TownProjects.IsBuilt(Session.Workshop, TownProjects.Boat);
+
+    // In pixels of the picture, see bench() in tools/modern_art/lake.py. The boards are drawn again in front of whoever sits there.
+    private static readonly Rect2[] BenchParts = [new(254, 186, 72, 6), new(254, 193, 72, 6), new(254, 200, 72, 6), new(252, 209, 76, 5)];
+    private const int SittingFeet = 224;
+
+    private const float DogX = 996f;
+    private const float DogOwnerX = 1048f;
+    private const float DogY = 520f;
 
     private readonly List<Cat> _cats = [];
     private Node2D _sitting = null!;
@@ -31,12 +38,14 @@ public partial class ParkView : PlaceView
     protected override float MinX => 60f;
     protected override float MaxX => 1090f;
     protected override bool IsIndoors => false;
-    protected override float FloorY => 520f;
-    protected override string Ground => SeasonLook.Ground("grass");
+    protected override float FloorY => 536f;
+    protected override string Ground => SeasonLook.Ground("stone");
 
     // Somebody out for a walk, on the days they do that.
     private static string? Walker =>
         Townspeople.FindAt(TownPlace.Park, Session.DayNumber, TownHours.IsEvening(Session.Day));
+
+    private static string? DogOwner => Passersby.WithDog(Session.DayNumber, TownHours.IsEvening(Session.Day));
 
     protected override Node2D Pose => _sitting;
 
@@ -44,10 +53,18 @@ public partial class ParkView : PlaceView
 
     protected override void BuildPlace()
     {
+        if (HasBoat)
+            AddChild(TownArt.Create("rowboat", new Vector2(BoatX, 446)));
         BuildSitting();
 
         if (Walker is { } walker)
-            AddPerson(walker, WalkerX, FloorY, facesLeft: true);
+            AddPerson(walker, WalkerX, DogY, facesLeft: true);
+
+        if (DogOwner is { } owner)
+        {
+            AddPerson(owner, DogOwnerX, DogY - 4, facesLeft: true);
+            AddChild(TownArt.Create("park_dog", new Vector2(DogX, DogY)));
+        }
 
         foreach (var cat in new[] { Session.Workshop.Golfen, Session.Workshop.Balder }.Where(c => c.IsInPark(Session.Day)))
         {
@@ -60,17 +77,33 @@ public partial class ParkView : PlaceView
     {
         AddInteraction("Main Street", DoorX, () => GoToTown(GameSession.FromPark));
         AddInteraction("Bench", BenchX, SitDown);
-        AddInteraction("Sign", 800, () => Session.Say("\"Please don't feed the ducks. They have started to bring friends.\""));
+        if (HasBoat)
+            AddInteraction("The boat", BoatX, RowOut);
+        AddInteraction("Sign", 802, () => Session.Say("\"Please don't feed the ducks. They have started to bring friends.\""));
 
         if (Walker is { } walker)
             AddInteraction(walker, WalkerX - 30, () => TalkOr(walker, $"{walker} is looking at the water. You look too."));
 
-        // Golfen is reached from the bench, and Balder from the other side of it.
+        if (DogOwner is { } owner)
+            AddInteraction("The dog", DogX - 20, () => Session.Say(Session.DayNumber % 2 == 0
+                ? $"It leans on your leg with all its weight. {owner} says it does that to everybody. The dog says it doesn't."
+                : $"A tail that could sweep the whole path. {owner} had other plans for the walk, but you can see who decides."));
+
         foreach (var cat in _cats)
-            AddInteraction(cat.Visits == 0 ? "The cat" : cat.Name, XOf(cat) + (cat == Session.Workshop.Golfen ? -40 : 40), () => PetCat(cat));
+            AddInteraction(cat.Visits == 0 ? "The cat" : cat.Name, XOf(cat), () => PetCat(cat));
     }
 
     private static float XOf(Cat cat) => cat == Session.Workshop.Golfen ? GolfenX : BalderX;
+
+    private void RowOut()
+    {
+        if (Session.Dialogues.FindById(TownProjects.Get(TownProjects.Boat).Dialogue, Session.SeenDialogues) is { } dialogue)
+            Open(dialogue);
+        else
+            Session.Say(TownHours.IsEvening(Session.Day)
+                ? "You row out until you can't hear the street. Then you turn around, because you miss it."
+                : "One circle, like always. The ducks have started to use you as a clock.");
+    }
 
     private void SitDown()
     {
@@ -85,9 +118,7 @@ public partial class ParkView : PlaceView
         AddChild(_sitting);
 
         if (CharacterArt.Frames(CharacterArt.Player, Facing.Up)[0] is AtlasTexture { Region: var region } back)
-            _sitting.AddChild(ArtStyle.CreatePicture(
-                new AtlasTexture { Atlas = back.Atlas, Region = region with { Size = new Vector2(region.Size.X, 47) } },
-                new Vector2(BenchX - region.Size.X, 372)));
+            _sitting.AddChild(ArtStyle.CreatePicture(back, new Vector2(BenchX - region.Size.X, 80 + (SittingFeet - region.Size.Y) * PixelCanvas.Pixel)));
 
         if (ArtStyle.Find(Picture) is not { } picture)
             return;

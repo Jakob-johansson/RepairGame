@@ -20,7 +20,8 @@ public partial class CustomerNpc : Node2D
 
     public string CustomerName { get; set; } = "";
 
-    public CustomerWish Wish { get; set; }
+    /// <summary>Null for somebody who only wants to talk.</summary>
+    public CustomerWish? Wish { get; set; }
 
     public override void _Ready()
     {
@@ -48,7 +49,8 @@ public partial class CustomerNpc : Node2D
         above.AddChild(nameLabel);
 
         _bubble = new SpeechBubble { Position = new Vector2(0, -36) };
-        _bubble.Show(Wish);
+        if (Wish is { } wish)
+            _bubble.Show(wish);
         above.AddChild(_bubble);
 
         // Whoever comes in through the door shows up on the mat.

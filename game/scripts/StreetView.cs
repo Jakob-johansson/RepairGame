@@ -109,6 +109,15 @@ public abstract partial class StreetView : Node2D
     protected void AddClosedPlace(string name, Vector2 position, string message) =>
         AddSpot(name, position, () => Session.Say(message));
 
+    /// <summary>Something the town has paid for together. The first time somebody else is there too.</summary>
+    protected void TalkAtProject(string id, string message)
+    {
+        if (Session.Dialogues.FindById(TownProjects.Get(id).Dialogue, Session.SeenDialogues) is { } dialogue)
+            DialogueBox.Open(dialogue);
+        else
+            Session.Say(message);
+    }
+
     /// <summary>A panel that is closed with E or Esc. The player stands still while it's open.</summary>
     protected T AddPanel<T>(T panel) where T : Control
     {

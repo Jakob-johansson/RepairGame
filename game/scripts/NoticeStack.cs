@@ -12,6 +12,7 @@ public partial class NoticeStack : CanvasLayer
     private const float Width = 240f;
     private const float Right = 1136f;
     private const float Top = 88f;
+    private const float Bottom = 624f;
     private const float Gap = 6f;
     private const float FadeSeconds = 0.35f;
     private const int MaxNotices = 3;
@@ -32,6 +33,9 @@ public partial class NoticeStack : CanvasLayer
 
     private readonly List<Notice> _notices = new();
     private Vector2 _pointer;
+
+    /// <summary>The newest one is at the bottom, and the others above it.</summary>
+    public bool IsAtBottom { get; set; }
 
     private static GameSession Session => GameSession.Instance;
 
@@ -90,7 +94,7 @@ public partial class NoticeStack : CanvasLayer
         if (!Visible || Session.IsTransitioning)
             return;
 
-        var y = Top;
+        var y = IsAtBottom ? Bottom : Top;
         foreach (var notice in _notices.ToList())
         {
             notice.SecondsLeft -= (float)delta;
@@ -104,6 +108,8 @@ public partial class NoticeStack : CanvasLayer
             // The height follows from how the text wraps, which isn't known until it has been drawn once.
             var panel = notice.Panel;
             panel.Size = new Vector2(Width, 0);
+            if (IsAtBottom)
+                y -= panel.Size.Y;
             var target = new Vector2(Right - Width, y);
             var isNew = notice.Shown == 0;
             notice.Shown += (float)delta;
@@ -115,7 +121,7 @@ public partial class NoticeStack : CanvasLayer
             var alpha = isHovered && IsSomethingBehind ? 0.15f : isHovered ? 1f : RestingAlpha;
             var fade = Mathf.Min(1, Mathf.Min(notice.Shown, notice.SecondsLeft) / FadeSeconds);
             panel.Modulate = new Color(1, 1, 1, alpha * fade);
-            y += panel.Size.Y + Gap;
+            y += IsAtBottom ? -Gap : panel.Size.Y + Gap;
         }
     }
 

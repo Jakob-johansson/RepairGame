@@ -340,6 +340,9 @@ public partial class GameSession : Node
     /// <summary>Lets the notices that are showing now fade away.</summary>
     public void DismissNotices() => _notices.FadeAll();
 
+    /// <summary>For panels with buttons in the top right corner.</summary>
+    public bool HasNoticesAtBottom { set => _notices.IsAtBottom = value; }
+
     private bool CanTakeOutPhone => !IsAtTitle && !IsTransitioning && !IsClockPaused;
 
     public void OpenPhone()
@@ -499,7 +502,9 @@ public partial class GameSession : Node
 
         // A morning with news gets a paper of its own. The phone keeps it all for later.
         var text = MorningNews.Describe(news, DayNumber);
-        UnreadMorning = news.Any(n => n.Kind != NewsKind.Quiet) ? news : null;
+        // The radio alone only gets a paper when it knows something about tomorrow.
+        var hasTip = TownDays.On(DayNumber + 1, Workshop) is not null;
+        UnreadMorning = news.Any(n => n.Kind != NewsKind.Quiet && (n.Kind != NewsKind.Radio || hasTip)) ? news : null;
         if (UnreadMorning is null)
             Message = text;
         else
@@ -546,7 +551,11 @@ public partial class GameSession : Node
             ? ViggoStory.CreateJob(_priceList, Workshop.PriceMultiplier)
             : null;
 
-        Day.OpenShop(ingasJob ?? viggosJob);
+        var storyJob = ingasJob ?? viggosJob;
+        if (storyJob is null && CustomerStories.Next(Workshop, DayNumber, SeenDialogues) is { } visit)
+            storyJob = CustomerStories.CreateJob(visit, _priceList, Workshop.PriceMultiplier);
+
+        Day.OpenShop(storyJob);
         _minuteAccumulator = 0;
         Say("You turn the sign on the door. The shop is open!");
     }
@@ -633,6 +642,7 @@ public partial class GameSession : Node
         // The rent is taken before saving, so loading can't take it twice.
         var rent = Rent.IsRentDay(DayNumber) ? Workshop.CollectRent() : null;
 
+        TownProjects.PassNight(Workshop, DayNumber, SeenDialogues);
         Workshop.Diary.Write(Day, _talkedToToday);
         var saved = TryWrite(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
         StartNextDay(rent);

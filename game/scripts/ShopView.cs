@@ -27,6 +27,10 @@ public partial class ShopView : Node2D
     private static readonly Vector2 FirstInQueue = new(226, FloorY);
     private static readonly Vector2 AtCounter = new(298, 336);
 
+    /// <summary>Right of the counter, where the player can get to them without coming out from behind it.</summary>
+    private static readonly Vector2 VisitorSpot = new(500, 346);
+    private const float VisitorX = 562f;
+
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
     private Node2D _customerLayer = null!;
@@ -35,6 +39,7 @@ public partial class ShopView : Node2D
     private Node2D _windowPhones = null!;
     private string? _shownPhones;
     private CustomerNpc? _counterNpc;
+    private CustomerNpc? _visitor;
     private Node2D? _youths;
     private PlayerCharacter _player = null!;
     private GameHud _hud = null!;
@@ -70,6 +75,7 @@ public partial class ShopView : Node2D
         _player.Position = new Vector2(startX, FloorAt(startX));
 
         SyncCustomers(placeInstantly: true);
+        SyncVisitor(placeInstantly: true);
         _hud.Refresh(BuildHint());
     }
 
@@ -77,6 +83,7 @@ public partial class ShopView : Node2D
     {
         MovePlayer(delta);
         SyncCustomers(placeInstantly: false);
+        SyncVisitor(placeInstantly: false);
         _hud.Refresh(BuildHint());
 
         _room.IsNight = _counterNight.Visible = Session.Day.IsOver;
@@ -236,7 +243,12 @@ public partial class ShopView : Node2D
             : null;
 
         Dialogue? dialogue = null;
-        if (moment is { } now && day.NextCustomer is { } customer && customer != Session.LastTalkedTo)
+        if (day.NextCustomer?.Job.StoryId is { } story && moment is not null)
+        {
+            dialogue = Session.Dialogues.FindById(moment == DialogueMoment.PickupReady ? StoryVisit.PickupIdOf(story) : story, Session.SeenDialogues);
+            Session.LastTalkedTo = day.NextCustomer;
+        }
+        else if (moment is { } now && day.NextCustomer is { } customer && customer != Session.LastTalkedTo)
         {
             var name = customer.Job.CustomerName;
             dialogue = Session.Dialogues.FindForCustomer(
@@ -248,6 +260,39 @@ public partial class ShopView : Node2D
             _counterPanel.Open(Session.Day);
         else
             _dialogueBox.Open(dialogue, () => _counterPanel.Open(Session.Day));
+    }
+
+    // --- Somebody who only wanted to say something ---
+
+    private void SyncVisitor(bool placeInstantly)
+    {
+        var visit = ShopMoments.Find(Session.Dialogues, Session.Day, Session.SeenDialogues);
+        if (visit is not null && _visitor is null)
+        {
+            _visitor = SpawnCustomer(visit.Customer!, null, placeInstantly ? VisitorSpot : CustomerNpc.Door);
+            _visitor.HidePatience();
+            _visitor.MoveTo(VisitorSpot, Facing.Up);
+            _interactions = [.. _interactions, new Interaction(visit.Customer!, VisitorX, () => TalkToVisitor(visit), Facing.Down)];
+            if (!placeInstantly)
+                Session.Sounds.Play("shop_door");
+        }
+        else if (visit is null && _visitor is not null && !_dialogueBox.Visible)
+        {
+            SendVisitorHome(happy: false);
+        }
+    }
+
+    private void TalkToVisitor(Dialogue visit) => _dialogueBox.Open(visit, () =>
+    {
+        Session.Day.HasHadVisitor = true;
+        SendVisitorHome(happy: true);
+    });
+
+    private void SendVisitorHome(bool happy)
+    {
+        _visitor?.Leave(happy);
+        _visitor = null;
+        _interactions = _interactions.Where(i => i.X != VisitorX).ToArray();
     }
 
     private void GoOut()
@@ -432,7 +477,7 @@ public partial class ShopView : Node2D
         }
     }
 
-    private CustomerNpc SpawnCustomer(string name, CustomerWish wish, Vector2 place)
+    private CustomerNpc SpawnCustomer(string name, CustomerWish? wish, Vector2 place)
     {
         var npc = new CustomerNpc
         {

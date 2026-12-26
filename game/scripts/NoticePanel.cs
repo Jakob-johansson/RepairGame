@@ -91,6 +91,13 @@ public partial class NoticePanel : PanelContainer
                 notices.RemoveAt(notices.Count - 1);
         }
 
+        if (TownProjects.Current(GameSession.Instance.Workshop, dayNumber, GameSession.Instance.SeenDialogues) is { } project)
+        {
+            Pin(CreateJar(project, dayNumber));
+            if (notices.Count > 0)
+                notices.RemoveAt(notices.Count - 1);
+        }
+
         foreach (var notice in notices)
             Pin(CreateNote(notice));
 
@@ -167,6 +174,74 @@ public partial class NoticePanel : PanelContainer
         };
         note.GetChild<VBoxContainer>(0).AddChild(button);
         return note;
+    }
+
+    /// <summary>What the town is saving for. It's built during the night when there is enough.</summary>
+    private PanelContainer CreateJar(TownProject project, int dayNumber)
+    {
+        var session = GameSession.Instance;
+        var workshop = session.Workshop;
+        var missing = TownProjects.Missing(workshop, project);
+        var note = CreateNote(new Notice(project.Name, missing > 0 ? project.Text : "That's enough! They start tonight."));
+        var column = note.GetChild<VBoxContainer>(0);
+        column.AddChild(new MoneyJar { Collected = project.Cost - missing, Cost = project.Cost });
+        if (missing == 0)
+            return note;
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        column.AddChild(row);
+        foreach (var amount in TownProjects.Gifts.Where(g => g < missing).Append(missing))
+        {
+            var button = new Button
+            {
+                Text = amount == missing ? $"The rest ({amount})" : $"{amount} kr",
+                Disabled = !TownProjects.CanGive(workshop, project, amount),
+                FocusMode = FocusModeEnum.None
+            };
+            button.Pressed += () =>
+            {
+                TownProjects.Give(workshop, project, amount);
+                session.Sounds.Play("pay");
+                if (TownProjects.Missing(workshop, project) == 0)
+                    session.Announce("The jar is full! Somebody behind you starts to clap. They begin tonight.");
+                Open(dayNumber);
+            };
+            row.AddChild(button);
+        }
+
+        return note;
+    }
+
+    /// <summary>A line that fills up like a thermometer, drawn with a pen on the note.</summary>
+    private partial class MoneyJar : Control
+    {
+        public int Collected { get; init; }
+        public int Cost { get; init; }
+
+        public override void _Ready()
+        {
+            CustomMinimumSize = new Vector2(376, 36);
+            MouseFilter = MouseFilterEnum.Ignore;
+            var words = Skins.CreateText($"{Collected} of {Cost} kr", Skins.PaperInk);
+            words.Position = new Vector2(0, 12);
+            AddChild(words);
+        }
+
+        public override void _Draw()
+        {
+            var ink = new Color("#5a4632");
+            DrawRect(new Rect2(2, 0, 372, 2), ink);
+            DrawRect(new Rect2(2, 12, 372, 2), ink);
+            DrawRect(new Rect2(0, 2, 2, 10), ink);
+            DrawRect(new Rect2(374, 2, 2, 10), ink);
+
+            // Crayon: every other pixel is a little lighter.
+            var filled = (int)(368f * Collected / Cost) / 2;
+            for (var x = 0; x < filled; x++)
+                for (var y = 0; y < 4; y++)
+                    DrawRect(new Rect2(4 + x * 2, 3 + y * 2, 2, 2), new Color((x + y) % 3 == 0 ? "#d8685a" : "#c8483e"));
+        }
     }
 
     private PanelContainer CreateErrand(Errand errand, int dayNumber)
