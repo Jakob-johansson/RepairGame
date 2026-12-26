@@ -105,6 +105,22 @@ public class LongGameTests
         Assert.Contains(MorningNews.List(CreateDay(number, workshop), workshop, _seen), n => n.Kind == NewsKind.Town);
     }
 
+    [Fact]
+    public void TownDay_IsRememberedInTheDiary_ButNotOnADayOff()
+    {
+        var workshop = CreateWorkshop();
+        var number = Enumerable.Range(1, 500).First(d => TownDays.On(d, workshop) is not null);
+        var memory = TownDays.On(number, workshop)!.Memory;
+
+        workshop.Diary.Write(CreateDay(number, workshop), []);
+        Assert.Contains(memory, workshop.Diary.Entries[^1].Text);
+
+        var dayOff = CreateDay(number, workshop);
+        dayOff.TakeOff(number);
+        workshop.Diary.Write(dayOff, []);
+        Assert.DoesNotContain(memory, workshop.Diary.Entries[^1].Text);
+    }
+
     // --- The jar ---
 
     [Fact]
@@ -188,7 +204,7 @@ public class LongGameTests
         _seen.UnionWith(["ralf_first", RadioStory.FirstDialogue]);
         Assert.Equal(RadioStory.PlanDialogue, _library.FindSpecial("Ralf", _seen)!.Id);
         _seen.Add(RadioStory.PlanDialogue);
-        Assert.True(RadioStory.IsCollecting(_seen));
+        Assert.False(RadioStory.NeedsMast(_seen));
 
         foreach (var person in RadioStory.Helpers.Take(RadioStory.EnoughHelpers))
         {
@@ -281,7 +297,7 @@ public class LongGameTests
         Assert.All(CustomerStories.All, v =>
         {
             Assert.Equal((v.Person, DialogueMoment.Story), (ids[v.Id].Customer, ids[v.Id].When));
-            Assert.Equal((v.Person, DialogueMoment.Story), (ids[v.PickupId].Customer, ids[v.PickupId].When));
+            Assert.Equal((v.Person, DialogueMoment.Story), (ids[StoryVisit.PickupIdOf(v.Id)].Customer, ids[StoryVisit.PickupIdOf(v.Id)].When));
             Assert.Contains(v.Part, DeviceCatalog.Get(v.ModelId).Components);
             Assert.Contains(v.Person, RepairJobGenerator.CustomerNames);
         });
