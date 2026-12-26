@@ -78,7 +78,7 @@ public class PhoneOfferGenerator
             ? PickFault(model.Components.Where(c => c != first))
             : null;
 
-        var device = new Device(model, model.Components.Select(c => new Component(c, isBroken: c == first || c == second)));
+        var device = Device.CreateBroken(model, first, second);
         var clue = Pick(Clues[first]);
 
         // The second clue must say something new, even when both faults could give the same one.
@@ -108,9 +108,7 @@ public class PhoneOfferGenerator
 
         var first = PickFault(model.Components);
         ComponentType? second = roll > 1 - TwoFleaFaultsChance ? PickFault(model.Components.Where(c => c != first)) : null;
-        var device = new Device(model, model.Components.Select(c => new Component(c, isBroken: c == first || c == second)));
-
-        return new PhoneOffer(device, talk, "", price);
+        return new PhoneOffer(Device.CreateBroken(model, first, second), talk, "", price);
     }
 
     internal ComponentType PickFault(IEnumerable<ComponentType> components)

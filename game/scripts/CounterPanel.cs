@@ -60,8 +60,7 @@ public partial class CounterPanel : PanelContainer
     {
         var content = UiFactory.CreatePanelContent(this, "COUNTER");
 
-        _quickFixSection = new VBoxContainer();
-        _quickFixSection.AddThemeConstantOverride("separation", 8);
+        _quickFixSection = UiFactory.CreateColumn(8);
         content.AddChild(_quickFixSection);
 
         _quickFixCard = new CustomerCard();
@@ -86,11 +85,9 @@ public partial class CounterPanel : PanelContainer
         _quoteLabel.AddThemeColorOverride("font_color", new Color("#f6dcae"));
         content.AddChild(_quoteLabel);
 
-        var words = new VBoxContainer();
-        words.AddThemeConstantOverride("separation", 0);
+        var words = UiFactory.CreateColumn(0);
         content.AddChild(words);
-        _payRow = new HBoxContainer();
-        _payRow.AddThemeConstantOverride("separation", 8);
+        _payRow = UiFactory.CreateRow(8);
         words.AddChild(_payRow);
         _payLabel = UiFactory.CreateLabel();
         _payRow.AddChild(_payLabel);
@@ -171,8 +168,7 @@ public partial class CounterPanel : PanelContainer
     // Only shown while somebody is about to pay.
     private void BuildAccessorySection(Container content)
     {
-        _accessorySection = new VBoxContainer();
-        _accessorySection.AddThemeConstantOverride("separation", 8);
+        _accessorySection = UiFactory.CreateColumn(8);
         content.AddChild(_accessorySection);
 
         _accessorySection.AddChild(UiFactory.CreateDivider());
@@ -204,8 +200,7 @@ public partial class CounterPanel : PanelContainer
 
     private HBoxContainer CreateRow(Container parent)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
+        var row = UiFactory.CreateRow(8);
         parent.AddChild(row);
         _rows.Add(row);
         return row;
@@ -288,84 +283,88 @@ public partial class CounterPanel : PanelContainer
 
     private void RefreshNextCustomer(WorkDay day)
     {
-        var next = day.NextCustomer;
-        var pickup = next?.Pickup;
-        var newJob = next is { HasNewJob: true } ? next.Job : null;
-        var showPromises = newJob is { IsQuickFix: false } && !day.IsHaggling;
-
-        _handBackButton.Visible = pickup is not null;
-        _notReadyButton.Visible = pickup is not null && day.CanExplainNotReady;
-        _fixNowButton.Visible = newJob is { IsQuickFix: true };
-        _twoHoursButton.Visible = showPromises;
-        _beforeClosingButton.Visible = showPromises;
-        _laterButton.Visible = showPromises;
-        _earlierDayButton.Visible = showPromises;
-        _laterDayButton.Visible = showPromises;
-        _turnAwayButton.Visible = newJob is not null;
-        _sellButton.Visible = next is { IsBuying: true };
-        _matchButton.Visible = day.IsHaggling;
-        _convinceButton.Visible = day.IsHaggling;
-        _openShopButton.Visible = !day.HasOpened;
-        _dayOffButton.Visible = !day.HasOpened && day.CanTakeOff(day.DayNumber);
-        _nextLabel.Visible = true;
+        // Whoever is paying at the counter comes first. It also keeps the panel from growing taller than the screen.
+        var isPaying = day.QuickFixJob is { } quickFix && day.AccessoryCustomer == quickFix;
+        var next = isPaying ? null : day.NextCustomer;
+        ShowButtonsFor(next, day);
+        _nextLabel.Visible = !isPaying;
         _nextCard.Visible = _greetingLabel.Visible = _quoteLabel.Visible = _payRow.Visible = false;
 
-        // Whoever is paying at the counter comes first. It also keeps the panel from growing taller than the screen.
-        if (day.QuickFixJob is { } quickFix && day.AccessoryCustomer == quickFix)
-        {
-            foreach (var control in new Control[]
-                     {
-                         _nextLabel, _handBackButton, _notReadyButton, _fixNowButton, _twoHoursButton,
-                         _beforeClosingButton, _laterButton, _earlierDayButton, _laterDayButton, _turnAwayButton, _sellButton,
-                         _matchButton, _convinceButton
-                     })
-                control.Visible = false;
+        if (isPaying)
             return;
-        }
 
         if (!day.HasOpened)
-        {
-            var promised = day.CountPromised(day.DayNumber);
-            _openShopButton.Text = day.IsDayOff ? "Open anyway" : "Open the shop";
-            _dayOffButton.Text = "Take the day off";
-            _nextLabel.Text = day.IsDayOff
-                ? "It's your day off. Rest in bed when you want it to be evening."
-                : "The sign on the door says CLOSED. Time stands still until you open, so get ready in peace."
-                    + (promised > 0 && day.CanTakeOff(day.DayNumber)
-                        ? $"\n\n{promised} customer(s) are promised something today. They would have to come another day, and like you a little less."
-                        : "");
-            return;
-        }
-
-        if (next is null)
-        {
+            ShowClosedShop(day);
+        else if (next is null)
             _nextLabel.Text = "No one is waiting.";
-            return;
-        }
+        else
+            ShowCustomer(next, day);
+    }
 
-        var job = next.Job;
-        _nextCard.Show(job.CustomerName, job.Device.Model,
-            next.IsBuying ? "WANTS TO BUY" : pickup is not null ? "PICKUP" : next.HasBooked ? "BOOKED" : "NEXT IN LINE",
+    private void ShowButtonsFor(WaitingCustomer? next, WorkDay day)
+    {
+        var newJob = next is { HasNewJob: true } ? next.Job : null;
+        var isHaggling = next is not null && day.IsHaggling;
+
+        _handBackButton.Visible = next?.Pickup is not null;
+        _notReadyButton.Visible = next?.Pickup is not null && day.CanExplainNotReady;
+        _fixNowButton.Visible = newJob is { IsQuickFix: true };
+        foreach (var promise in new[] { _twoHoursButton, _beforeClosingButton, _laterButton, _earlierDayButton, _laterDayButton })
+            promise.Visible = newJob is { IsQuickFix: false } && !isHaggling;
+        _turnAwayButton.Visible = newJob is not null;
+        _sellButton.Visible = next is { IsBuying: true };
+        _matchButton.Visible = _convinceButton.Visible = isHaggling;
+        _openShopButton.Visible = !day.HasOpened;
+        _dayOffButton.Visible = !day.HasOpened && day.CanTakeOff(day.DayNumber);
+    }
+
+    private void ShowClosedShop(WorkDay day)
+    {
+        var promised = day.CountPromised(day.DayNumber);
+        _openShopButton.Text = day.IsDayOff ? "Open anyway" : "Open the shop";
+        _dayOffButton.Text = "Take the day off";
+        _nextLabel.Text = day.IsDayOff
+            ? "It's your day off. Rest in bed when you want it to be evening."
+            : "The sign on the door says CLOSED. Time stands still until you open, so get ready in peace."
+                + (promised > 0 && day.CanTakeOff(day.DayNumber)
+                    ? $"\n\n{promised} customer(s) are promised something today. They would have to come another day, and like you a little less."
+                    : "");
+    }
+
+    private void ShowCustomer(WaitingCustomer next, WorkDay day)
+    {
+        _nextCard.Show(next.Job.CustomerName, next.Job.Device.Model,
+            next.IsBuying ? "WANTS TO BUY" : next.Pickup is not null ? "PICKUP" : next.HasBooked ? "BOOKED" : "NEXT IN LINE",
             isSmall: day.QuickFixJob is not null);
 
         if (next.IsBuying)
-        {
-            _nextLabel.Text = next.Errand is not null
-                ? $"Here for the {job.Device.Model.Name} you promised to find."
-                : "\"It looks as good as new!\"";
-            _sellButton.Text = $"Sell it (+{job.Price} kr)";
-            return;
-        }
+            ShowBuyer(next);
+        else if (next.Pickup is { } pickup)
+            ShowPickup(pickup, day);
+        else
+            ShowNewJob(next, day);
+    }
 
-        if (pickup is not null)
-        {
-            _nextLabel.Text = (day.CanHandBackPickup ? "It's ready to go home." : "They want it back, and it isn't ready.")
-                + (pickup.MissedPickups > 0 ? "\nThis is their second visit. They don't look happy." : "");
+    private void ShowBuyer(WaitingCustomer next)
+    {
+        _nextLabel.Text = next.Errand is not null
+            ? $"Here for the {next.Job.Device.Model.Name} you promised to find."
+            : "\"It looks as good as new!\"";
+        _sellButton.Text = $"Sell it (+{next.Job.Price} kr)";
+    }
 
-            _handBackButton.Text = $"Hand back (+{job.Price} kr)";
-            _handBackButton.Disabled = !day.CanHandBackPickup;
-            return;
-        }
+    private void ShowPickup(DroppedOffJob pickup, WorkDay day)
+    {
+        _nextLabel.Text = (day.CanHandBackPickup ? "It's ready to go home." : "They want it back, and it isn't ready.")
+            + (pickup.MissedPickups > 0 ? "\nThis is their second visit. They don't look happy." : "");
+
+        _handBackButton.Text = $"Hand back (+{pickup.Job.Price} kr)";
+        _handBackButton.Disabled = !day.CanHandBackPickup;
+    }
+
+    private void ShowNewJob(WaitingCustomer next, WorkDay day)
+    {
+        var job = next.Job;
 
         // With two customers at the counter only the most important fits.
         var isCrowded = day.QuickFixJob is not null;

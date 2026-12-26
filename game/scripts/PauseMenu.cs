@@ -25,9 +25,7 @@ public partial class PauseMenu : CanvasLayer
         Visible = false;
         ProcessMode = ProcessModeEnum.Always;
 
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.6f) };
-        shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(shade);
+        AddChild(UiFactory.CreateShade(0.6f));
 
         // Keeps the panel in the middle, whatever size it gets.
         var center = new CenterContainer();
@@ -36,12 +34,9 @@ public partial class PauseMenu : CanvasLayer
 
         var panel = new PanelContainer { CustomMinimumSize = new Vector2(420, 0) };
         center.AddChild(panel);
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 24);
+        var margin = UiFactory.CreateMargin(24);
         panel.AddChild(margin);
-        var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 14);
+        var content = UiFactory.CreateColumn(14);
         margin.AddChild(content);
 
         _title = UiFactory.CreateLabel();
@@ -49,8 +44,7 @@ public partial class PauseMenu : CanvasLayer
         content.AddChild(_title);
         content.AddChild(UiFactory.CreateDivider());
 
-        _buttons = new VBoxContainer();
-        _buttons.AddThemeConstantOverride("separation", 10);
+        _buttons = UiFactory.CreateColumn(10);
         content.AddChild(_buttons);
         _buttons.AddChild(UiFactory.CreateMenuButton("Continue", Close));
         _buttons.AddChild(UiFactory.CreateMenuButton("Settings", () => ShowSettings(true)));
@@ -59,8 +53,7 @@ public partial class PauseMenu : CanvasLayer
         quit.ThemeTypeVariation = UiFactory.DangerButton;
         _buttons.AddChild(quit);
 
-        _warning = new VBoxContainer();
-        _warning.AddThemeConstantOverride("separation", 10);
+        _warning = UiFactory.CreateColumn(10);
         content.AddChild(_warning);
         _warningText = UiFactory.CreateLabel();
         _warningText.AutowrapMode = TextServer.AutowrapMode.WordSmart;

@@ -25,8 +25,7 @@ public partial class QuizPanel : PanelContainer
         _question.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         content.AddChild(_question);
 
-        _answers = new VBoxContainer();
-        _answers.AddThemeConstantOverride("separation", 8);
+        _answers = UiFactory.CreateColumn(8);
         content.AddChild(_answers);
     }
 

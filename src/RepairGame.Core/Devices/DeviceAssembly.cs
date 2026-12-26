@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 namespace RepairGame.Core.Devices;
 
 /// <summary>The spot on the chip below the fan of a console, while the fan is out.</summary>
@@ -29,8 +27,6 @@ public class DeviceAssembly
 
     /// <summary>Only means something while the fan is out. Not saved either: then it has dried again.</summary>
     public PasteState Paste { get; internal set; }
-
-    public bool IsFullyAssembled => _disconnected.Count == 0 && _removed.Count == 0;
 
     internal DeviceAssembly(bool hasShield = true)
     {

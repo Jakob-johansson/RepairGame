@@ -14,8 +14,7 @@ public partial class PresentPanel : PanelContainer
         Visible = false;
 
         var content = UiFactory.CreatePanelContent(this, "The Christmas market");
-        _rows = new VBoxContainer();
-        _rows.AddThemeConstantOverride("separation", 6);
+        _rows = UiFactory.CreateColumn(6);
         content.AddChild(_rows);
     }
 
@@ -38,8 +37,7 @@ public partial class PresentPanel : PanelContainer
 
     private void AddRow(string person, string present)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 16);
+        var row = UiFactory.CreateRow(16);
         _rows.AddChild(row);
 
         var label = UiFactory.CreateLabel($"{person}: {present}");

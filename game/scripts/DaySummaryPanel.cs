@@ -26,14 +26,12 @@ public partial class DaySummaryPanel : PanelContainer
         Visible = false;
         Skins.MakePaper(this);
 
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 18);
+        var margin = UiFactory.CreateMargin(18);
         AddChild(margin);
-        var content = CreateColumn(14);
+        var content = UiFactory.CreateColumn(14);
         margin.AddChild(content);
 
-        var header = CreateRow(14);
+        var header = UiFactory.CreateRow(14);
         content.AddChild(header);
         header.AddChild(UiIcons.Create(UiIcons.Get("moon"), Skins.PaperRed));
         _title = Skins.CreateText("", Skins.PaperInk);
@@ -43,28 +41,28 @@ public partial class DaySummaryPanel : PanelContainer
         _mood.HorizontalAlignment = HorizontalAlignment.Right;
         header.AddChild(_mood);
 
-        var columns = CreateRow(18);
+        var columns = UiFactory.CreateRow(18);
         content.AddChild(columns);
 
         // A receipt of its own, a bit lighter than the page it lies on.
         var receipt = new PanelContainer { CustomMinimumSize = new Vector2(300, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
         receipt.AddThemeStyleboxOverride("panel", Skins.CreateBox("#fbf5e6", 2, "#d8c498", 2, 14));
-        var left = CreateColumn(16);
+        var left = UiFactory.CreateColumn(16);
         columns.AddChild(left);
         left.AddChild(receipt);
-        _receipt = CreateColumn(4);
+        _receipt = UiFactory.CreateColumn(4);
         receipt.AddChild(_receipt);
 
-        var right = CreateColumn(12);
+        var right = UiFactory.CreateColumn(12);
         right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         columns.AddChild(right);
-        _shop = CreateColumn(6);
+        _shop = UiFactory.CreateColumn(6);
         right.AddChild(_shop);
         right.AddChild(new ColorRect { Color = new Color("#c9ae7c"), CustomMinimumSize = new Vector2(0, 2) });
-        _tomorrow = CreateColumn(6);
+        _tomorrow = UiFactory.CreateColumn(6);
         right.AddChild(_tomorrow);
 
-        var actions = CreateRow(12);
+        var actions = UiFactory.CreateRow(12);
         left.AddChild(actions);
         actions.AddChild(UiFactory.CreateMenuButton("Good night", () =>
         {
@@ -123,7 +121,7 @@ public partial class DaySummaryPanel : PanelContainer
 
     private void AddSum(string name, int sum, Color color, bool isSigned = false)
     {
-        var row = CreateRow(8);
+        var row = UiFactory.CreateRow(8);
         _receipt.AddChild(row);
         var label = Skins.CreateText(name, color);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -135,7 +133,7 @@ public partial class DaySummaryPanel : PanelContainer
     {
         UiFactory.Clear(_shop);
 
-        var stars = CreateRow(10);
+        var stars = UiFactory.CreateRow(10);
         _shop.AddChild(stars);
         stars.AddChild(new StarRating { Value = Session.Workshop.Reputation.Value });
         stars.AddChild(Skins.CreateText(report.ReputationChange switch
@@ -167,7 +165,7 @@ public partial class DaySummaryPanel : PanelContainer
             if (count == 0)
                 return;
 
-            var row = CreateRow(6);
+            var row = UiFactory.CreateRow(6);
             row.AddChild(UiIcons.Create(UiIcons.Get(icon), color));
             row.AddChild(Skins.CreateText($"{count} {text}", color));
             facts.AddChild(row);
@@ -183,7 +181,7 @@ public partial class DaySummaryPanel : PanelContainer
 
         foreach (var item in items.Take(MostOnList))
         {
-            var row = CreateRow(10);
+            var row = UiFactory.CreateRow(10);
             _tomorrow.AddChild(row);
             row.AddChild(UiIcons.Create(UiIcons.Get(item.IsUrgent ? "no" : "right"), item.IsUrgent ? Skins.PaperRed : Faded));
             row.AddChild(Skins.CreateText(item.Text, item.IsUrgent ? Skins.PaperRed : Skins.PaperInk, wraps: true));
@@ -195,19 +193,5 @@ public partial class DaySummaryPanel : PanelContainer
 
         if (items.Count > MostOnList)
             _tomorrow.AddChild(Skins.CreateText($"...and {items.Count - MostOnList} more. The list in your phone has everything.", Faded));
-    }
-
-    private static HBoxContainer CreateRow(int separation)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", separation);
-        return row;
-    }
-
-    private static VBoxContainer CreateColumn(int separation)
-    {
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", separation);
-        return column;
     }
 }

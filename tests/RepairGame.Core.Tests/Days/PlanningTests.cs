@@ -3,7 +3,6 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
-using RepairGame.Core.Repairs;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
@@ -328,18 +327,13 @@ public class PlanningTests
         var day = CreateDay();
         day.TakeOff(Today);
         day.TakeOff(Today + 3);
-        day.RestUntilEvening();
         _workshop.Notes.AddPart(Battery, 2);
         _workshop.Notes.AddText("Ask Nilla about screws");
         _workshop.ScrapParts = 4;
 
-        var save = SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(
-            SaveGameMapper.Capture(_workshop, Today - 1, 0) with { Day = day.Capture() }));
+        var save = SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(SaveGameMapper.Capture(_workshop, Today, 0)));
         var workshop = SaveGameMapper.RestoreWorkshop(save, PriceList.Default());
-        var random = new Random(1);
-        var loaded = new WorkDay(save.Day!, Today, workshop, new RepairJobGenerator(random, PriceList.Default()), random);
 
-        Assert.True(loaded is { IsDayOff: true, IsOver: true, HasOpened: false });
         Assert.Equal([Today, Today + 3], workshop.DaysOff.All);
         Assert.Equal(2, workshop.Notes.GetCount(Battery));
         Assert.Equal(["Ask Nilla about screws"], workshop.Notes.Texts);

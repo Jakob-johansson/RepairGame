@@ -3,7 +3,6 @@ using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
 using RepairGame.Core.Repairs;
-using RepairGame.Core.Story;
 
 /// <summary>
 /// Dad's journal as an open book: his repair tips, one spread per component, and the player's own pages, the diary

@@ -49,13 +49,22 @@ public abstract partial class RoomView : Node2D
     /// <summary>What the player can do here, and the panels for it.</summary>
     protected abstract void BuildInteractions();
 
+    /// <summary>Things that hide the player's legs, like a counter.</summary>
+    protected virtual void BuildInFrontOfPlayer()
+    {
+    }
+
+    /// <summary>For rooms where the player has to walk around something.</summary>
+    protected virtual float FloorAt(float x) => FloorY;
+
     /// <summary>What it sounds like to walk here: wood, stone, grass or snow.</summary>
     protected virtual string Ground => "wood";
 
     /// <summary>The light, or the rain.</summary>
     protected virtual void BuildMood() => AddChild(new RoomMood());
 
-    protected bool IsPanelOpen => _dialogueBox.Visible || _panels.Any(p => p.Visible);
+    protected bool IsTalking => _dialogueBox.Visible;
+    protected bool IsPanelOpen => IsTalking || _panels.Any(p => p.Visible);
 
     public override void _Ready()
     {
@@ -63,10 +72,11 @@ public abstract partial class RoomView : Node2D
             ZoomIn(this);
         BuildRoom();
 
-        _player = new PlayerCharacter { Position = new Vector2(StartX, FloorY), Ground = Ground };
+        _player = new PlayerCharacter { Position = new Vector2(StartX, FloorAt(StartX)), Ground = Ground };
         if (IsIndoors)
             _player.WalkSpeed = IndoorSpeed;
         AddChild(_player);
+        BuildInFrontOfPlayer();
         BuildMood();
 
         _hud = new GameHud();
@@ -97,6 +107,7 @@ public abstract partial class RoomView : Node2D
         else
         {
             _player.Walk(Input.GetAxis("move_left", "move_right"), (float)delta, MinX, MaxX);
+            _player.Position = new Vector2(_player.Position.X, FloorAt(_player.Position.X));
             var nearest = Interaction.Nearest(_interactions, _player.Position.X);
             _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
             if (IsIndoors)
@@ -139,7 +150,9 @@ public abstract partial class RoomView : Node2D
         return true;
     }
 
-    protected void AddInteraction(string name, float x, Action run) => _interactions.Add(new Interaction(name, x, run));
+    protected void AddInteraction(string name, float x, Action run, Facing looks = Facing.Up) =>
+        _interactions.Add(new Interaction(name, x, run, looks));
+
     protected void RemoveInteraction(string name) => _interactions.RemoveAll(i => i.Name == name);
 
     protected T AddPanel<T>(T panel) where T : Control
@@ -150,7 +163,7 @@ public abstract partial class RoomView : Node2D
         return panel;
     }
 
-    protected void ClosePanels()
+    protected virtual void ClosePanels()
     {
         foreach (var panel in _panels)
             panel.Visible = false;

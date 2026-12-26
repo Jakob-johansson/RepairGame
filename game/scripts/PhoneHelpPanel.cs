@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Apps;
@@ -137,13 +136,10 @@ public partial class PhoneHelpPanel : Control
     {
         var card = new PanelContainer { Position = new Vector2(130, 110), CustomMinimumSize = new Vector2(430, 0) };
         AddChild(card);
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 18);
+        var margin = UiFactory.CreateMargin(18);
         card.AddChild(margin);
 
-        var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 12);
+        var content = UiFactory.CreateColumn(12);
         margin.AddChild(content);
 
         _customerCard = new CustomerCard();
@@ -553,8 +549,7 @@ public partial class PhoneHelpPanel : Control
         if (isSuspect)
             AddTag(heading, "?", new Vector2(ContentWidth - 26, 4));
 
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
+        var row = UiFactory.CreateRow(6);
         list.AddChild(row);
         row.AddChild(CreateStep("-", () => set(value - 1)));
         for (var i = 1; i <= max; i++)

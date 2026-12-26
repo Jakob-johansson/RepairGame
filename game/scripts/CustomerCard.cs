@@ -19,8 +19,7 @@ public partial class CustomerCard : VBoxContainer
     public CustomerCard()
     {
         AddThemeConstantOverride("separation", 10);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 14);
+        var row = UiFactory.CreateRow(14);
         AddChild(row);
 
         var frame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
@@ -40,8 +39,7 @@ public partial class CustomerCard : VBoxContainer
         _name = UiFactory.CreateLabel();
         words.AddChild(_name);
 
-        var deviceRow = new HBoxContainer();
-        deviceRow.AddThemeConstantOverride("separation", 6);
+        var deviceRow = UiFactory.CreateRow(6);
         words.AddChild(deviceRow);
         _deviceIcon = UiIcons.Create(UiIcons.Get("phone"), Skins.Dim);
         deviceRow.AddChild(_deviceIcon);

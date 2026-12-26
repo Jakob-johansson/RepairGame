@@ -14,7 +14,7 @@ public static class TownArt
             Texture = texture,
             Position = position,
             Centered = false,
-            Offset = new Vector2(-(int)(texture.GetWidth() / 2), -texture.GetHeight()),
+            Offset = new Vector2(-(texture.GetWidth() / 2), -texture.GetHeight()),
             Scale = Vector2.One * PixelCanvas.Pixel,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest
         };

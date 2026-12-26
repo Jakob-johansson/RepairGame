@@ -37,9 +37,7 @@ public partial class NotesPanel : CanvasLayer
         Visible = false;
         ProcessMode = ProcessModeEnum.Always;
 
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.45f) };
-        shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(shade);
+        AddChild(UiFactory.CreateShade(0.45f));
 
         _case = new PhoneCase();
         _case.HomePressed += () =>
@@ -243,8 +241,7 @@ public partial class NotesPanel : CanvasLayer
 
     private HBoxContainer CreatePartRow(PartKey part, int quantity)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
+        var row = UiFactory.CreateRow(6);
 
         var name = UiFactory.CreateLabel($"{quantity}x {ShortModelName(part.Model)} {UiFactory.ShortName(part.Component)}");
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -257,8 +254,7 @@ public partial class NotesPanel : CanvasLayer
 
     private HBoxContainer CreateTextRow(int index)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
+        var row = UiFactory.CreateRow(8);
 
         var text = UiFactory.CreateLabel(Notes.Texts[index]);
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;

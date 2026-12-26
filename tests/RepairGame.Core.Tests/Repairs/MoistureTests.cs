@@ -3,7 +3,6 @@ using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Repairs;
 using RepairGame.Core.Shop;
-using RepairGame.Core.Stock;
 
 namespace RepairGame.Core.Tests.Repairs;
 

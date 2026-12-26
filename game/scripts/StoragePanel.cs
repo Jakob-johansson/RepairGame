@@ -23,8 +23,7 @@ public partial class StoragePanel : PanelContainer
         Skins.MakePaper(this);
         var content = UiFactory.CreatePanelContent(this, "Delivery note");
 
-        _boxList = new VBoxContainer();
-        _boxList.AddThemeConstantOverride("separation", 10);
+        _boxList = UiFactory.CreateColumn(10);
         content.AddChild(new SnugScroll(_boxList, ListHeight));
 
         // Outside the list, so it can always be reached.
@@ -58,13 +57,10 @@ public partial class StoragePanel : PanelContainer
 
     private HBoxContainer CreateRow(DeviceModel model, IReadOnlyList<PartOrder> boxes)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 14);
+        var row = UiFactory.CreateRow(14);
 
-        var picture = new Control { CustomMinimumSize = new Vector2(52, 60), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        var canvas = new PixelCanvas();
-        picture.AddChild(canvas);
-        DeviceIcons.AddTo(canvas, model, new Rect2(4, 2, 44, 56));
+        var picture = DeviceIcons.Create(model, new Vector2(52, 60), new Rect2(4, 2, 44, 56));
+        picture.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(picture);
 
         var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };

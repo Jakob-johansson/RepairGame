@@ -1,5 +1,3 @@
-using RepairGame.Core.Saving;
-
 namespace RepairGame.Core.Town;
 
 /// <param name="Answers">Three answers, shown in this order.</param>
@@ -48,11 +46,6 @@ public class PubQuiz
             .Select(i => AllQuestions[i % AllQuestions.Count])
             .ToList();
     }
-
-    internal SavedQuiz Capture() => new(_asked, RightAnswers);
-
-    internal static PubQuiz Restore(int week, SavedQuiz save) =>
-        new(week) { _asked = save.Asked, RightAnswers = save.RightAnswers };
 
     /// <returns>True if the answer was right.</returns>
     internal bool Answer(int index)

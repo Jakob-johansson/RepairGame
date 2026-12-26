@@ -23,8 +23,7 @@ public partial class UsedPhonePanel : PanelContainer
         Visible = false;
 
         var content = UiFactory.CreatePanelContent(this, Title);
-        _rows = new VBoxContainer();
-        _rows.AddThemeConstantOverride("separation", 14);
+        _rows = UiFactory.CreateColumn(14);
         content.AddChild(_rows);
     }
 
@@ -82,17 +81,12 @@ public partial class UsedPhonePanel : PanelContainer
         // The device lies on a cloth, with a handwritten note beside it.
         var card = new PanelContainer { Theme = Skins.Paper };
         _rows.AddChild(card);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 16);
+        var row = UiFactory.CreateRow(16);
         card.AddChild(row);
 
         var cloth = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         cloth.AddThemeStyleboxOverride("panel", Skins.CreateBox("#5a3f4c", 4, margin: 6));
-        var picture = new Control { CustomMinimumSize = new Vector2(64, 56) };
-        var canvas = new PixelCanvas();
-        picture.AddChild(canvas);
-        DeviceIcons.AddTo(canvas, offer.Device.Model, new Rect2(18, 4, 28, 50));
-        cloth.AddChild(picture);
+        cloth.AddChild(DeviceIcons.Create(offer.Device.Model, new Vector2(64, 56), new Rect2(18, 4, 28, 50)));
         row.AddChild(cloth);
 
         var label = UiFactory.CreateLabel(text);

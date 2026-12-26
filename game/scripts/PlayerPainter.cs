@@ -152,7 +152,7 @@ public static class PlayerPainter
 
     // --- The body ---
 
-    private static int HeadStart(int column, int row)
+    private static int HeadStart(int column)
     {
         var isWalking = column is > 0 and <= 8;
         return column >= FirstSitting ? 14 : 6 + (isWalking ? Bob[column - 1] : 0);
@@ -163,7 +163,7 @@ public static class PlayerPainter
     {
         for (var row = 1; row < Rows; row++)
             for (var column = 0; column < Columns; column++)
-                for (var y = HeadStart(column, row) + 20; y < CellHeight; y++)
+                for (var y = HeadStart(column) + 20; y < CellHeight; y++)
                 {
                     var line = Offset(column, row, 0, y);
                     Array.Copy(pixels, line, pixels, line + 4, 16 * 4);
@@ -179,7 +179,7 @@ public static class PlayerPainter
             var (column, row) = (cell % Columns, cell / Columns);
             for (var i = 0; i < rows; i++)
             {
-                var knee = column >= FirstSitting ? 57 : HeadStart(column, row) + (i % 2 == 0 ? 52 : 49);
+                var knee = column >= FirstSitting ? 57 : HeadStart(column) + (i % 2 == 0 ? 52 : 49);
                 for (var y = knee; y > 0; y--)
                     Array.Copy(pixels, Offset(column, row, 0, y - 1), pixels, Offset(column, row, 0, y), CellWidth * 4);
                 Array.Clear(pixels, Offset(column, row, 0, 0), CellWidth * 4);

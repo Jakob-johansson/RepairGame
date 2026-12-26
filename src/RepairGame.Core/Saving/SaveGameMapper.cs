@@ -185,8 +185,6 @@ public static class SaveGameMapper
         foreach (var text in save.Notes ?? [])
             workshop.Notes.AddText(text);
 
-        foreach (var part in save.Tray ?? [])
-            workshop.Inventory.Add(new PartKey(part.ModelId, part.Component), part.Quantity);
         workshop.ScrapParts = save.ScrapParts;
         foreach (var ad in save.BoughtAds ?? [])
             workshop.AddBoughtAd(new UsedAd(DeviceCatalog.Get(ad.ModelId), ad.Kind, ad.Title, ad.Text, ad.Seller, ad.SellerInfo, ad.Price, ad.Sign,
@@ -238,10 +236,10 @@ public static class SaveGameMapper
         return workshop;
     }
 
-    internal static SavedOrder ToSaved(PartOrder order) =>
+    private static SavedOrder ToSaved(PartOrder order) =>
         new(order.Part.ModelId, order.Part.Component, order.Quantity, order.Cost);
 
-    internal static PartOrder FromSaved(SavedOrder order) =>
+    private static PartOrder FromSaved(SavedOrder order) =>
         new(new PartKey(order.ModelId, order.Component), order.Quantity, order.Cost);
 
     private static SavedJob ToSaved(DroppedOffJob droppedOff) => new(

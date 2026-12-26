@@ -1,4 +1,3 @@
-using RepairGame.Core.Accessories;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;

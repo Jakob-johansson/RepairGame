@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using RepairGame.Core.Player;
 
@@ -37,8 +36,7 @@ public partial class CharacterCreator : PanelContainer
     public override void _Ready()
     {
         var content = UiFactory.CreatePanelContent(this, "Who are you?", closesWithE: false);
-        var columns = new HBoxContainer();
-        columns.AddThemeConstantOverride("separation", 20);
+        var columns = UiFactory.CreateRow(20);
         content.AddChild(columns);
         BuildPreview(columns);
         BuildChoices(columns);
@@ -91,8 +89,7 @@ public partial class CharacterCreator : PanelContainer
 
     private void BuildPreview(Container parent)
     {
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 10);
+        var column = UiFactory.CreateColumn(10);
         parent.AddChild(column);
 
         var frame = new PanelContainer { CustomMinimumSize = new Vector2(196, 292) };

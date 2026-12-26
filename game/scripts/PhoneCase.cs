@@ -78,8 +78,7 @@ public partial class PhoneCase : Panel
     /// <summary>The line at the top of an app: its icon and its name.</summary>
     public static HBoxContainer CreateAppBar(string app)
     {
-        var bar = new HBoxContainer();
-        bar.AddThemeConstantOverride("separation", 10);
+        var bar = UiFactory.CreateRow(10);
         var icon = new Control { CustomMinimumSize = Vector2.One * AppIcon.TileSize / 2 };
         icon.AddChild(new AppIcon(app) { Scale = Vector2.One / 2 });
         bar.AddChild(icon);

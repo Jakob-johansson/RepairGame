@@ -25,7 +25,7 @@ public partial class TownPlayer : CharacterBody2D
         _sprite.Stepped += () => GameSession.Instance.Sounds.PlayStep(SeasonLook.Ground("stone"));
     }
 
-    public void Walk(Vector2 direction, double delta)
+    public void Walk(Vector2 direction)
     {
         Velocity = direction * WalkSpeed;
         MoveAndSlide();

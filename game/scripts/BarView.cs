@@ -1,22 +1,16 @@
-using System.Linq;
+using System.Collections.Generic;
 using Godot;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
 /// <summary>Ralf's bar. Open in the evenings, with a quiz on Fridays.</summary>
-public partial class BarView : PlaceView
+public partial class BarView : TableRoomView
 {
-    private static readonly Seat PlayerSeat = new(138, FacesLeft: false);
-    private static readonly Seat GuestSeat = new(230, FacesLeft: true);
-    private static readonly Seat[] OtherSeats = [new(298, FacesLeft: false), new(390, FacesLeft: true)];
-
-    private const float RalfX = 584f;
     private const float PhoneX = 430f;
     private const float RadioX = 476f;
     private const float AtticX = 90f;
 
     private QuizPanel _quizPanel = null!;
-    private Node2D _sitting = null!;
 
     protected override string Hint => Bar.IsQuizNight(Session.Day)
         ? "Quiz night! Ask Ralf when you're ready."
@@ -25,32 +19,21 @@ public partial class BarView : PlaceView
         : RadioStory.CanListen(Session.DayNumber, Session.SeenDialogues) ? "That song again. Haven't you heard it somewhere else today?"
         : "Neon, low voices and an old radio.";
     protected override TownPlace Place => TownPlace.Bar;
-    protected override float DoorX => 52f;
-    protected override float MaxX => 560f;
-
-    protected override Node2D Pose => _sitting;
+    protected override string? Guest => Bar.Guest(Session.Day);
+    protected override string GuestActivity => "listening to the radio";
+    protected override IEnumerable<string> Others => Passersby.InBar(Session.DayNumber);
+    protected override string Host => Bar.OwnerName;
+    protected override float HostX => 584f;
+    protected override string CounterPicture => "rooms/bar_counter";
+    protected override string ArrivalPoint => GameSession.FromBar;
 
     protected override void BuildBackground() => ArtStyle.AddRoom(this, "rooms/bar");
 
-    protected override void BuildPlace()
-    {
-        _sitting = AddPlayerSeat(PlayerSeat);
-        if (Bar.Guest(Session.Day) is { } guest)
-            AddSitting(guest, GuestSeat);
-        foreach (var (name, seat) in Passersby.InBar(Session.DayNumber).Zip(OtherSeats))
-            AddSitting(name, seat);
-        AddHost(Bar.OwnerName, RalfX);
-        AddFurniture("rooms/bar_counter", new Vector2(416, 172));
-    }
-
     protected override void BuildInteractions()
     {
+        base.BuildInteractions();
         _quizPanel = AddPanel(new QuizPanel { Position = new Vector2(236, 110) });
 
-        AddInteraction("Leave", DoorX, () => GoToTown(GameSession.FromBar));
-        if (Bar.Guest(Session.Day) is { } guest)
-            AddInteraction(guest, GuestSeat.X, () => TalkOr(guest, $"{guest} is listening to the radio."));
-        AddInteraction("Chair", PlayerSeat.X, () => _sitting.Visible = true);
         if (Bar.IsPhoneRinging(Session.Day, Session.SeenDialogues))
         {
             AddInteraction("Ringing phone", PhoneX, AnswerPhone);

@@ -43,10 +43,12 @@ public class Device
         return new Device(model, components);
     }
 
+    /// <summary>For used devices, where one or two parts can be broken.</summary>
+    public static Device CreateBroken(DeviceModel model, ComponentType first, ComponentType? second) =>
+        new(model, model.Components.Select(type => new Component(type, isBroken: type == first || type == second)));
+
     /// <summary>For customers with nothing wrong inside the phone.</summary>
     public static Device CreateWorking(DeviceModel model) => new(model, model.Components.Select(type => new Component(type)));
-
-    public bool TestComponent(ComponentType type) => GetComponent(type).Test();
 
     public void ReplaceComponent(ComponentType type)
     {

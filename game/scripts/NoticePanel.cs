@@ -42,8 +42,7 @@ public partial class NoticePanel : PanelContainer
         Theme = Skins.Paper;
         var content = UiFactory.CreatePanelContent(this, "Notice board");
 
-        var board = new HBoxContainer();
-        board.AddThemeConstantOverride("separation", 20);
+        var board = UiFactory.CreateRow(20);
         content.AddChild(board);
         foreach (var column in _columns)
         {
@@ -188,8 +187,7 @@ public partial class NoticePanel : PanelContainer
         if (missing == 0)
             return note;
 
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
+        var row = UiFactory.CreateRow(8);
         column.AddChild(row);
         foreach (var amount in TownProjects.Gifts.Where(g => g < missing).Append(missing))
         {

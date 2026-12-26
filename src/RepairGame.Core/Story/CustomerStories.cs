@@ -12,8 +12,6 @@ public record StoryVisit(
     string Id, string Person, int FromDay, string ModelId, ComponentType Part, string Complaint, FaultType Fault = FaultType.Broken,
     string? Keepsake = null)
 {
-    public string PickupId => PickupIdOf(Id);
-
     public static string PickupIdOf(string id) => $"{id}_pickup";
 }
 

@@ -169,9 +169,8 @@ public partial class NoticeStack : CanvasLayer
         panel.AddThemeStyleboxOverride("panel", Skins.CreateBox("#23283ff5", 5, "#a8743f", 2));
         AddChild(panel);
 
-        var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 6);
+        var margin = UiFactory.CreateMargin(6);
+        margin.MouseFilter = Control.MouseFilterEnum.Ignore;
         panel.AddChild(margin);
 
         var label = UiFactory.CreateLabel();

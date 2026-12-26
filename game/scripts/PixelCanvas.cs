@@ -111,12 +111,6 @@ public partial class PixelCanvas : Node2D
         return this;
     }
 
-    public PixelCanvas Floor(float x, float y, float width, float height, string color)
-    {
-        Planks(x, y, width, height, 20, color);
-        return Rect(x, y, width, 4, new Color(0.15f, 0.08f, 0.05f, 0.3f));
-    }
-
     // --- Things ---
 
     /// <summary>A round wall clock. It always says closing time, which is what everybody hopes.</summary>
@@ -192,21 +186,6 @@ public partial class PixelCanvas : Node2D
         }
 
         return this;
-    }
-
-    // A leaf that rises from the pot and bends outwards.
-    private void Leaf(float x, float y, float reach, float height, Color color)
-    {
-        for (var step = 0; step <= 20; step++)
-        {
-            var part = step / 20f;
-            var leafX = Mathf.Snapped(x + reach * part * part, 2);
-            var leafY = Mathf.Snapped(y - height * Mathf.Sin(part * 2.2f), 2);
-            var size = part is < 0.15f or > 0.85f ? 4 : 8;
-            Rect(leafX - size / 2, leafY - 2, size, 6, color.Darkened(0.3f));
-            Rect(leafX - size / 2, leafY - 2, size, 4, color);
-            Rect(leafX - size / 2, leafY - 2, size / 2, 2, color.Lightened(0.2f));
-        }
     }
 
     // The same place always gets the same pattern.
