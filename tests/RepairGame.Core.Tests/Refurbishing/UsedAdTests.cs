@@ -5,6 +5,7 @@ using RepairGame.Core.Jobs;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
 
 namespace RepairGame.Core.Tests.Refurbishing;
@@ -110,6 +111,37 @@ public class UsedAdTests
         Assert.Contains(phone.Job, day.BenchJobs);
         Assert.Empty(_workshop.BoughtAds);
         Assert.Contains(ad.Arrival, MorningNews.Describe(day, _workshop, new HashSet<string>()));
+    }
+
+    [Fact]
+    public void ManyHonestDevices_ShareOneLineInTheNews()
+    {
+        var honest = Find(a => !a.IsScam);
+        var scam = Find(a => a.IsScam);
+        foreach (var ad in new[] { honest, scam, honest with { Seller = "Somebody else" } })
+            _workshop.AddBoughtAd(ad);
+
+        var news = MorningNews.List(CreateDay(5, _workshop), _workshop, new HashSet<string>());
+
+        var mail = news.Where(n => n.Kind == NewsKind.Mail).Select(n => n.Text).ToList();
+        Assert.Equal(2, mail.Count);
+        Assert.StartsWith($"The {honest.Model.Name} and {honest.Model.Name} came", mail[0]);
+        Assert.Equal(scam.Arrival, mail[1]);
+    }
+
+    [Fact]
+    public void ABigDelivery_IsOnlySummedUpInTheNews()
+    {
+        var parts = DeviceCatalog.Phones.SelectMany(m => new[] { ComponentType.Battery, ComponentType.Screen }.Select(c => PartKey.For(m, c))).ToList();
+        foreach (var part in parts)
+            _workshop.OrderParts(part, 1);
+
+        var news = MorningNews.List(CreateDay(5, _workshop), _workshop, new HashSet<string>());
+
+        var delivery = Assert.Single(news, n => n.Kind == NewsKind.Delivery).Text;
+        Assert.StartsWith($"{parts.Count} boxes in the storage room", delivery);
+        Assert.All(DeviceCatalog.Phones, m => Assert.Contains(m.Name, delivery));
+        Assert.DoesNotContain("attery", delivery);
     }
 
     [Fact]

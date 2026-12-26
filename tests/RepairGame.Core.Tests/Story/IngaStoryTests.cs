@@ -66,6 +66,19 @@ public class IngaStoryTests
     }
 
     [Fact]
+    public void AfterHerOwnStory_SheComesOnceAWeek()
+    {
+        var workshop = new Workshop(new Wallet(1000), PriceList.Default());
+        workshop.Relationships.RecordPickup(IngaStory.CustomerName, 10);
+        var seen = new HashSet<string> { IngaStory.PickupDialogue };
+        Assert.True(IngaStory.ShouldVisit(workshop, 10 + IngaStory.DaysBetweenVisits, seen));
+
+        seen.Add(IngaStory.SellerDialogue);
+        Assert.False(IngaStory.ShouldVisit(workshop, 10 + IngaStory.DaysBetweenVisits, seen));
+        Assert.True(IngaStory.ShouldVisit(workshop, 10 + IngaStory.DaysBetweenLaterVisits, seen));
+    }
+
+    [Fact]
     public void BeingKind_LeadsToSuneOnTheThirdVisit()
     {
         Assert.Equal(new[] { 1, 3, 5 }, PlayDays(1, 5, answer: 0));

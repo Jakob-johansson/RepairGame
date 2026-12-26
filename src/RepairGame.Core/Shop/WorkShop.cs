@@ -80,6 +80,41 @@ public class Workshop
             _keepsakes.Add(id);
     }
 
+    // --- The jar for the town, and the customers' own stories ---
+
+    private readonly Dictionary<string, int> _collected = new();
+    private readonly List<string> _builtProjects = new();
+    private readonly HashSet<string> _finishedVisits = new();
+
+    /// <summary>What is in the jar for something the town wants. See <see cref="Town.TownProjects"/>.</summary>
+    public int GetCollected(string projectId) => _collected.GetValueOrDefault(projectId);
+    public IReadOnlyDictionary<string, int> Collected => _collected;
+    public IReadOnlyList<string> BuiltProjects => _builtProjects;
+
+    /// <summary>What was finished last night, or null. Only this morning's news needs it.</summary>
+    public string? BuiltLastNight { get; internal set; }
+
+    internal void Collect(string projectId, int amount) => _collected[projectId] = GetCollected(projectId) + amount;
+
+    internal void FinishProject(string projectId)
+    {
+        _collected.Remove(projectId);
+        _builtProjects.Add(projectId);
+    }
+
+    /// <summary>Visits from <see cref="CustomerStories"/> where the customer has got the device back.</summary>
+    public IReadOnlySet<string> FinishedVisits => _finishedVisits;
+    public int LastStoryDay { get; internal set; }
+
+    internal void FinishVisit(StoryVisit visit)
+    {
+        _finishedVisits.Add(visit.Id);
+        if (visit.Keepsake is { } keepsake)
+            AddKeepsake(keepsake);
+    }
+
+    internal void RestoreVisits(IEnumerable<string> ids) => _finishedVisits.UnionWith(ids);
+
     internal void AddPresent(string id) => _presentsGiven.Add(id);
     internal void AddFoundMemory(string id) => _foundMemories.Add(id);
 
@@ -637,11 +672,18 @@ public class Workshop
 
     // --- Upgrades ---
 
+    /// <summary>The day it is in the shop, or 0 before the first one.</summary>
+    public int Today { get; internal set; }
+
+    /// <summary>Some things are only offered when the shop has been open for a while.</summary>
+    public bool IsUpgradeOut(Upgrade upgrade) => Today == 0 || Today >= upgrade.FirstDay;
+
     public bool CanBuy(UpgradeType type)
     {
         var upgrade = UpgradeCatalog.Get(type);
 
         return !Upgrades.Has(type)
+            && IsUpgradeOut(upgrade)
             && RentDebt == 0
             && (upgrade.Requires is not { } first || Upgrades.Has(first))
             && Reputation.Value >= upgrade.RequiredReputation

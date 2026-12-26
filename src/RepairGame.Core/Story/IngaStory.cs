@@ -13,6 +13,9 @@ public static class IngaStory
     public const string CustomerName = "Grandma Inga";
     public const int DaysBetweenVisits = 2;
 
+    /// <summary>When she has told her own story, the mornings are free for other people's.</summary>
+    public const int DaysBetweenLaterVisits = 7;
+
     public const string FirstVisitDialogue = "inga_first_visit";
 
     public const string PickupDialogue = "inga_pickup";
@@ -24,7 +27,7 @@ public static class IngaStory
 
     /// <summary>
     /// She comes back every morning until she has got her phone back, so the story can't be lost by
-    /// turning her away. After that she returns a couple of days after each pickup.
+    /// turning her away. After that she returns a couple of days after each pickup, and later about once a week.
     /// </summary>
     public static bool ShouldVisit(Workshop workshop, int dayNumber, IReadOnlySet<string> seenDialogues)
     {
@@ -32,7 +35,8 @@ public static class IngaStory
             return false;
 
         return !seenDialogues.Contains(PickupDialogue)
-            || dayNumber >= workshop.Relationships.GetLastPickupDay(CustomerName) + DaysBetweenVisits;
+            || dayNumber >= workshop.Relationships.GetLastPickupDay(CustomerName)
+                + (seenDialogues.Contains(SellerDialogue) ? DaysBetweenLaterVisits : DaysBetweenVisits);
     }
 
     /// <summary>

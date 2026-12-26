@@ -26,7 +26,7 @@ public class PriceList
             [ComponentType.Battery] = (150, 399),
             [ComponentType.Screen] = (400, 899),
             [ComponentType.ChargingPort] = (100, 349),
-            [ComponentType.Motherboard] = (900, 1599),
+            [ComponentType.Motherboard] = (900, 1299),
             [ComponentType.Camera] = (250, 599),
             [ComponentType.Keyboard] = (200, 549),
             [ComponentType.Fan] = (120, 429),

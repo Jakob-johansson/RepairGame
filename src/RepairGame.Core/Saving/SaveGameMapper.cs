@@ -90,7 +90,12 @@ public static class SaveGameMapper
             .ToList(),
         KnownModels: workshop.KnownModels.ToList(),
         Apps: workshop.Apps.Installed.ToList(),
-        NotScanned: workshop.Apps.NotScanned.ToList());
+        NotScanned: workshop.Apps.NotScanned.ToList(),
+        Collected: workshop.Collected.ToDictionary(),
+        BuiltProjects: workshop.BuiltProjects.ToList(),
+        BuiltLastNight: workshop.BuiltLastNight,
+        FinishedVisits: workshop.FinishedVisits.ToList(),
+        LastStoryDay: workshop.LastStoryDay);
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -117,7 +122,8 @@ public static class SaveGameMapper
             var firstFault = saved.FirstFault
                 ?? device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty || c.IsReplaced)?.Type;
             var job = RepairJob.Restore(
-                saved.CustomerName, saved.Complaint, device, saved.Price, saved.IsRescue, isQuickFix: false, firstFault, saved.IsTricky);
+                saved.CustomerName, saved.Complaint, device, saved.Price, saved.IsRescue, isQuickFix: false, firstFault, saved.IsTricky,
+                saved.StoryId);
             job.WastedParts = saved.WastedParts;
             job.Accidents = saved.Accidents;
             var droppedOff = workshop.DropOff(job, saved.PickupDay, saved.PickupMinute);
@@ -212,6 +218,13 @@ public static class SaveGameMapper
             workshop.AddPresent(id);
         foreach (var type in save.CleanedParts ?? [])
             workshop.RecordCleaned(type);
+        foreach (var (project, amount) in save.Collected ?? new Dictionary<string, int>())
+            workshop.Collect(project, amount);
+        foreach (var project in save.BuiltProjects ?? [])
+            workshop.FinishProject(project);
+        workshop.BuiltLastNight = save.BuiltLastNight;
+        workshop.RestoreVisits(save.FinishedVisits ?? []);
+        workshop.LastStoryDay = save.LastStoryDay;
         workshop.LastYouthDay = save.LastYouthDay;
         workshop.YouthEvenings = save.YouthEvenings;
         workshop.LastOrderDay = save.LastOrderDay;
@@ -243,7 +256,8 @@ public static class SaveGameMapper
         droppedOff.Job.FirstFault,
         droppedOff.Job.WastedParts,
         droppedOff.Job.Accidents,
-        droppedOff.Job.IsTricky);
+        droppedOff.Job.IsTricky,
+        droppedOff.Job.StoryId);
 
     internal static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,

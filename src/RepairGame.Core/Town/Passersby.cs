@@ -27,8 +27,12 @@ public static class Passersby
     public static IReadOnlyList<string> Outside(int dayNumber, bool isEvening)
     {
         var people = Shuffled(dayNumber, isEvening).Skip(CafeGuests + BarGuests);
-        return (Weather.IsRainy(dayNumber) ? people.Take(WalkersInRain) : people).ToList();
+        return (Weather.IsRainy(dayNumber) ? people.Take(WalkersInRain) : people.Skip(1)).ToList();
     }
+
+    /// <summary>Somebody walks the dog along the lake, when it isn't raining. They are nowhere else then.</summary>
+    public static string? WithDog(int dayNumber, bool isEvening) =>
+        Weather.IsRainy(dayNumber) ? null : Shuffled(dayNumber, isEvening)[CafeGuests + BarGuests];
 
     // The same people all morning, and others in the evening.
     private static string[] Shuffled(int dayNumber, bool isEvening)

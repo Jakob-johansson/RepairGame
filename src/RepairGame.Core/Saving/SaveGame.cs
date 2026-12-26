@@ -74,7 +74,12 @@ public record SaveGame(
     IReadOnlyList<SavedAd>? BoughtAds = null,
     IReadOnlyList<string>? KnownModels = null,
     IReadOnlyList<OwnApp>? Apps = null,
-    IReadOnlyList<DeviceCategory>? NotScanned = null)
+    IReadOnlyList<DeviceCategory>? NotScanned = null,
+    IReadOnlyDictionary<string, int>? Collected = null,
+    IReadOnlyList<string>? BuiltProjects = null,
+    string? BuiltLastNight = null,
+    IReadOnlyList<string>? FinishedVisits = null,
+    int LastStoryDay = 0)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
@@ -122,7 +127,8 @@ public record SavedJob(
     ComponentType? FirstFault = null,
     int WastedParts = 0,
     int Accidents = 0,
-    bool IsTricky = false);
+    bool IsTricky = false,
+    string? StoryId = null);
 
 public record SavedDevice(
     string ModelId,

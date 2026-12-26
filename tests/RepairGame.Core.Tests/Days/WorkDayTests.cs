@@ -284,6 +284,10 @@ public class WorkDayTests
 
         day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
 
+        // Somebody may have come in just before closing, and they would keep the day going too.
+        while (day.CanTurnAwayNextCustomer)
+            day.TurnAwayNextCustomer();
+
         Assert.True(day.IsClosed);
         Assert.False(day.IsOver);
 

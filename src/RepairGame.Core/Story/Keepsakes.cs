@@ -22,7 +22,16 @@ public static class Keepsakes
         new("wrong_song", "A cassette", "\"The whole song this time. I practised.\""),
         new("recipe", "A recipe for bread", "In somebody else's handwriting. It works."),
         new("youth_sign", "The first sign", "\"Open Wednesdays. Bring something broken.\" Painted by three people at once."),
-        new("year_photo", "Everybody, in the snow", "Taken on the last evening of the year. Someone blinked. It was Kevin.")
+        new("year_photo", "Everybody, in the snow", "Taken on the last evening of the year. Someone blinked. It was Kevin."),
+        new("pumpkin_seeds", "Nine seeds in a jar", "\"Somewhere secret. Don't tell me where.\""),
+        new("novel", "A book by Fatima", "Page five: \"To the shop that got her through the door.\""),
+        new("small_robot", "Bolt's little brother", "He only waves. But he means it."),
+        new("far_postcard", "A postcard from an airport", "\"I'm not there yet. But I'm going.\" - Goran"),
+        new("chess_piece", "A white queen", "She has been taken so many times that nobody owns her."),
+        new("first_shoe", "A very small shoe", "Worn for one week. The other one lives with Oskar."),
+        new("lost_letter", "The last letter", "\"My robot works again. He says hi.\" Thirty years late."),
+        new("old_tape", "The tape from 1994", "It played for thirty years. It has earned some rest."),
+        new("town_plaque", "A small brass sign", "\"Paid for by everybody.\" There is one spelling mistake, and nobody will say where.")
     ];
 
     public static Keepsake Get(string id) => All.Single(k => k.Id == id);

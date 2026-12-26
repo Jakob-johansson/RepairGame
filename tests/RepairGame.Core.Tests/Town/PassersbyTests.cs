@@ -10,6 +10,8 @@ public class PassersbyTests
         for (var day = 1; day <= Seasons.DaysPerYear; day++)
         {
             var everybody = Passersby.InCafe(day, true).Concat(Passersby.InBar(day)).Concat(Passersby.Outside(day, true)).ToList();
+            if (Passersby.WithDog(day, true) is { } owner)
+                everybody.Add(owner);
 
             Assert.Equal(everybody.Count, everybody.Distinct().Count());
             Assert.Empty(everybody.Intersect(Townspeople.Names));
@@ -30,5 +32,12 @@ public class PassersbyTests
 
         Assert.All(days[true], d => Assert.Equal(2, Passersby.Outside(d, false).Count));
         Assert.All(days[false], d => Assert.True(Passersby.Outside(d, false).Count >= 7));
+    }
+
+    [Fact]
+    public void TheDog_StaysAtHomeInTheRain()
+    {
+        for (var day = 1; day <= Seasons.DaysPerYear; day++)
+            Assert.Equal(Weather.IsRainy(day), Passersby.WithDog(day, false) is null);
     }
 }

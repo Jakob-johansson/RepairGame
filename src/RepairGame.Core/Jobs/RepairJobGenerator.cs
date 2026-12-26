@@ -150,7 +150,8 @@ public class RepairJobGenerator
     IReadOnlyCollection<string>? busyCustomers = null,
     bool canBeVague = true,
     bool canNeedAppHelp = false,
-    int dayNumber = 1)
+    int dayNumber = 1,
+    double? appHelpChance = null)
     {
         if (priceMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(priceMultiplier), "Multiplier must be positive.");
@@ -158,7 +159,7 @@ public class RepairJobGenerator
         var models = offeredModels ?? DeviceCatalog.Phones;
         var model = models[_random.Next(models.Count)];
 
-        if (canNeedAppHelp && model.Category != DeviceCategory.Console && AppHelpChance > 0 && _random.NextDouble() < AppHelpChance)
+        if (canNeedAppHelp && model.Category != DeviceCategory.Console && (appHelpChance ?? AppHelpChance) is > 0 and var chance && _random.NextDouble() < chance)
             return CreateAppHelp(model, priceMultiplier, busyCustomers);
 
         if (canBeVague && SeasonalChance > 0 && _random.NextDouble() < SeasonalChance

@@ -48,6 +48,9 @@ public class RepairJob
     /// <summary>True when somebody else has already tried to repair it, and made it worse.</summary>
     public bool IsRescue { get; }
 
+    /// <summary>The visit in <see cref="Story.CustomerStories"/> that this job belongs to, or null for everyday jobs.</summary>
+    public string? StoryId { get; internal init; }
+
     /// <summary>What is confusing on the phone, or null when it's the phone itself that needs repairing.</summary>
     public AppHelp? AppHelp { get; }
 
@@ -79,8 +82,8 @@ public class RepairJob
     /// </summary>
     internal static RepairJob Restore(
         string customerName, string complaint, Device device, int price, bool isRescue, bool isQuickFix, ComponentType? firstFault,
-        bool isTricky = false) =>
-        new(customerName, complaint, device, price, isRescue) { IsQuickFix = isQuickFix, FirstFault = firstFault, IsTricky = isTricky };
+        bool isTricky = false, string? storyId = null) =>
+        new(customerName, complaint, device, price, isRescue) { IsQuickFix = isQuickFix, FirstFault = firstFault, IsTricky = isTricky, StoryId = storyId };
 
     /// <summary>Breaks a part by accident.</summary>
     internal void Break(ComponentType type)

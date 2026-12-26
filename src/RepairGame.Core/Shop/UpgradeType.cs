@@ -18,5 +18,6 @@ public enum UpgradeType
     YouthRoom,
     YouthTools,
     YouthDoors,
-    ConsoleCorner
+    ConsoleCorner,
+    SecondBench
 }

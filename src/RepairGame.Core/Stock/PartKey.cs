@@ -10,9 +10,7 @@ public record PartKey(string ModelId, ComponentType Component)
     public DeviceModel Model => DeviceCatalog.Get(ModelId);
 
     // The names on a box of parts start with a capital letter.
-    private static string ShortNameOf(ComponentType type) => type is ComponentType.CartridgeSlot or ComponentType.DiscDrive or ComponentType.PowerSupply
-        ? char.ToUpperInvariant(type.Name()[0]) + type.Name()[1..]
-        : type.ToString();
+    private static string ShortNameOf(ComponentType type) => char.ToUpperInvariant(type.Name()[0]) + type.Name()[1..];
 
     public string DisplayName => $"{Model.Name} {ShortNameOf(Component)}";
 }

@@ -8,7 +8,7 @@ public class ShopUpgrades
     public IReadOnlyCollection<UpgradeType> Owned => _owned;
 
     public double PatienceMultiplier => (Has(UpgradeType.WaitingChairs) ? 1.3 : 1.0) * (Has(UpgradeType.GrandShop) ? 1.2 : 1.0);
-    public double ArrivalGapMultiplier => (Has(UpgradeType.ShopSign) ? 0.8 : 1.0) * (Has(UpgradeType.Expansion) ? 0.9 : 1.0);
+    public double ArrivalGapMultiplier => (Has(UpgradeType.ShopSign) ? 0.9 : 1.0) * (Has(UpgradeType.Expansion) ? 0.95 : 1.0);
     public double PartCostMultiplier => Has(UpgradeType.BulkSupplier) ? 0.8 : 1.0;
     public double PriceMultiplier => (Has(UpgradeType.Renovation) ? 1.1 : 1.0) * (Has(UpgradeType.GrandShop) ? 1.1 : 1.0);
 
