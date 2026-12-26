@@ -101,7 +101,7 @@ Every step is a movement:
 ## Core loop (today)
 
 1. A customer arrives at the counter with a problem
-2. Quick fixes are done while the customer waits; real repairs are dropped off with a promised pickup time
+2. Quick fixes are done while the customer waits; real repairs are dropped off with a promised pickup time. Pickups on a later day are ten minutes apart, from 10:00 to 11:00, so everybody doesn't come at once
 3. Diagnose dropped-off devices at the bench
 4. Check the shelf for the right part, or order it at the computer for the next day
 5. Unpack deliveries in the storage room
@@ -321,7 +321,7 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Furniture for the flat, bought at the computer upstairs
 - [x] A side story, and a weekly event at home that reacts to what has happened (see `story-spoilers.md`)
 - [x] Four seasons with their own faults, looks and weather, in both looks
-- [x] What happens in front of the player is said at the bottom of the screen without a box. Only news becomes a notice
+- [x] What happens in front of the player is said at the bottom of the screen without a box. Only news becomes a notice. Neither is ever in the way of an open panel: they wait, or move beside it
 - [x] "Your order" on the parts website: take things out of tomorrow's delivery and get the money back (a bulk order that gets small loses its discount)
 - [x] Moisture as a fault: green contacts that need a brush
 - [x] Customers with a theory of their own ("I think it's the battery"). They are right about half of the time
