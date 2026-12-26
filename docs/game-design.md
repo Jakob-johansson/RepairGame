@@ -53,7 +53,7 @@ A cross-section of the shop, like a dollhouse. The player walks left and right b
 - **Parts shelf** – see what is in stock
 - **Computer** – order parts
 - **Workbench** – opens the repair bench scene
-- **Storage room** at the back – its own scene where deliveries are unpacked onto the shelf
+- **Storage room** at the back – its own scene where deliveries are unpacked onto the shelf, one model at a time or all at once
 - HUD at the top: clock, day, cash and reputation
 
 Side view was chosen over top-down because movement is simpler (left/right), fewer sprite directions are needed, and the shop can grow sideways with new rooms. Only the town is seen from above.
@@ -201,14 +201,35 @@ The shop itself grows in three steps, and each one changes how it looks inside a
 | Upgrade | Cost | Needs | Gives |
 |---|---|---|---|
 | Renovation | 8 000 kr | 60 reputation | New walls and floor, customers pay 10% more |
-| The shop next door | 20 000 kr | 70 reputation, Renovation | A display case for 2 more phones, 10% more customers. Rent +1 000 kr |
+| The shop next door | 20 000 kr | 70 reputation, Renovation | A display case for 2 more phones, 5% more customers. Rent +1 000 kr |
 | Grand reopening | 40 000 kr | 75 reputation, The shop next door | The final look and a new sign, customers pay 10% more and wait 20% longer. Rent +2 000 kr |
 
 A **market stall** (8 000 kr, 60 reputation) has room for 3 more phones and brings more buyers. Rent +400 kr.
 
 The **youth workshop** is the long goal once the shop is finished. It earns nothing: a room behind the shop (30 000 kr, needs the Renovation),
 tools (50 000 kr) and open doors (70 000 kr), all at 60 reputation. After that it's open on Wednesday evenings, and gives 2 reputation each time.
-In a simulation an ordinary player has it around day 30, and a slow one a week or two later.
+In a simulation somebody who also works evenings has it on day 43, the first day it's for sale, and somebody who never does around day 55.
+
+**Upgrades are offered over time**, on top of what they cost. The builders show what comes within a week, and the paper says when it's out:
+
+| Day | New at the builders |
+|---|---|
+| 1 | Waiting chairs, sign, smart meter |
+| 4-7 | Booking page, app scanner, tablet kit, bulk supplier |
+| 9-17 | Soldering station (9), console corner (12), market stall (13), laptop bench (15), renovation (17) |
+| 23-32 | The shop next door (23), youth workshop 1 (29), grand reopening (32) |
+| 36-50 | Youth workshop 2 (36) and 3 (43), a second bench (50) |
+
+The **second bench** (25 000 kr, needs the youth workshop) is for Linnea. On weekdays she does up to two simple phone repairs before the shop opens,
+if the parts are in the drawer, for 120 kr each.
+
+**The jar on the notice board** is what the money is for when the shop is finished. One thing for the whole town at a time, from day 20
+(15 000 to 180 000 kr). The neighbours put in 1% every night, so it gets there in the end even without the player. When it's full it is built during the night,
+stays in the street for good, and gives 6 reputation. In a simulation the last one is ready around day 60 with evening work, and around day 90 to 100 without.
+
+**Days in town:** about twice a week from day 11 something happens (photo day at the school, a power cut, a big match...). The paper says what,
+and it changes who comes in and what is broken. `TownDays` has them all. They follow from the day number, never come twice in a year,
+and a day that needs tools the shop doesn't have is an ordinary day. They never punish anybody.
 
 **The year** is 56 days, four seasons of two weeks. The story of the first year has an end on the last evening, and the game goes on after it.
 About three repairs in ten belong to the season:
@@ -269,7 +290,7 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. The player, and everybody from the side and the back, come from my references in `tools/modern_art/reference/`. The fronts of the townspeople are read from `people-1` and `people-2` in `concept-art/`. `shop`, `cafe` and `lake` there are only inspiration. It is the only look now
 - [x] The cafe (from day 3): Emelie, and a thermos of coffee that makes customers more patient
 - [x] Ralf's bar (from day 5, evenings) with a pub quiz on Fridays
-- [x] The park (from day 2) with a bench by the water, and the cats Golfen and Balder, who each move in after three visits
+- [x] The park (from day 2) by the lake, in all four seasons, with a bench by the water, somebody out with a dog, and the cats Golfen and Balder, who each move in after three visits
 - [x] A walk where both legs and arms take turns, in step with how fast people move
 - [x] New tools on the bench, and every phone model looks different, both outside and inside
 - [x] Rain now and then: fewer customers, but more patient ones
@@ -311,6 +332,12 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] A shelf in the flat for things that can't be bought
 - [x] Small surprises outside the door from people who like the player
 - [x] The youth workshop, as the long goal
+- [x] Upgrades that come later, and a second bench where Linnea helps
+- [x] Things the whole town saves for, that stay in the street
+- [x] Days when something happens in town
+- [x] Everyday customers with stories of their own, all the way into the second year
+- [x] People who come by the shop just to say something
+- [x] A third chapter of the story (see `story-spoilers.md`)
 - [x] A Christmas market, and an end to the first year (see `story-spoilers.md`)
 - [x] A shelf behind the counter that shows the extras that are left
 - [x] A day report with a receipt, what happened in the shop, and what to remember for tomorrow
@@ -567,6 +594,8 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 ## Decisions
 
+- **There is always something left to look forward to.** Everything could be bought within three weeks, and after day 56 nothing was new. Upgrades now come out over 50 days, and stories and goals last until about day 100.
+- **The town is the late goal.** Bigger prices on the shop would only have made the same thing slower. What the jar pays for can be seen by everybody, and the player isn't alone in paying for it.
 - **A year is 56 days.** Long enough for four seasons, short enough to finish. The story of the first year ends there, and the player can keep going.
 - **Seasons change the work, not only the picture.** Each one has its own faults, otherwise they would only be paint.
 - **The late money goes to somebody else.** With every upgrade bought there was nothing to save for. The youth workshop costs more than all the rest and gives nothing back but evenings.
@@ -580,7 +609,8 @@ Not everything is locked behind a number of days. Progression mixes story events
 - **Waiting is worth a discount.** Two days are free, after that the price drops 5% per extra day, so a long queue is a choice with a price.
 - **Parts today cost more.** Nilla sells parts over the counter for 25% more than the computer. Planning ahead stays the cheap way, but a forgotten battery is no longer a lost day.
 - **FixItFast is a rival, not a villain.** The chain is cheaper and faster, the player is better. Viggo is a nice person with a bad job, and he isn't tied to Dad's secret.
-- **Growing takes weeks, not days.** A simulation of 100 games showed that even a slow player owned every upgrade by day 10, and then had nothing to save for. Upgrades cost more, rent grows with the shop, and a well-known shop gains reputation more slowly. A normal player now gets the last upgrade around day 19, a slow one around day 33.
+- **Growing takes weeks, not days.** A simulation of 100 games showed that even a slow player owned every upgrade by day 10, and then had nothing to save for. Upgrades cost more, rent grows with the shop, and a well-known shop gains reputation more slowly. A normal player now gets the last upgrade around day 21, and one who never works evenings around day 31.
+- **A famous shop isn't a money machine.** Everything grew at the same time: more customers, and 57% more paid by each of them. A perfect reputation now pays 20% more instead of 30%, the sign and the shop next door bring half as many extra customers, and a motherboard costs 1 299 kr instead of 1 599. Fewer evening repairs, and fewer people turned away. Rent three times as high was tried too, and hardly made a difference.
 - **Fewer customers are lost.** The queue used to grow faster than anybody could work, and ten or more gave up every day. High reputation now brings fewer extra customers, and one that gives up costs 3 reputation instead of 4.
 - **Furniture earns nothing.** Everything else in the game is an investment. This is only for the player.
 - **Rent is a nudge, not a threat.** It gives the week a goal. Missing it blocks upgrades but never ends the game.
