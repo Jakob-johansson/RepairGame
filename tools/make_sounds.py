@@ -250,3 +250,10 @@ own = random.Random("soldering")                               # the station: so
 save("melt", mix((0, band(0.22, 1600, 5000, 0.12, 0.004, 16, own)), (0.01, tone(1250, 0.12, 0.05, 26, slide=-900))))
 save("fizz", mix((0, band(0.7, 1200, 5200, 0.2, 0.01, 5, own)), *[(own.uniform(0, 0.4), band(0.01, 1200, 4500, own.uniform(0.05, 0.12), 0.001, 260, own)) for _ in range(12)]))
 save("solder_loop", mix((0, warm_air(2, 0.22)), (0, band(2, 1500, 4500, 0.05, 0.001, 0, own))), loops=True)
+
+water = random.Random("water")                                 # watches: something small falls in a glass of water, bubbles, and a seal of rubber
+save("splash", mix((0, band(0.25, 300, 2200, 0.28, 0.004, 18, water)), (0.03, tone(420, 0.12, 0.14, 24, slide=1500)), (0.12, tone(620, 0.1, 0.09, 28, slide=1800)), (0, thud(170, 0.18, 40))))
+save("bubbles", mix(*[(i * 0.085 + water.uniform(0, 0.03), tone(water.uniform(380, 760), 0.07, water.uniform(0.07, 0.13), 36, slide=water.uniform(1800, 3600))) for i in range(8)]))
+for number in range(1, 4):
+    save(f"rubber_{number}", mix((0, swell(band(0.12, 160, 620, 0.12, 0.001, 0, water))), (0.05, tone(water.uniform(190, 230), 0.05, 0.08, 60, slide=600))))
+save("tick", mix((0, tone(1500, 0.015, 0.05, 320)), (0, thud(420, 0.07, 160))))

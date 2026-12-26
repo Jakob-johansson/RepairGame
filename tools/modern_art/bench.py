@@ -321,6 +321,12 @@ def small_phone(c, x, y, w, h, kind, body):
     return c.line([(x + 3, y + h - 7), (x + w - 4, y + 5)], "#d8ecff")
 
 
+def tiny_device(name, w, body, glass):
+    """For the window of the shop, where everything is further away."""
+    c = Canvas(w, 14).b(0, 0, w, 14, body).r(1, 1, w - 2, 12, glass).r(1, 1, w - 2, 1, shade(color(glass), 0.35)).r(1, 12, w - 2, 1, body)
+    save(c.line([(2, 8), (w - 3, 4)], "#eaf4ff"), f"phones/{name}/icon_small")
+
+
 def phones():
     for name, make in (("qelvo-3", qelvo_3), ("pomelo-x", pomelo_x), ("qelvo-4-pro", qelvo_4_pro),
                        ("pomelo-mini", pomelo_mini), ("lumo-kite", lumo_kite), ("pomelo-royal", pomelo_royal)):
@@ -328,6 +334,7 @@ def phones():
         for part, c in parts.items():
             save(c, f"phones/{name}/{part}", 2)
         save(small_phone(Canvas(12, 21), 0, 0, 12, 21, name, body), f"phones/{name}/icon")
+        tiny_device(name, 8, body, small_phone(Canvas(12, 21), 0, 0, 12, 21, name, body).px[10][6])
 
     def tablet_icon(body, glass, shine):
         return Canvas(16, 21).b(0, 0, 16, 21, body).r(2, 2, 12, 17, LINE).r(3, 3, 10, 15, glass).line([(4, 13), (11, 5)], shine)
@@ -341,6 +348,8 @@ def phones():
     save(laptop_icon("#33405e", "#7ad0c0", "#44567c"), "phones/lumo-quill/icon")
     save(laptop_icon("#5f6a58", "#8cc0a0", "#7c8a70").r(8, 11, 4, 2, "#e08a3c"), "phones/qelvo-brick/icon")
     save(laptop_icon("#d08a8c", "#8cc0e8", "#ecd4cc"), "phones/pomelo-leaf/icon")
+    for name, body, glass in (("qelvo-tile", "#4a7ab4", "#6aa4e0"), ("lumo-sketch", "#3f4a5c", "#e8e4dc"), ("pomelo-petal", "#a88ccc", "#d8c0ec"), ("pomelo-slate", "#c8909c", "#8cc0e8")):
+        tiny_device(name, 11, body, glass)
     tablet = Canvas(16, 21).b(0, 0, 16, 21, "#c8909c").r(2, 2, 12, 17, LINE).r(3, 3, 10, 15, "#8cc0e8").line([(4, 13), (11, 5)], "#d8ecff")
     save(tablet, "phones/pomelo-slate/icon")
     laptop = Canvas(20, 16).b(2, 0, 16, 12, "#5c5678").r(4, 2, 12, 8, "#8a7ce0").line([(6, 8), (12, 3)], "#d8ecff").b(0, 11, 20, 5, "#a09cba").r(4, 13, 12, 1, "#4a4668")
@@ -691,29 +700,114 @@ def draw_tv_console(model, body, front, light, floor, pcb, top, grain=False):
     save(c, f"phones/{model}/icon")
 
 
-def test_corner():
-    """What belongs to the Console corner: a small old TV, a controller, and the disc that somebody forgot."""
-    c = Canvas(96, 80)
-    c.line([(40, 11), (26, 0)], LINE, 2).line([(48, 11), (64, 1)], LINE, 2).r(25, 0, 3, 3, "#cfcbe4").r(63, 0, 3, 3, "#cfcbe4")
-    bevel(c, 0, 9, 96, 66, 5, "#c89a6c")
-    c.r(8, 75, 12, 4, LINE).r(76, 75, 12, 4, LINE)
-    slab(c, 5, 14, 68, 56, 5, LINE)
-    slab(c, 6, 15, 66, 54, 4, "#4a3c44")
-    slab(c, 9, 18, 60, 48, 3, "#17142a")
-    for y in (24, 37):
-        c.oval(83, y, 5, 5, LINE).oval(83, y, 4, 4, "#8a5c44").r(83, y - 4, 1, 4, "#ffe6b0")
-    for y in range(48, 66, 3):
-        c.r(78, y, 11, 1, "#7a5238")
-    save(c, "devices/test_tv", 2)
+def round_shape(c, w, h, is_inside, fill, light=0.3):
+    """Fills a shape, with an outline, light from above and a darker edge at the bottom."""
+    for y in range(h):
+        for x in range(w):
+            if not is_inside(x, y):
+                continue
+            if not all(is_inside(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                c.dot(x, y, LINE)
+            elif not is_inside(x, y - 2):
+                c.dot(x, y, shade(color(fill), light))
+            elif not is_inside(x, y + 3) or not is_inside(x + 3, y + 1):
+                c.dot(x, y, shade(color(fill), -0.2))
+            else:
+                c.dot(x, y, fill)
+    return c
 
-    c = Canvas(44, 26)
-    slab(c, 0, 4, 44, 16, 7, LINE)
-    slab(c, 1, 5, 42, 14, 6, "#a85a50")
-    c.oval(8, 18, 7, 7, LINE).oval(8, 18, 6, 6, "#a85a50").oval(35, 18, 7, 7, LINE).oval(35, 18, 6, 6, "#a85a50").r(8, 11, 28, 8, "#a85a50").r(5, 5, 34, 1, "#d08a78")
-    stick_top(c, 12, 12, 5, "#3a3556")
-    for (x, y), fill in zip(((32, 8), (32, 14), (29, 11), (35, 11)), (GOLD, "#7ad0c0", "#e8e0f0", "#ffa04c")):
-        c.r(x - 1, y - 1, 3, 3, LINE).r(x - 1, y - 1, 2, 2, fill)
-    c.r(21, 0, 2, 5, LINE).r(20, 10, 4, 2, "#ffa04c")
+
+def mug(c, x, y):
+    """Seen from the same height as the table: a round opening with coffee in it. x, y = the middle of the opening."""
+    blue = "#4f7cac"
+    for r, t in ((7, LINE), (6, blue)):                         # the ear
+        c.oval(x + 12, y + 9, r - 1, r, t)
+    c.oval(x + 12, y + 9, 3, 3.6, LINE).oval(x + 12, y + 9, 2, 2.6, "#7a4e3c")
+    c.oval(x + 3, y + 20, 13, 3, "#5c3a30")
+    for row in range(20):
+        half = 11 if row < 14 else 11 - (row - 13) // 2
+        c.r(x - half, y + row, half * 2 + 1, 1, LINE).r(x - half + 1, y + row, half * 2 - 1, 1, blue)
+        c.r(x - half + 2, y + row, 3, 1, shade(color(blue), 0.28)).r(x + half - 4, y + row, 4, 1, shade(color(blue), -0.25))
+    c.r(x - 7, y + 20, 15, 1, LINE)
+    c.oval(x, y, 11, 4.4, LINE).oval(x, y, 10, 3.6, "#e4ecf4").oval(x, y + 0.6, 8.6, 2.6, "#4a2a22").oval(x - 1, y + 1, 6, 1.4, "#7a4a34").r(x - 5, y, 3, 1, "#b07a54")
+    for dx, dy in ((-3, 9), (-1, 8), (1, 8), (3, 9)):           # a paw, because of the cats
+        c.r(x + dx, y + dy, 1, 2, "#e4ecf4")
+    return c.r(x - 1, y + 11, 3, 3, "#e4ecf4").r(x - 2, y + 12, 5, 2, "#e4ecf4")
+
+
+def gamepad():
+    """Pale, with dark grips. Three long buttons in a row and a dial instead of a cross, so it isn't anybody's in particular."""
+    c = Canvas(56, 36)
+
+    def is_inside(x, y):
+        x = min(x, 55 - x)                                      # the same on both sides
+        top = 4 + max(0, 10 - x) ** 2 / 14
+        bottom = 23 if x > 17 else 23 + 11 * math.sin(min(1, max(0, 18 - x) / 11) * math.pi / 2) - max(0, 7 - x) ** 2 / 5
+        return 1 <= x and top <= y <= bottom
+    c.b(11, 1, 11, 5, "#4a4866").b(34, 1, 11, 5, "#4a4866")
+    round_shape(c, 56, 36, is_inside, "#dcd8ea")
+    for y in range(36):                                         # the grips
+        for x in range(56):
+            side = min(x, 55 - x)
+            if is_inside(x, y) and c.px[y][x][:3] != color(LINE) and side < 13 and y > 15 + side * 0.55:
+                c.dot(x, y, "#3c3a54" if side > 3 else "#5c5a7a" if x < 28 else "#2c2a3e")
+    for x in (20, 35):                                          # the sticks
+        c.oval(x, 18, 5.4, 5.4, LINE).oval(x, 18, 4.4, 4.4, "#4a4866").oval(x, 17.6, 3, 3, "#6d6a90").r(x - 1, 16, 2, 1, "#a8a4c8")
+    c.oval(10, 12, 4, 4, LINE).oval(10, 12, 3, 3, "#8d8aa6").oval(10, 12, 1, 1, LINE).r(10, 9, 1, 2, "#ffffff")
+    for i, tone in enumerate(("#e8785c", "#e8b84c", "#4fb0a0")):
+        c.r(41 + i * 3, 9 + i, 3, 6, LINE).r(41 + i * 3, 10 + i, 2, 4, tone)
+    c.r(23, 8, 10, 5, LINE).r(24, 9, 8, 3, "#3a5a88").r(24, 9, 8, 1, "#7ad0f0")
+    return c.r(26, 21, 4, 1, "#8fe0ff")
+
+
+def tv_corner():
+    """Beside the shelf at the bench. The game draws what is on the TV, and puts the console in front of it."""
+    w, h, table = 322, 233, 140
+    c = Canvas(w, h, seed=9).b(0, 0, w, h, "#7d5148").r(1, 1, w - 2, 1, shade(color("#7d5148"), 0.25))
+    wall, wood = "#4e4468", "#8a5a44"
+    c.r(5, 5, w - 10, table - 5, wall)
+    for x in range(8, w - 8, 14):                               # wallpaper with small sails on it
+        c.r(x, 5, 1, table - 5, shade(color(wall), -0.1))
+        for y in range(12 + x // 14 % 2 * 9, table - 8, 18):
+            c.dot(x + 7, y, shade(color(wall), 0.2)).r(x + 6, y + 1, 2, 1, shade(color(wall), 0.2)).r(x + 5, y + 3, 5, 1, shade(color(wall), 0.12))
+    for r, k in ((92, 0.05), (74, 0.05), (56, 0.06)):           # the light of the screen on the wall
+        for y in range(max(5, 80 - r), min(table, 80 + r)):
+            for x in range(max(5, 162 - int(r * 1.6)), min(w - 5, 162 + int(r * 1.6))):
+                if ((x - 162) / 1.6) ** 2 + (y - 80) ** 2 < r * r and (x + y) % 2 == 0: c.dot(x, y, mix(c.px[y][x][:3], "#c8a0d8", k * 3))
+    c.r(5, table - 3, w - 10, 3, shade(color(wall), -0.4))
+
+    # A poster with a fish, and a shelf with games.
+    c.b(12, 22, 38, 50, "#e8d8c0").r(14, 24, 34, 46, "#3a5a88").r(14, 56, 34, 14, "#2c4570").oval(30, 44, 10, 6, "#f0a050").oval(30, 43, 8, 4, "#ffc078")
+    c.line([(40, 44), (46, 38)], "#f0a050", 2).line([(40, 44), (46, 50)], "#f0a050", 2).r(24, 42, 2, 2, LINE).r(18, 28, 26, 2, "#ffe6b0").r(22, 32, 18, 1, "#ffe6b0")
+    c.b(272, 58, 42, 5, "#a06a4c").r(274, 63, 38, 2, shade(color(wall), -0.35))
+    x = 275
+    for bw, bh, t in ((5, 22, "#b8504a"), (4, 20, "#4f9c8c"), (6, 24, "#e0b050"), (5, 21, "#5a7cc0"), (4, 23, "#8a5a9c"), (5, 19, "#d8d0e0")):
+        c.b(x, 58 - bh, bw, bh, t).r(x + 1, 58 - bh + 4, bw - 2, 2, shade(color(t), 0.45))
+        x += bw
+    c.b(304, 48, 9, 10, "#a85a50").oval(308, 43, 6, 6, "#3c6a4c").oval(306, 41, 3, 3, "#5c8f5c")
+
+    # The table, seen a little from above.
+    c.r(5, table, w - 10, h - table - 5, wood).r(5, table, w - 10, 1, shade(color(wood), 0.3))
+    for i, y in enumerate(range(table + 14, h - 8, 18)):
+        c.r(5, y, w - 10, 1, shade(color(wood), -0.35)).r(5, y + 1, w - 10, 1, shade(color(wood), 0.1))
+    for _ in range(60):
+        x, y = c.rnd.randrange(8, w - 60), c.rnd.randrange(table + 3, h - 8)
+        c.r(x, y, c.rnd.randrange(12, 48), 1, shade(color(wood), c.rnd.choice((-0.12, -0.08, 0.08))))
+    c.r(76, 150, 170, 4, shade(color(wood), -0.4)).r(86, 154, 150, 2, shade(color(wood), -0.22))
+    mug(c, 262, 186)
+
+    # A flat TV with a thin frame, on two feet. Its glass is 196 x 110 at (63, 26).
+    c.b(92, 139, 5, 9, "#3a3850").b(225, 139, 5, 9, "#3a3850").b(82, 147, 25, 4, "#4a4866").b(215, 147, 25, 4, "#4a4866").r(84, 148, 21, 1, "#7a789c").r(217, 148, 21, 1, "#7a789c")
+    slab(c, 59, 22, 204, 119, 3, LINE), slab(c, 60, 23, 202, 117, 2, "#2c2a3e")
+    c.r(61, 23, 200, 1, "#5c5a7a").r(63, 26, 196, 110, "#12101e").r(60, 137, 202, 2, "#3c3a54").r(156, 138, 10, 1, "#8d8aa6").r(252, 138, 3, 1, "#7ad0c0")
+    return c
+
+
+def test_corner():
+    """What belongs to the Console corner: a table with a TV, a controller, and the disc that somebody forgot."""
+    save(tv_corner(), "bench/tv_corner")
+
+    c = gamepad()
     save(c, "devices/test_pad", 2)
 
     c = Canvas(38, 38).oval(18.5, 18.5, 18.5, 18.5, LINE).oval(18.5, 18.5, 17.5, 17.5, "#c4c1da")
@@ -726,6 +820,251 @@ def test_corner():
     c.oval(18.5, 18.5, 11, 11, "#4f9c5c").oval(18.5, 18.5, 5, 5, "#d8d4ea").oval(18.5, 18.5, 2.5, 2.5, LINE)
     c.r(14, 9, 3, 3, "#f4eef8").r(20, 9, 3, 3, "#f4eef8").dot(15, 10, LINE).dot(21, 10, LINE).r(15, 28, 7, 1, "#f4eef8")   # a frog, with a helmet on the inside
     save(c, "devices/disc", 2)
+
+
+# --- Watches. They lie on their glass below a magnifying glass, so everything in them is drawn big. ---
+
+WATCHES = {
+    "qelvo-dot": dict(corners=0, metal="#4f7fb0", strap="#33405e", cell=("#3a3556", "#c8583e"), dial="#8cc0e8", hand="#ffc25a"),
+    "pomelo-wink": dict(corners=8, metal="#d0a0a8", strap="#a85a6c", cell=("#4a4668", "#d9a850"), dial="#f0c0c8", hand="#ffffff"),
+    "lumo-orbit": dict(corners=0, metal="#8f8aa8", strap="#6a4434", cell=("#2f3a50", "#4f9c8c"), dial="#7ad0c0", hand="#ffe6b0", bezel=GOLD),
+}
+
+
+def reach(corners, turn):
+    """How far out the edge is in this direction. 1 for a round watch, a little less between the corners of the others."""
+    if not corners:
+        return 1
+    part = math.tau / corners
+    return min(1, 1.03 * math.cos(part / 2) / math.cos(turn % part - part / 2))
+
+
+def plate(c, x, y, radius, fill, corners=0):
+    """A round thing, or one with corners."""
+    for yy in range(int(y - radius) - 1, int(y + radius) + 2):
+        for xx in range(int(x - radius) - 1, int(x + radius) + 2):
+            dx, dy = xx + 0.5 - x, yy + 0.5 - y
+            if math.hypot(dx, dy) <= radius * reach(corners, math.atan2(dy, dx) + (math.pi / corners if corners else 0)):
+                c.dot(xx, yy, fill(dx, dy) if callable(fill) else fill)
+    return c
+
+
+def raised(c, x, y, radius, fill, corners=0):
+    """With a dark line around it, light from the top left and a shadow at the bottom right."""
+    base = color(fill)
+    plate(c, x, y, radius, LINE, corners)
+    plate(c, x, y, radius - 1, lambda dx, dy: shade(base, 0.32) if dx + dy < 0 else shade(base, -0.28), corners)
+    return plate(c, x, y, radius - 2, base, corners)
+
+
+def brushed(fill):
+    """Metal that has been polished in circles."""
+    base = color(fill)
+    return lambda dx, dy: shade(base, 0.09 * math.cos(2 * math.atan2(dy, dx) + 0.9) + (0.05 if int(math.hypot(dx, dy)) % 3 == 0 else 0))
+
+
+def watches():
+    for model, look in WATCHES.items():
+        draw_watch(model, **look)
+    watch_corner()
+
+
+def draw_watch(model, corners, metal, strap, cell, dial, hand, bezel=None):
+    out, dark = writer(model), shade(color(metal), -0.3)
+
+    # The strap, seen through the glass. Nothing outside of the glass is drawn.
+    c = canvas(224, 224)
+    for y in range(112):
+        half = 23 - max(0, 20 - abs(y - 56)) // 7
+        c.r(56 - half, y, half * 2, 1, LINE).r(57 - half, y, half * 2 - 2, 1, strap)
+        c.r(57 - half, y, 2, 1, shade(color(strap), 0.22)).r(54 + half, y, 1, 1, shade(color(strap), -0.25))
+        if y % 4 < 2:
+            c.r(60 - half, y, 1, 1, shade(color(strap), 0.35)).r(51 + half, y, 1, 1, shade(color(strap), 0.35))
+    for y in (8, 15, 97, 104):
+        c.oval(56, y, 2.5, 2, LINE).oval(56, y + 0.6, 1.5, 1, shade(color(strap), -0.5))
+    for y in range(112):
+        for x in range(112):
+            if math.hypot(x + 0.5 - 56, y + 0.5 - 56) > 55:
+                c.px[y][x] = (0, 0, 0, 0)
+    out("watch_strap", c)
+
+    # The back from the outside. The holes for the screws are drawn by the game.
+    c = canvas(136, 136)
+    raised(c, 34, 34, 34, metal, corners)
+    plate(c, 34, 34, 30.5, dark, corners)
+    plate(c, 34, 34, 29.5, shade(color(metal), 0.28), corners)
+    plate(c, 34, 34, 28.5, brushed(shade(color(metal), 0.12)), corners)
+    for i in range(26):                                         # letters too small to read, in a half circle
+        turn = math.pi * (0.62 + i * 0.0295)
+        for r in (22, 23) if i % 5 != 4 else ():
+            c.dot(round(34 + math.cos(turn) * r), round(34 + math.sin(turn) * r), dark)
+    plate(c, 34, 34, 14, LINE).oval(34, 34, 13, 13, "#262238").oval(34, 34, 12, 12, "#17142a")
+    for dx, dy, light in ((-5, 0, "#5fd08a"), (5, 0, "#5fd08a"), (0, -5, "#c8503c"), (0, 5, "#4a4668")):
+        c.oval(34 + dx, 34 + dy, 2.5, 2.5, LINE).oval(34 + dx, 34 + dy, 1.5, 1.5, light)
+    c.line([(27, 27), (30, 24)], "#6a6494").line([(28, 29), (32, 25)], "#4a4668")
+    out("watch_closed", c)
+
+    # Open: a wall, the groove where the seal lies, and a hole for everything.
+    c = canvas(136, 136)
+    raised(c, 34, 34, 34, metal, corners)
+    plate(c, 34, 34, 31.5, shade(color(metal), 0.2), corners)
+    plate(c, 34, 34, 31, shade(color(metal), -0.45), corners)
+    plate(c, 34, 34, 27.5, shade(color(metal), 0.12), corners)
+    plate(c, 34, 34, 26.5, "#120e20", corners)
+    plate(c, 34, 35, 25.5, "#1e1a32", corners)
+    c.r(58, 31, 8, 6, "#120e20")
+    for i in range(4):
+        turn = math.pi / 4 + i * math.pi / 2
+        x, y = 34 + math.cos(turn) * 24, 34 + math.sin(turn) * 24
+        c.oval(x, y, 2.6, 2.6, dark).oval(x, y, 1.6, 1.6, LINE)
+    out("watch_frame", c)
+
+    # The screen, first from the inside and then the glass itself.
+    c = canvas(104, 104)
+    raised(c, 26, 26, 25.5, "#3a3556", corners)
+    plate(c, 26, 26, 22, lambda dx, dy: "#4a4668" if int(dx - dy) % 6 < 3 else "#443f62", corners)
+    c.b(20, 1, 12, 8, "#c07a48").r(22, 3, 8, 1, GOLD).r(22, 5, 8, 1, GOLD)
+    c.r(8, 24, 5, 6, "#f4eef8").r(9, 26, 3, 1, "#8d8aa6").r(9, 28, 2, 1, "#8d8aa6")
+    chip(c, 39, 22, 6, 9)
+    out("watch_screen_inside", c)
+    c = canvas(104, 104)
+    raised(c, 26, 26, 25.5, "#262238", corners)
+    plate(c, 26, 26, 21, GLASS, corners)
+    reflections(c, 4, 4, 44, 44, GLASS)
+    out("watch_screen", c)
+
+    c = canvas(64, 64)
+    raised(c, 16, 16, 15.5, cell[0], corners)
+    plate(c, 16, 16, 11, shade(color(cell[0]), 0.12), corners)
+    c.r(5, 13, 22, 8, cell[1]).r(5, 13, 22, 1, shade(color(cell[1]), 0.3)).r(5, 20, 22, 1, shade(color(cell[1]), -0.3))
+    c.r(8, 16, 4, 1, "#f4eef8").r(20, 16, 4, 1, "#f4eef8").r(22, 14, 1, 5, "#f4eef8").r(12, 25, 8, 1, shade(color(cell[0]), 0.4))
+    c.r(13, 1, 6, 3, GOLD).r(13, 3, 6, 1, shade(color(GOLD), -0.3))
+    out("watch_battery", c)
+
+    # The little wheel: a stem on the inside, and grooves for the finger on the outside.
+    c = canvas(28, 28).r(0, 5, 8, 4, LINE).r(0, 6, 8, 2, "#cfcbe4").r(2, 4, 2, 6, LINE).r(3, 5, 1, 4, GOLD)
+    c.b(7, 1, 7, 12, bezel or metal)
+    for y in range(3, 12, 2):
+        c.r(8, y, 5, 1, shade(color(bezel or metal), -0.4))
+    out("watch_crown", c)
+
+    # The back from the inside, with the sensor and its board on it.
+    c = canvas(124, 124)
+    raised(c, 31, 31, 31, shade(color(metal), 0.12), corners)
+    plate(c, 31, 31, 28, dark, corners)
+    plate(c, 31, 31, 27, brushed(shade(color(metal), -0.08)), corners)
+    c.oval(31, 31, 19, 19, LINE).oval(31, 31, 18, 18, "#c07a48")
+    for r in (16, 13.5):                                        # the coil it is charged with
+        c.oval(31, 31, r, r, "#8a5034").oval(31, 31, r - 1, r - 1, "#c07a48")
+    c.oval(31, 31, 11, 11, LINE).oval(31, 31, 10, 10, "#3a8a6a").oval(31, 31, 9.5, 9.5, "#2f7258")
+    chip(c, 27, 26, 8, 6).r(24, 34, 3, 3, GOLD).r(30, 35, 3, 3, GOLD).r(36, 34, 3, 3, GOLD)
+    c.r(29, 41, 4, 9, "#c07a48").r(27, 49, 8, 5, LINE).r(28, 50, 6, 3, GOLD)
+    for i in range(4):
+        turn = math.pi / 4 + i * math.pi / 2
+        c.oval(31 + math.cos(turn) * 23.5, 31 + math.sin(turn) * 23.5, 1.8, 1.8, LINE)
+    out("watch_sensor", c)
+
+    # The front, for the mirror.
+    def face(is_on):
+        c = Canvas(28, 28)
+        raised(c, 14, 14, 14, metal, corners)
+        if bezel:
+            for i in range(12):
+                c.dot(round(13.5 + math.cos(i * math.tau / 12) * 12), round(13.5 + math.sin(i * math.tau / 12) * 12), bezel)
+        plate(c, 14, 14, 11, LINE, corners)
+        plate(c, 14, 14, 10, GLASS, corners)
+        if not is_on:
+            reflections(c, 4, 4, 20, 20, GLASS)
+            return c
+        for i in range(12):
+            c.dot(round(13.5 + math.cos(i * math.tau / 12) * 8.6), round(13.5 + math.sin(i * math.tau / 12) * 8.6), dial if i % 3 else "#ffffff")
+        c.line([(14, 14), (14, 8)], hand).line([(14, 14), (18, 16)], hand).dot(14, 14, "#ffffff")
+        for x, y in ((9, 17), (11, 17), (9, 18), (10, 18), (11, 18), (10, 19)):   # a tiny heart
+            c.dot(x, y, "#e8606c")
+        return c
+
+    out("watch_face", face(False))
+    out("watch_face_on", face(True))
+
+    # In its real size: what is dipped in the water, and what lies in the shop window.
+    c = Canvas(22, 50)
+    for y in range(50):
+        half = 5 if 4 < y < 45 else 4
+        c.r(11 - half, y, half * 2, 1, LINE).r(12 - half, y, half * 2 - 2, 1, strap).r(12 - half, y, 1, 1, shade(color(strap), 0.25))
+    for y in (3, 6, 9, 40, 43):
+        c.r(10, y, 2, 1, LINE)
+    c.r(20, 23, 2, 4, bezel or metal)
+    raised(c, 11, 25, 10, metal, corners)
+    plate(c, 11, 25, 7.5, LINE, corners)
+    plate(c, 11, 25, 6.5, GLASS, corners).line([(8, 27), (12, 21)], "#3a3560")
+    save(c, f"devices/{model}/watch_small", 2)
+
+    c = Canvas(13, 21)
+    c.r(4, 0, 5, 21, LINE).r(5, 0, 3, 21, strap).dot(12, 10, bezel or metal)
+    raised(c, 6.5, 10.5, 6.2, metal, corners)
+    plate(c, 6.5, 10.5, 4, GLASS, corners)
+    c.r(6, 8, 1, 3, hand).r(7, 10, 2, 1, dial)
+    save(c, f"phones/{model}/icon")
+
+
+def watch_corner():
+    """What belongs to the Watchmaker's kit: the magnifying glass, a mirror, a glass of water and a tin with seals."""
+    c = canvas(252, 268)                                        # the glass is at 68, 58
+    for i in range(40):                                         # a wooden handle towards the bottom left
+        x, y, half = 27 - i * 0.62, 99 + i * 0.72, 5 if i > 8 else 3
+        fill = "#8a5034" if i > 8 else GOLD
+        c.oval(x, y, half + 1, half + 1, LINE)
+    for i in range(40):
+        x, y, half = 27 - i * 0.62, 99 + i * 0.72, 5 if i > 8 else 3
+        fill = "#8a5034" if i > 8 else GOLD
+        c.oval(x, y, half, half, fill).dot(round(x - 2), round(y - 2), shade(color(fill), 0.35))
+    for y in range(134):
+        for x in range(126):
+            far = math.hypot(x + 0.5 - 68, y + 0.5 - 58)
+            if far <= 57.5:
+                light = (x - 68 + y - 58) / 80
+                fill = LINE if far > 56.5 or 52 < far <= 53 else shade(color(GOLD), 0.3 - light * 0.45) if far > 53 else None
+                if fill:
+                    c.dot(x, y, fill)
+                elif 44 < far < 49 and 3.6 < math.atan2(y - 58, x - 68) % math.tau < 4.35:
+                    c.px[y][x] = (255, 255, 255, 90)
+                else:
+                    c.px[y][x] = (200, 225, 255, 14)
+    save(c, "devices/watch_loupe", 2)
+
+    # The bottom of what is seen through it: the mat, a little lighter.
+    c = canvas(224, 224)
+    plate(c, 56, 56, 55, lambda dx, dy: "#5a8ab8" if (int(dx + 200) // 4 + int(dy + 200) // 4) % 2 else "#5686b4")
+    save(c, "devices/watch_glass", 2)
+
+    c = canvas(84, 124)                                         # water, with a line that says how deep
+    c.r(1, 0, 40, 62, LINE)
+    for y in range(62):
+        for x in range(2, 40):
+            c.px[y][x] = (190, 220, 240, 60) if y < 12 else (70, 140, 200, 150)
+    c.r(2, 12, 38, 1, "#c8ecff").r(2, 13, 38, 1, "#7ab8e0").r(2, 58, 38, 3, "#a8c8dc").r(1, 0, 40, 1, "#e8f6ff")
+    for y in range(3, 56):
+        c.dot(4, y, "#d8f0ff").dot(5, y, "#a8d0e8")
+    for y in range(20, 56, 9):
+        c.r(33, y, 5, 1, "#e8f6ff")
+    save(c, "devices/watch_water", 2)
+
+    c = canvas(84, 124)                                         # a shaving mirror on a foot
+    c.r(20, 40, 3, 16, LINE).r(21, 40, 1, 16, GOLD)
+    slab(c, 8, 54, 27, 8, 3, LINE)
+    slab(c, 9, 55, 25, 6, 2, GOLD).r(11, 55, 21, 1, "#ffe6b0")
+    raised(c, 21, 21, 21, GOLD)
+    plate(c, 21, 21, 18.5, LINE)
+    plate(c, 21, 21, 17.5, lambda dx, dy: "#a8c0dc" if -6 < dx + dy < 2 else "#8aa6c8")
+    save(c, "devices/watch_mirror", 2)
+
+    c = canvas(64, 52)
+    slab(c, 0, 0, 32, 26, 4, LINE)
+    slab(c, 1, 1, 30, 24, 3, "#b4b0cc").r(3, 1, 26, 1, "#f4eef8")
+    slab(c, 3, 3, 26, 20, 3, "#3a3556")
+    for x, y in ((11, 11), (20, 12), (15, 15)):
+        c.oval(x, y, 7, 7, "#2f8f84").oval(x, y, 6.4, 6.4, "#7ad0c0").oval(x, y, 5, 5, "#2f8f84").oval(x, y, 4.4, 4.4, "#3a3556")
+    save(c, "devices/watch_seals", 2)
 
 
 # --- Tools. The same sizes as the old ones, because the desk is laid out for them. ---
@@ -980,8 +1319,19 @@ def paste():
     save(c, "tools/paste", 2)
 
 
+def tiny_screwdriver():
+    """For screws that are smaller than a crumb. The top stands still against a finger, and the rest is turned."""
+    c = Canvas(24, 110)
+    turned(c, 12, [(3, 0.7), (8, 1), (34, 1)], "#cfcbe4")
+    turned(c, 12, [(32, 2), (36, 3.5), (40, 3.5)], GOLD)
+    turned(c, 12, [(40, 3), (92, 3)], "#6d8cae", 0.8)
+    rings(c, 12, 3, range(44, 66, 3), "#6d8cae")
+    turned(c, 12, [(92, 2), (97, 2), (98, 5), (105, 5), (107, 4)], GOLD)
+    finish(c, "tiny_screwdriver")
+
+
 def tools():
-    for draw in (heat_gun, pry_pick, screwdriver, tweezers, multimeter, glue, paste, brush):
+    for draw in (heat_gun, pry_pick, screwdriver, tiny_screwdriver, tweezers, multimeter, glue, paste, brush):
         draw()
 
 
@@ -989,4 +1339,5 @@ if __name__ == "__main__":
     phones()
     big_devices()
     consoles()
+    watches()
     tools()

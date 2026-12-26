@@ -248,21 +248,32 @@ def repair_shop(c, stage):
         c.text(114, 127, "BUY - SELL - REPAIR", "#c8d4f0", 1, True)
         c.r(66, 140, 198, 3, (30, 22, 44))
     c.door(84, 28, 58, "#3c5488", always=True)
-    c.b(118, 144, 102, 54, "#3a3450")
-    for x, k in ((121, 47), (171, 46)):                                # the shop window, with shelves behind the glass
-        c.lit(x, 147, k, 44, True)
-        for y in (160, 174):
-            c.r(x + 2, y, k - 4, 1, "#a8683c", True)
-            for i in range(5):
-                c.r(x + 5 + i * 8, y - 6 + i % 2, 4, 6 - i % 2, ("#7a4a4a", "#3c5488", "#8a6040", "#4a6a5a")[(i + y) % 4], True)
-        c.line([(x + 4, 188), (x + 20, 149)], "#ffe8c0")
+    shop_window(c, stage)
     if stage:
-        c.b(180, 150, 32, 11, "#2a1c38").text(184, 152, "OPEN", "#ff6a80", 1, True)
-        c.light(196, 156, 30, "#ff6a80", 0.5)
+        c.b(223, 147, 32, 11, "#2a1c38").text(227, 149, "OPEN", "#ff6a80", 1, True)
+        c.light(239, 153, 30, "#ff6a80", 0.5)
         c.line([(64, 104), (64, 96), (80, 96)], LINE, 2)
     c.b(222, 166, 32, 26, WOOD).r(224, 168, 28, 22, "#b08a6c")            # the notice board
     c.r(226, 169, 8, 9, "#e8dcd8").r(236, 171, 7, 8, "#d0dcf0").r(245, 169, 6, 10, "#e8dcd8").r(228, 181, 9, 7, "#f0d090").r(240, 181, 8, 8, "#e8b0b8")
     c.r(225, 192, 3, 8, LINE).r(248, 192, 3, 8, LINE)
+
+
+def shop_window(c, stage):
+    """The same window as inside: two panes, an awning and a plant by the door. The game puts what is for sale on the sill."""
+    wood, blue = ("#8a5c44", "#8a5c44", "#8a5c44", "#7a5a6c")[stage], "#4a6a98" if stage < 3 else "#7a5a9c"
+    c.b(125, 143, 90, 48, wood).r(126, 144, 88, 1, shade(color(wood), 0.25))
+    c.lit(129, 147, 82, 40, True)
+    for x in (148, 192):                                               # the lamps in there
+        c.r(x, 147, 1, 9, "#7a4a44", True).r(x - 5, 156, 11, 1, "#7a4a44", True).r(x - 3, 157, 7, 1, "#fffae0", True)
+    for i, tone in enumerate(("#a8584c", "#5a7ca0", "#8a6040", "#5c8a70", "#a8584c")):   # the things on the wall behind the counter
+        c.r(174 + i * 4, 164, 3, 4, tone, True)
+    c.r(172, 168, 23, 1, "#a8683c", True)
+    c.r(140, 172, 62, 15, "#b87848", True).r(138, 171, 66, 2, "#e0a870", True).r(143, 176, 56, 11, "#ffe4b0", True)  # the counter, with the light in it
+    c.oval(136, 181, 5, 4, "#3c6a4c").oval(135, 180, 3, 2, "#6a9c54").r(133, 184, 7, 3, "#bd6a44")
+    c.r(167, 147, 6, 40, wood).r(167, 147, 1, 40, shade(color(wood), 0.2)).r(172, 147, 1, 40, shade(color(wood), -0.3))
+    if stage:
+        c.awning(122, 143, 96, blue)
+    c.b(121, 188, 98, 5, shade(color(wood), 0.12))
 
 
 def main_street(evening, stage, season="spring"):
