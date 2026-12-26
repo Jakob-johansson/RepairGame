@@ -29,6 +29,8 @@ public partial class SpeechBubble : Node2D
             [".........", "..###....", "#########", "#..###..#", "#.#bbb#.#", "#.#bbb#.#", "#..###..#", "#########", "........."],
         [CustomerWish.Keyboard] =
             [".........", ".........", "#########", "#.#.#.#.#", "##.#.#.##", "#.#####.#", "#########", ".........", "........."],
+        [CustomerWish.Game] =
+            [".........", ".#######.", "#bbbbbbb#", "#b#bbbrb#", "####bbbb#", "#b#bbrbb#", "#bb###bb#", ".##...##.", "........."],
         [CustomerWish.Heat] =
             ["....r....", "...rr....", "...rrr...", "..rryrr..", ".rryyrr..", ".rryyyrr.", ".rryyyrr.", "..rryrr..", "...rrr..."],
         [CustomerWish.Apps] =

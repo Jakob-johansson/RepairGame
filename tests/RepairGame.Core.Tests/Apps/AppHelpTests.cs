@@ -133,17 +133,50 @@ public class AppHelpTests
         Assert.Equal(100, other.QuickFixJob!.Price);
     }
 
+    [Fact]
+    public void MovingThePhotos_SolvesAFullPhone_ButTakesTime()
+    {
+        var help = Generator(1).CreateFullPhone();
+        var day = CreateDayWith(help);
+        var reputation = _workshop.Reputation.Value;
+        var time = day.CurrentTime;
+
+        Assert.False(day.MovePhotos().IsMistake);
+
+        Assert.True(help.IsSolved);
+        Assert.Equal(0, help.Damage);
+        Assert.Equal(time + WorkDay.PhotoMinutes, day.CurrentTime);
+        Assert.Throws<InvalidOperationException>(() => day.MovePhotos());
+
+        day.AskAboutApps();
+        day.CompleteQuickFix();
+        Assert.True(_workshop.Reputation.Value > reputation);
+    }
+
+    [Fact]
+    public void PhotosOnAStick_DontFixAStuckApp()
+    {
+        var help = Generator(1).CreateStuckApp();
+        CreateDayWith(help).MovePhotos();
+
+        Assert.False(help.IsSolved);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void LostPhotos_CostReputation_AlsoWhenGivingUp(bool finish)
+    public void LostApps_CostReputation_AlsoWhenGivingUp(bool finish)
     {
         var help = Generator(1).CreateFullPhone();
         var day = CreateDayWith(help);
         var reputation = _workshop.Reputation.Value;
 
-        Assert.True(help.DeletePhotos().IsMistake);
+        foreach (var app in help.Apps.Where(a => a.IsMissed).ToList())
+            Assert.True(help.Uninstall(app).IsMistake);
+        day.MovePhotos();
         Assert.True(help.IsSolved);
+        var damage = help.Damage;
+        Assert.True(damage >= AppHelp.DamagePerApp);
 
         if (finish)
         {
@@ -155,7 +188,7 @@ public class AppHelpTests
             day.CancelQuickFix();
         }
 
-        Assert.True(_workshop.Reputation.Value <= reputation - AppHelp.DamageForPhotos);
+        Assert.True(_workshop.Reputation.Value <= reputation - damage);
     }
 
     [Fact]
@@ -209,10 +242,10 @@ public class AppHelpTests
     public void AppHelp_IsForEveryDeviceTheShopTakesIn()
     {
         var generator = new RepairJobGenerator(new Random(1), PriceList.Default()) { AppHelpChance = 1 };
-        var models = Enumerable.Range(0, 60)
-            .Select(_ => generator.Generate(offeredModels: DeviceCatalog.All, canNeedAppHelp: true).Device.Model).Distinct();
+        var models = Enumerable.Range(0, 300)
+            .Select(_ => generator.Generate(offeredModels: DeviceCatalog.All, canNeedAppHelp: true)).Where(j => j.AppHelp is not null).Select(j => j.Device.Model).Distinct();
 
-        Assert.Equal(DeviceCatalog.All.Count, models.Count());
+        Assert.Equal(DeviceCatalog.All.Where(m => m.Category != DeviceCategory.Console).OrderBy(m => m.Id), models.OrderBy(m => m.Id));
     }
 
     [Fact]

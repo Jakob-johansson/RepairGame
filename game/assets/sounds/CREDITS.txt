@@ -1,0 +1,8 @@
+Most sounds are made by tools/make_sounds.py. These are recordings, all of them CC0 (public domain):
+
+purr.wav                 "cat purr meow" by Kerzoven, https://opengameart.org/content/cat-purr-meow
+page_1, page_2, page_3   "50 RPG sound effects" by Kenney, https://opengameart.org/content/50-rpg-sound-effects
+coin.wav, pay.wav        the same pack
+door.wav                 the same pack
+
+They have been made softer and quieter, and the lowest rumble in the purr is taken away.

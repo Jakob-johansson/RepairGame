@@ -1,47 +1,80 @@
-"""Biscuit the cat, Emelie's portrait from docs/concept-art/world-vision.png, and the repair bench in evening colours."""
+"""Golfen and Balder the cats, and the repair bench in evening colours."""
 import math
 import sys
 from pathlib import Path
 
 from canvas import BAYER, LINE, OUT, ROOT, Canvas, color, mix, shade
+from soft import Soft, ell, rect, tone
 
 FIRST_LOOK = ROOT / "docs" / "original-art" / "first-look"
 
-# W white, G grey patch, D shade, P pink, E eye, . nothing
-SITTING = [
+# Golfen: B brown, G grey, K dark spot, L light, D shade, P pink, E eye. Balder: N black, M light on the fur, D shade, P nose, E eye. "." nothing
+GOLFEN_SITTING = [
     "...............",
-    "..W....W.......",
-    ".WPW..WPW......",
-    ".GGWWWWWW......",
-    ".GGWWWWWW......",
-    ".GEWWWEWW......",
-    ".WWWPPWWW......",
-    "..WWWWWW.......",
-    "..WWWWWWWW.....",
-    ".WWWWWWWGGG....",
-    ".WWWWWWWGGGG...",
-    ".WWDWWWWWGGG..W",
-    ".WWDWWWWWWWW..W",
-    ".WWDWWDWWWWW.WW",
-    ".WWDWWDWWWWWWW.",
-    "..WW.WWWWWWWW..",
+    "..B....G.......",
+    ".BPB..GPG......",
+    ".BBKBGKGG......",
+    ".BBBKGGGG......",
+    ".BEBLLGEG......",
+    ".BLLPPLLG......",
+    "..BLLLLG.......",
+    "..BBLLBKBB.....",
+    ".BKBLLBBBGG....",
+    ".BBBLLBKGGGG...",
+    ".BLDLLBBBKGG..K",
+    ".BLDLLBKBBGB..B",
+    ".GLDLLDBBBKB.KK",
+    ".LLDLLDBKBBBBB.",
+    "..LL.LLLBBBBB..",
 ]
-SLEEPING = [
+GOLFEN_SLEEPING = [
     "....................",
-    "..W...W.............",
-    ".WPW.WPW...WWWWW....",
-    ".GGWWWWW.WWWWGGGWW..",
-    ".GGWWWWWWWWWGGGGGWW.",
-    ".EEWWEEWWWWWWGGGWWW.",
-    ".WWWPWWWWWWWWWWWWWW.",
-    "..WWWWWDDWWWWWWWWWW.",
-    "..WWWWWWWDDDWWWWWWW.",
-    "...WWWWWWWWWWWWWWW..",
+    "..B...G.............",
+    ".BPB.GPG...BBKBB....",
+    ".BKBBGKG.BKBBBGGKG..",
+    ".BBBGGGGBBBKBGGGGGG.",
+    ".EEBLEEGBKBBBGKGGKG.",
+    ".LLLPLLGBBBKBBGGGGG.",
+    "..LLLLBDDBBBBKBBKGB.",
+    "..BLLLBBBDDDBBBBBBB.",
+    "...LLLBBKBBBBBKBBB..",
 ]
-TONES = {"W": "#ece6ee", "G": "#8a8496", "D": "#c0b8c8", "P": "#e09aa4", "E": "#2a2234"}
+BALDER_SITTING = [
+    "...............",
+    "..N....N.......",
+    ".NDN..NDM......",
+    ".NNNNNNNM......",
+    ".NNNNNNNM......",
+    ".NENNNENM......",
+    ".NNNPPNNM......",
+    "..NNNNNM.......",
+    "..NNNNNNMM.....",
+    ".NNNNNNNNMM....",
+    ".NNNNNNNNNMM...",
+    ".NNDNNNNNNNM..M",
+    ".NNDNNNNNNNM..N",
+    ".NNDNNDNNNNN.NN",
+    ".NNDNNDNNNNNNN.",
+    "..NN.NNNNNNNN..",
+]
+BALDER_SLEEPING = [
+    "....................",
+    "..N...N.............",
+    ".NDN.NDN...MMMMM....",
+    ".NNNNNNN.MMNNNNNMM..",
+    ".NNNNNNNNNNNNNNNNMM.",
+    ".DDNNDDNNNNNNNNNNNM.",
+    ".NNNPNNNNNNNNNNNNNM.",
+    "..NNNNNDDNNNNNNNNNN.",
+    "..NNNNNNNDDDNNNNNNN.",
+    "...NNNNNNNNNNNNNNN..",
+]
+GOLFEN = {"B": "#8c6446", "G": "#8a8490", "K": "#4c3830", "L": "#b8a28c", "D": "#8a7664", "P": "#d88c8c", "E": "#2a2234"}
+BALDER = {"N": "#332d42", "M": "#544c6c", "D": "#6e658a", "P": "#8c6878", "E": "#f0c850"}
 
 
-def cat(name, rows):
+def cat(name, rows, tones, is_mirrored=False):
+    rows = [row[::-1] for row in rows] if is_mirrored else rows
     w, h = len(rows[0]) + 2, len(rows) + 2
     c = Canvas(w, h)
     filled = {(x + 1, y + 1): k for y, row in enumerate(rows) for x, k in enumerate(row) if k != "."}
@@ -50,22 +83,11 @@ def cat(name, rows):
             if (x + dx, y + dy) not in filled:
                 c.dot(x + dx, y + dy, LINE)
     for (x, y), k in filled.items():
-        tone = color(TONES[k])
-        if k in "WG" and (x, y + 1) not in filled:
+        tone = color(tones[k])
+        if k in "BGLN" and (x, y + 1) not in filled:
             tone = shade(tone, -0.2)
         c.dot(x, y, tone)
     c.save(OUT / "characters" / f"{name}.png")
-
-
-def emelie():
-    source = Canvas.load(ROOT / "docs" / "concept-art" / "world-vision.png")
-    left, top, size = 591, 751, 118
-    c = Canvas(59, 59)
-    for y in range(59):
-        for x in range(59):
-            px = [source.get(left + x * 2 + i, top + y * 2 + j) for i in (0, 1) for j in (0, 1)]
-            c.dot(x, y, tuple(sorted(p[k] for p in px)[1] for k in range(3)))
-    c.save(OUT / "portraits" / "emelie.png")
 
 
 # The lamp above the bench, as a share of the desk. The desk and the mat are lit by the same one.
@@ -90,7 +112,7 @@ def lit(c, light, x, y, strength=1.0, steps=7):
 def desk():
     """The desk in the size of the rooms: one pixel here is two on the screen."""
     w, h, front = 576, 324, 12
-    c = Canvas(w, h, seed=7)
+    c = Soft(w, h, seed=7)
     wood = color("#744a3e")
     top = 0
     for height in (30, 48, 44, 50, 46, 44, 50):
@@ -120,23 +142,53 @@ def desk():
         for x in range(w):
             c.px[y][x] = lit(c.px[y][x], lamp_light(x / w, y / h), x, y) + (255,)
     c.r(0, h - front, w, front, "#24161f").r(0, h - front, w, 1, "#8a5c4c").r(0, h - front + 1, w, 2, "#4a2e30").r(0, h - 1, w, 1, LINE)
+    lay_mat(c)
     c.save(OUT / "desk.png")
 
 
-# The colours of the original mat, and what they are in the evening.
-MAT = {"#3b6e9e": "#37508a", "#18304a": "#1b1e3c", "#6296c4": "#6682bc", "#305e8a": "#2c4072", "#264a6d": "#243058"}
+def lay_mat(c):
+    """A rubber mat that covers most of the desk, with everything else lying on it. BenchView knows where the field and the trays are."""
+    base, x, y, w, h = "#3d5f80", 7, 27, 562, 277
+    c.rnd.seed(9)
+    c.dim(rect(x + 2, y + 3, w, h + 1, 3), 0.45)
+    c.paint(rect(x, y, w, h, 3), base, line=-0.7, light=0.3, dark=0.35)
+    for d, k in ((4, -0.28), (5, 0.14)):                        # a groove along the edge
+        groove = tone(base, k)
+        c.r(x + d, y + d, w - 2 * d, 1, groove).r(x + d, y + h - d - 1, w - 2 * d, 1, groove)
+        c.r(x + d, y + d, 1, h - 2 * d, groove).r(x + w - d - 1, y + d, 1, h - 2 * d, groove)
+    for _ in range(700):                                        # the rubber isn't quite even
+        c.r(c.rnd.randrange(x + 8, x + w - 12), c.rnd.randrange(y + 8, y + h - 8), c.rnd.randrange(1, 4), 1, tone(base, c.rnd.choice((-0.05, 0.04))))
 
+    # Where the device lies: one calm field with a thin grid, and a ruler along two sides.
+    fx, fy, fw, fh = 154, 74, 236, 182
+    c.paint(rect(fx, fy, fw, fh, 3), tone(base, -0.09), None, 0, 0)
+    for gx in range(fx + 20, fx + fw - 4, 20):
+        c.r(gx, fy + 3, 1, fh - 6, tone(base, -0.02))
+    for gy in range(fy + 20, fy + fh - 4, 20):
+        c.r(fx + 3, gy, fw - 6, 1, tone(base, -0.02))
+    c.r(fx + 3, fy, fw - 6, 1, tone(base, -0.4)).r(fx, fy + 3, 1, fh - 6, tone(base, -0.4))
+    c.r(fx + 3, fy + fh - 1, fw - 6, 1, tone(base, 0.22)).r(fx + fw - 1, fy + 3, 1, fh - 6, tone(base, 0.15))
+    for i, gx in enumerate(range(fx + 4, fx + fw - 4, 4)):
+        length = 4 if i % 5 == 0 else 2
+        c.r(gx, fy + fh - 2 - length, 1, length, tone(base, 0.38 if length == 4 else 0.22))
+    for i, gy in enumerate(range(fy + 4, fy + fh - 6, 4)):
+        length = 4 if i % 5 == 0 else 2
+        c.r(fx + 2, gy, length, 1, tone(base, 0.38 if length == 4 else 0.22))
 
-def repair_mat():
-    """The same mat with every compartment where it was, but in the calm blue of the rooms and below the same lamp."""
-    image = Canvas.load(FIRST_LOOK / "repair_mat.png")
-    tones = {color(old): color(new) for old, new in MAT.items()}
-    for y, row in enumerate(image.px):
-        for x, p in enumerate(row):
-            if p[3]:
-                light = lamp_light((250 + x) / 960, (118 + y) / 540)
-                row[x] = lit(tones[p[:3]], light, x // 2, y // 2, 0.45) + (p[3],)
-    image.save(OUT / "repair_mat.png")
+    # Trays for screws and small parts, dark at the top where the edge throws its shadow.
+    for i in range(4):
+        tx, ty, tw, th = 396, 74 + i * 46, 34, 42
+        c.paint(rect(tx, ty, tw, th, 3), tone(base, -0.2), None, 0, 0)
+        c.r(tx + 3, ty, tw - 6, 1, tone(base, -0.5)).r(tx, ty + 3, 1, th - 6, tone(base, -0.42))
+        c.r(tx + 3, ty + th - 1, tw - 6, 1, tone(base, 0.2)).r(tx + tw - 1, ty + 3, 1, th - 6, tone(base, 0.1))
+    for row in range(3):                                        # the first one has a hollow for every screw
+        for i in range(3):
+            c.paint(ell(403.5 + i * 9.5, 83 + row * 12, 3, 3), tone(base, -0.42), None, 0, 0)
+            c.r(402 + i * 9 + (i > 0), 86 + row * 12, 4, 1, tone(base, 0.12))
+
+    for yy in range(y, y + h):
+        for xx in range(x, x + w):
+            c.px[yy][xx] = lit(c.px[yy][xx], lamp_light(xx / c.w, yy / c.h), xx, yy, 0.72) + (255,)
 
 
 def clipboard():
@@ -156,9 +208,8 @@ def shadow(c, x, y, w, h):
                 c.px[yy][xx] = color("#1a1020") + (110,)
 
 
-def tool_roll(name, is_for_hands):
-    """A leather roll for the tools: a pocket with stitches for the long ones, and hollows for the brush and the heat gun.
-    By hand there is no spudger and no tweezers, so that roll has no empty places for them."""
+def tool_roll():
+    """A leather roll for the tools: a pocket with stitches for the screwdriver, and hollows for the brush and the heat gun."""
     c = Canvas(138, 180, seed=3)
     leather = color("#9a6a4c")
     shadow(c, 3, 4, 135, 176)
@@ -174,21 +225,19 @@ def tool_roll(name, is_for_hands):
 
     stitches(4, 4, 127, 169)
     # A hollow for every tool, darker than the leather.
-    others = () if is_for_hands else ((38, 7, 20, 92), (62, 7, 27, 92))
-    for x, y, w, h in ((8, 7, 24, 92), *others, (95, 6, 36, 62), (95, 70, 36, 30), (31, 106, 76, 18), (21, 129, 93, 39)):
+    for x, y, w, h in ((8, 7, 24, 92), (95, 6, 36, 62), (95, 70, 36, 30), (31, 106, 76, 18), (21, 129, 93, 39)):
         c.r(x + 1, y, w - 2, h, shade(leather, -0.3)).r(x, y + 1, w, h - 2, shade(leather, -0.3))
         c.r(x + 1, y, w - 2, 1, shade(leather, -0.55)).r(x, y + 1, 1, h - 2, shade(leather, -0.45)).r(x + 1, y + h - 1, w - 2, 1, shade(leather, 0.15))
     # The pocket the long ones are pushed into.
     c.r(6, 62, 85, 40, shade(leather, 0.06)).r(6, 62, 85, 1, shade(leather, 0.3)).r(6, 63, 85, 1, shade(leather, -0.2)).r(6, 101, 85, 1, shade(leather, -0.4))
-    if is_for_hands:                                            # the owner's name, pressed into the leather
-        c.r(39, 20, 48, 26, shade(leather, -0.12)).r(40, 21, 46, 24, shade(leather, 0.04))
-        c.text(57, 31, "DAD", shade(leather, 0.2)).text(56, 30, "DAD", shade(leather, -0.5))
-    for x in (34,) if is_for_hands else (34, 59):
-        c.r(x, 63, 1, 38, shade(leather, -0.35))
-        for y in range(65, 100, 4):
-            c.r(x + 1, y, 1, 2, "#d8b088")
+    # The owner's name, pressed into the leather.
+    c.r(39, 20, 48, 26, shade(leather, -0.12)).r(40, 21, 46, 24, shade(leather, 0.04))
+    c.text(57, 31, "DAD", shade(leather, 0.2)).text(56, 30, "DAD", shade(leather, -0.5))
+    c.r(34, 63, 1, 38, shade(leather, -0.35))
+    for y in range(65, 100, 4):
+        c.r(35, y, 1, 2, "#d8b088")
     light_up(c, 870, 54)
-    c.save(OUT / "bench" / f"{name}.png")
+    c.save(OUT / "bench" / "tool_roll.png")
 
 
 def light_up(c, left, top):
@@ -217,12 +266,11 @@ def small_things():
 
 
 if __name__ == "__main__":
-    cat("biscuit_sitting", SITTING)
-    cat("biscuit_sleeping", SLEEPING)
-    emelie()
+    cat("golfen_sitting", GOLFEN_SITTING, GOLFEN)
+    cat("golfen_sleeping", GOLFEN_SLEEPING, GOLFEN)
+    cat("balder_sitting", BALDER_SITTING, BALDER, is_mirrored=True)
+    cat("balder_sleeping", BALDER_SLEEPING, BALDER, is_mirrored=True)
     desk()
-    repair_mat()
     clipboard()
-    tool_roll("tool_roll", is_for_hands=False)
-    tool_roll("tool_roll_hands", is_for_hands=True)
+    tool_roll()
     small_things()

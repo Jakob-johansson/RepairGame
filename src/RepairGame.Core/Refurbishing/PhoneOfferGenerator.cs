@@ -1,4 +1,5 @@
 using RepairGame.Core.Devices;
+using RepairGame.Core.Repairs;
 
 namespace RepairGame.Core.Refurbishing;
 
@@ -19,7 +20,11 @@ public class PhoneOfferGenerator
         [ComponentType.Motherboard] = 10,
         [ComponentType.Camera] = 15,
         [ComponentType.Keyboard] = 20,
-        [ComponentType.Fan] = 20
+        [ComponentType.Fan] = 20,
+        [ComponentType.Stick] = 35,
+        [ComponentType.CartridgeSlot] = 25,
+        [ComponentType.DiscDrive] = 30,
+        [ComponentType.PowerSupply] = 30
     };
 
     // Some clues fit more than one fault. That is the gamble.
@@ -60,12 +65,14 @@ public class PhoneOfferGenerator
 
     public static IReadOnlyList<string> CluesFor(ComponentType fault) => Clues[fault];
 
-    public List<PhoneOffer> GenerateEvening() =>
-        Enumerable.Range(0, _random.Next(MinOffers, MaxOffers + 1)).Select(_ => Generate()).ToList();
+    /// <param name="phones">What he can get hold of, or null for the models that have always been around.</param>
+    public List<PhoneOffer> GenerateEvening(IReadOnlyList<DeviceModel>? phones = null) =>
+        Enumerable.Range(0, _random.Next(MinOffers, MaxOffers + 1)).Select(_ => Generate(phones)).ToList();
 
-    public PhoneOffer Generate()
+    public PhoneOffer Generate(IReadOnlyList<DeviceModel>? phones = null)
     {
-        var model = DeviceCatalog.Phones[_random.Next(DeviceCatalog.Phones.Count)];
+        phones ??= DeviceCatalog.Phones;
+        var model = phones[_random.Next(phones.Count)];
         var first = PickFault(model.Components);
         ComponentType? second = _random.NextDouble() < TwoFaultsChance
             ? PickFault(model.Components.Where(c => c != first))
@@ -97,7 +104,7 @@ public class PhoneOfferGenerator
         var roll = _random.NextDouble();
 
         if (roll < JustLintChance)
-            return new PhoneOffer(Device.CreateWithFault(model, ComponentType.ChargingPort, FaultType.Dirty), talk, "", price);
+            return new PhoneOffer(Device.CreateWithFault(model, HandsOnRepair.DustyPartOf(model), FaultType.Dirty), talk, "", price);
 
         var first = PickFault(model.Components);
         ComponentType? second = roll > 1 - TwoFleaFaultsChance ? PickFault(model.Components.Where(c => c != first)) : null;
@@ -106,7 +113,7 @@ public class PhoneOfferGenerator
         return new PhoneOffer(device, talk, "", price);
     }
 
-    private ComponentType PickFault(IEnumerable<ComponentType> components)
+    internal ComponentType PickFault(IEnumerable<ComponentType> components)
     {
         var options = components.ToList();
         var roll = _random.Next(options.Sum(c => Weights[c]));

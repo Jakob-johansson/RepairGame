@@ -17,5 +17,7 @@ public enum UpgradeType
     AppScanner,
     YouthRoom,
     YouthTools,
-    YouthDoors
+    YouthDoors,
+    ConsoleCorner,
+    SecondBench
 }

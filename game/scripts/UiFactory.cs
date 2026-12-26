@@ -1,9 +1,11 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Devices;
 
 public static class UiFactory
 {
-    public static VBoxContainer CreatePanelContent(PanelContainer panel, string title, int margin = 16)
+    public static VBoxContainer CreatePanelContent(PanelContainer panel, string title, int margin = 16, bool closesWithE = true)
     {
         var marginBox = new MarginContainer();
         foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
@@ -20,8 +22,9 @@ public static class UiFactory
         var heading = CreateLabel(title.ToUpperInvariant());
         heading.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         header.AddChild(heading);
-        header.AddChild(CreateKeyCap("E"));
-        header.AddChild(CreateLabel("/ Esc"));
+        header.AddChild(CreateKeyCap(closesWithE ? "E" : "Esc"));
+        if (closesWithE)
+            header.AddChild(CreateLabel("/ Esc"));
 
         var close = new Button
         {
@@ -37,8 +40,39 @@ public static class UiFactory
         return content;
     }
 
+    /// <summary>Everything that opens on top of a room is in this group, so texts on the screen can stay out of its way.</summary>
+    public const string PanelGroup = "panels";
+
+    /// <summary>
+    /// The places covered by open panels. Only a PanelContainer is as big as it looks, the others draw what they like
+    /// (the computer, a customer's phone) and count as the whole window.
+    /// </summary>
+    public static IEnumerable<Rect2> FindOpenPanels(Node node) => node.GetTree().GetNodesInGroup(PanelGroup)
+        .OfType<Control>()
+        .Where(panel => panel.IsVisibleInTree())
+        .Select(panel => panel is PanelContainer ? panel.GetGlobalRect() : panel.GetViewportRect());
+
     /// <summary>The name of the red buttons in the theme, for things that can't be undone or that say no.</summary>
     public const string DangerButton = "DangerButton";
+
+    /// <summary>
+    /// Shows a panel at its smallest size. Texts that wrap don't know how high they are until they have got their width,
+    /// so the panel stays invisible for the two frames that takes.
+    /// </summary>
+    public static async void ShowSnug(Control panel)
+    {
+        panel.Modulate = Colors.Transparent;
+        panel.Visible = true;
+        for (var i = 0; i < 2; i++)
+            await panel.ToSignal(panel.GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        // The room can be gone by now.
+        if (!GodotObject.IsInstanceValid(panel))
+            return;
+
+        panel.ResetSize();
+        panel.Modulate = Colors.White;
+    }
 
     public static ColorRect CreateDivider() => new()
     {
@@ -110,6 +144,9 @@ public static class UiFactory
         ComponentType.ChargingPort => "Port",
         ComponentType.Motherboard => "Board",
         ComponentType.Keyboard => "Keys",
+        ComponentType.CartridgeSlot => "Slot",
+        ComponentType.DiscDrive => "Drive",
+        ComponentType.PowerSupply => "Power",
         _ => type.ToString()
     };
 

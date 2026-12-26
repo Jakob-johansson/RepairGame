@@ -1,6 +1,7 @@
 using System.Linq;
 using Godot;
 using RepairGame.Core.Home;
+using RepairGame.Core.Player;
 using RepairGame.Core.Story;
 
 /// <summary>
@@ -10,13 +11,16 @@ using RepairGame.Core.Story;
 /// </summary>
 public partial class ApartmentView : RoomView
 {
-	private const float DoorX = 145f;
-	private const float NotebookX = 420f;
-	private const float ComputerX = 640f;
-	private const float BedX = 920f;
-	private const float CatX = 760f;
-	private const float EnvelopeX = 505f;
-	private const float PhoneX = 572f;
+	private const float DoorX = 52f;
+	private const float NotebookX = 432f;
+	private const float ComputerX = 366f;
+	private const float BedX = 696f;
+	private const float GolfenX = 590f;
+	private const float BalderX = 664f; // on the bed
+	private const float BedTop = 250f;
+	private const float EnvelopeX = 482f;
+	private const float PhoneX = 296f;
+	private const float MirrorX = 122f;
 	private const string RingingPhone = "Ringing phone";
 	private const float SecondsBetweenRings = 4f;
 
@@ -47,13 +51,15 @@ public partial class ApartmentView : RoomView
 	private OrderPanel _orderPanel = null!;
 	private DaySummaryPanel _summaryPanel = null!;
 	private JournalPanel _journalPanel = null!;
+	private MorningPanel _morningPanel = null!;
 	private YearEndPanel _yearEndPanel = null!;
+	private CharacterCreator _creator = null!;
 	private PanelContainer _notebookPanel = null!;
 	private Label _notebookTitle = null!;
 	private Label _notebookText = null!;
 	private Button _prevPageButton = null!;
 	private Button _nextPageButton = null!;
-	private RoomWindow _window = null!;
+	private RoomPicture _room = null!;
 	private HomeFurniture _furniture = null!;
 	private Node2D _phone = null!;
 	private bool _isRinging;
@@ -62,8 +68,8 @@ public partial class ApartmentView : RoomView
 
 	private static int UnlockedPages => Mathf.Min(Session.DayNumber, NotebookPages.Length);
 
-	protected override float MinX => 120f;
-	protected override float MaxX => 1040f;
+	protected override float MinX => 44f;
+	protected override float MaxX => 744f;
 
 	// Coming up the stairs puts you at the door; a new game or a new morning starts at the bed.
 	protected override float StartX =>
@@ -80,8 +86,14 @@ public partial class ApartmentView : RoomView
 	public override void _Process(double delta)
 	{
 		base._Process(delta);
-		_window.IsNight = Session.Day.IsOver;
+		_room.IsNight = Session.Day.IsOver;
 		RingPhone((float)delta);
+
+		if (Session.UnreadMorning is { } news && !Session.IsTransitioning && !IsPanelOpen)
+		{
+			Session.UnreadMorning = null;
+			_morningPanel.Open(news);
+		}
 	}
 
 	protected override void BuildInteractions()
@@ -98,18 +110,23 @@ public partial class ApartmentView : RoomView
 		_journalPanel = AddPanel(new JournalPanel());
 		_summaryPanel = AddPanel(new DaySummaryPanel());
 		_summaryPanel.SleepPressed += FallAsleep;
+		_morningPanel = AddPanel(new MorningPanel());
 		_yearEndPanel = AddPanel(new YearEndPanel());
+		_creator = AddPanel(new CharacterCreator { Position = new Vector2(14, 84) }); // beside the notices
 		AddKeepsakes();
 
 		AddInteraction("Stairs down", DoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromApartment));
 		AddInteraction("Dad's notebook", NotebookX, OpenNotebook);
+		AddInteraction("Mirror", MirrorX, () => _creator.Open(Session.Workshop.Player, "Looks good", ChangeLook));
 		AddInteraction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day));
 		AddInteraction("Bed", BedX, GoToBed);
 
 		if (Session.SeenDialogues.Contains(LongTable.TinDialogue))
 			AddInteraction("The envelope", EnvelopeX, LookAtEnvelope);
-		if (Session.Workshop.Biscuit.HasMovedIn)
-			AddInteraction("Biscuit", CatX - 40, PetCat);
+		if (Session.Workshop.Golfen.HasMovedIn)
+			AddInteraction("Golfen", GolfenX, () => PetCat(Session.Workshop.Golfen));
+		if (Session.Workshop.Balder.HasMovedIn)
+			AddInteraction("Balder", BedX - 56, () => PetCat(Session.Workshop.Balder));
 		foreach (var type in Session.Workshop.Home.Owned)
 			AddFurnitureSpot(type);
 	}
@@ -145,7 +162,7 @@ public partial class ApartmentView : RoomView
 
 		if (_ringTime <= 0)
 		{
-			Session.Sounds.Play("bell");
+			Session.Sounds.Play("phone_ring");
 			_ringTime = SecondsBetweenRings;
 		}
 
@@ -162,19 +179,26 @@ public partial class ApartmentView : RoomView
 
 	// --- Actions ---
 
-	private static void PetCat()
+	private static void ChangeLook(PlayerProfile player)
 	{
-		var cat = Session.Workshop.Biscuit;
+		if (player != Session.Workshop.Player)
+			Session.Say("There. The same person, only better dressed.");
+		Session.Workshop.Player = player;
+	}
 
+	private static void PetCat(Cat cat)
+	{
 		if (!cat.CanPet(Session.DayNumber))
 		{
-			Session.Say("Biscuit opens one eye. That was enough for today.");
+			Session.Say($"{cat.Name} opens one eye. That was enough for today.");
 			return;
 		}
 
 		cat.Pet(Session.DayNumber);
 		Session.Sounds.Play("purr");
-		Session.Say("Biscuit purrs like a broken fan. For once it doesn't need cleaning.");
+		Session.Say(cat == Session.Workshop.Golfen
+			? "Golfen purrs like a broken fan. For once it doesn't need cleaning."
+			: "Balder purrs so the whole bed hums. You are allowed to use what is left of it.");
 	}
 
 	private static void LookAtEnvelope() => Session.Say(LongTable.IsDone(Session.SeenDialogues)
@@ -269,24 +293,24 @@ public partial class ApartmentView : RoomView
 
 	protected override void BuildRoom()
 	{
-		ArtStyle.AddRoom(this, "rooms/apartment");
-
-		_window = new RoomWindow(new Vector2(500, 180), new Vector2(200, 128));
-		AddChild(_window);
+		_room = new RoomPicture("apartment", "apartment", glassLeft: 169);
+		AddChild(_room);
 
 		AddChild(new KeepsakeShelf());
 		_furniture = new HomeFurniture();
 		AddChild(_furniture);
 
-		// On the wall between the bookshelf and the desk, and it turns around its middle when it rings.
-		_phone = new Node2D { Position = new Vector2(PhoneX, 366) };
+		// On the wall between the bookcase and the desk, and it turns around its middle when it rings.
+		_phone = new Node2D { Position = new Vector2(PhoneX, 170) };
 		_phone.AddChild(new PixelCanvas()
 			.Box(-12, -18, 24, 36, "#a34a3a").Inset(-7, -2, 14, 14, "#e8dcc8").Rect(-2, 3, 4, 4, "#a34a3a")
 			.Box(-16, -22, 32, 10, "#7c3228"));
 		AddChild(_phone);
 
-		if (Session.Workshop.Biscuit.HasMovedIn)
-			AddChild(ParkView.CreateCat("biscuit_sleeping", new Vector2(CatX, FloorY + 8)));
+		if (Session.Workshop.Golfen.HasMovedIn)
+			AddChild(ParkView.CreateCat(Session.Workshop.Golfen, "sleeping", new Vector2(GolfenX, FloorY - 6)));
+		if (Session.Workshop.Balder.HasMovedIn)
+			AddChild(ParkView.CreateCat(Session.Workshop.Balder, "sleeping", new Vector2(BalderX, BedTop)));
 	}
 
 	private void BuildNotebookPanel()

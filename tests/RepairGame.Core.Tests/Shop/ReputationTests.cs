@@ -106,4 +106,15 @@ public class ReputationTests
         Assert.True(missed.Value < 50);
         Assert.True(angry.Value < missed.Value);
     }
+
+    [Theory]
+    [InlineData(Reputation.Min, 0.9, 1.5)]
+    [InlineData(Reputation.Max, 1.2, 1.0)]
+    public void Multipliers_StayWithinWhatTheBalanceIsBuiltFor(int value, double price, double gap)
+    {
+        var reputation = new Reputation(value);
+
+        Assert.Equal(price, reputation.PriceMultiplier, 3);
+        Assert.Equal(gap, reputation.ArrivalGapMultiplier, 3);
+    }
 }

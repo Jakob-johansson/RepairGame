@@ -9,15 +9,16 @@ using RepairGame.Core.Town;
 /// </summary>
 public abstract partial class PlaceView : RoomView
 {
-    private static readonly Vector2 PictureCorner = new(0, 80);
+    /// <summary>A chair in the picture of the room.</summary>
+    protected sealed record Seat(float X, bool FacesLeft);
 
-    /// <summary>The name of the picture in assets/sprites.</summary>
-    protected abstract string Picture { get; }
     protected abstract TownPlace Place { get; }
     protected abstract float DoorX { get; }
     protected override float MinX => DoorX;
     protected override float StartX => DoorX;
-    protected virtual bool IsIndoors => true;
+
+    /// <summary>Where the feet of somebody on a chair are.</summary>
+    protected virtual float ChairY => 314f;
 
     /// <summary>People and furniture behind the player.</summary>
     protected abstract void BuildPlace();
@@ -38,10 +39,7 @@ public abstract partial class PlaceView : RoomView
 
     // --- For the places ---
 
-    protected virtual void BuildBackground()
-    {
-        ArtStyle.AddPicture(this, Picture, new Rect2(PictureCorner, new Vector2(1152, 568)));
-    }
+    protected abstract void BuildBackground();
 
     protected void AddFurniture(string name, Vector2 position)
     {
@@ -49,13 +47,39 @@ public abstract partial class PlaceView : RoomView
             AddChild(ArtStyle.CreatePicture(picture, position));
     }
 
-    /// <param name="y">Where the feet are. People behind a counter stand a little higher up.</param>
-    protected void AddPerson(string name, float x, float y = FloorY, bool facesLeft = false) =>
-        AddChild(new CharacterSprite(name, inTown: false)
+    /// <summary>Somebody behind a counter, turned towards us.</summary>
+    protected void AddHost(string name, float x) =>
+        AddChild(new CharacterSprite(name, turns: true) { Position = new Vector2(x, 274), LooksAround = true });
+
+    /// <summary>Somebody seen from the side.</summary>
+    protected void AddPerson(string name, float x, float y, bool facesLeft = false) =>
+        AddChild(new CharacterSprite(name, turns: false)
         {
             Position = new Vector2(x, y),
-            Scale = new Vector2(facesLeft ? -1 : 1, 1)
+            Scale = new Vector2(facesLeft ? -1 : 1, 1),
+            LooksAround = true
         });
+
+    /// <summary>Somebody on a chair, with a cup.</summary>
+    protected Node2D AddSitting(string name, Seat seat)
+    {
+        var person = new CharacterSprite(name, turns: false)
+        {
+            Position = new Vector2(seat.X, ChairY),
+            Scale = new Vector2(seat.FacesLeft ? -1 : 1, 1),
+            IsSitting = true
+        };
+        AddChild(person);
+        return person;
+    }
+
+    /// <summary>The player on a chair. Hidden until they sit down.</summary>
+    protected Node2D AddPlayerSeat(Seat seat)
+    {
+        var player = AddSitting(CharacterArt.Player, seat);
+        player.Visible = false;
+        return player;
+    }
 
     protected static void GoToTown(string arrivalPoint)
     {

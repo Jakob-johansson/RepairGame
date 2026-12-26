@@ -48,6 +48,9 @@ public class RepairJob
     /// <summary>True when somebody else has already tried to repair it, and made it worse.</summary>
     public bool IsRescue { get; }
 
+    /// <summary>The visit in <see cref="Story.CustomerStories"/> that this job belongs to, or null for everyday jobs.</summary>
+    public string? StoryId { get; internal init; }
+
     /// <summary>What is confusing on the phone, or null when it's the phone itself that needs repairing.</summary>
     public AppHelp? AppHelp { get; }
 
@@ -63,12 +66,14 @@ public class RepairJob
         Device = device;
         Price = price;
         IsQuickFix = appHelp is not null
-            || device.Components.Any(c => c.IsDirty) && device.Components.All(c => !c.IsFaulty);
+            || device.Components.Any(c => c.IsDirty || c.Need is FaultType.OffCentre or FaultType.StuckDisc)
+                && device.Components.All(c => !c.IsFaulty && !c.IsReplaced && c.Need != FaultType.DryPaste);
 
-        IsTricky = isRescue || HasSecondComplaint || Diagnosis.VagueWish(this) is not null || device.Components.Any(c => c.IsCorroded);
+        IsTricky = isRescue || HasSecondComplaint || Diagnosis.VagueWish(this) is not null
+            || device.Components.Any(c => c.IsCorroded || c.Need == FaultType.DryPaste);
 
         // A job from a save may already be repaired, so replaced parts count too.
-        FirstFault = device.Components.FirstOrDefault(c => c.IsFaulty || c.IsDirty || c.IsReplaced)?.Type;
+        FirstFault = device.Components.FirstOrDefault(c => c.HasFault || c.IsReplaced || c.IsMended)?.Type;
     }
 
     /// <summary>
@@ -77,14 +82,16 @@ public class RepairJob
     /// </summary>
     internal static RepairJob Restore(
         string customerName, string complaint, Device device, int price, bool isRescue, bool isQuickFix, ComponentType? firstFault,
-        bool isTricky = false) =>
-        new(customerName, complaint, device, price, isRescue) { IsQuickFix = isQuickFix, FirstFault = firstFault, IsTricky = isTricky };
+        bool isTricky = false, string? storyId = null) =>
+        new(customerName, complaint, device, price, isRescue) { IsQuickFix = isQuickFix, FirstFault = firstFault, IsTricky = isTricky, StoryId = storyId };
 
     /// <summary>Breaks a part by accident.</summary>
     internal void Break(ComponentType type)
     {
         Device.GetComponent(type).Break();
         Accidents++;
+        if (type == ComponentType.Motherboard)
+            Device.Board = null; // something new has broken on it
     }
 
     /// <summary>The player agreed to do it for less.</summary>

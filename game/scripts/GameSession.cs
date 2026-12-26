@@ -5,6 +5,8 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
+using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
@@ -57,8 +59,11 @@ public partial class GameSession : Node
     private ColorRect _fade = null!;
     private readonly PauseMenu _menu = new();
     private string _continueScene = ApartmentScene;
-    private bool _replacesOldGame;
+    private int _slot = 1;
     private int _lastBalance;
+
+    // How a new game looked before its first day began.
+    private SaveGame _firstMorning = null!;
 
     public SoundPlayer Sounds { get; } = new();
     public NotesPanel Notes { get; } = new();
@@ -89,6 +94,7 @@ public partial class GameSession : Node
             }
 
             _notices.Add(value);
+            Sounds.PlayShyly("notice");
             Log(value);
         }
     }
@@ -106,6 +112,12 @@ public partial class GameSession : Node
         Say(text);
         Log(text);
     }
+
+    /// <summary>What happened during the night, until the player has read it in the flat. Null on quiet mornings.</summary>
+    public IReadOnlyList<NewsItem>? UnreadMorning { get; set; }
+
+    /// <summary>True until the player looks at what the scanner app has found.</summary>
+    public bool HasNewFind { get; set; }
 
     public bool IsCaptionShowing => _caption.IsShowing;
 
@@ -197,20 +209,50 @@ public partial class GameSession : Node
 
     public bool IsAtTitle => GetTree().CurrentScene is TitleView;
 
-    /// <summary>Goes back to the last time the player went to bed, or to a new game if that never happened.</summary>
+    /// <summary>Goes back to the last time the player went to bed, in the game that was played last. Without any games it's a new one.</summary>
     private void LoadLastNight()
     {
-        ClearGame();
-
-        var problem = "";
-        HasGame = SaveFile.Exists && TryLoad(out problem);
-        LoadProblem = problem;
+        LoadProblem = "";
+        HasGame = SaveFile.NewestFirst().Any(TryLoad);
 
         if (!HasGame)
-            ResetGame();
+            ResetGame(SaveFile.FirstEmpty() ?? 1, new PlayerProfile());
     }
 
-    /// <summary>Starts the morning that was saved.</summary>
+    /// <summary>Starts the morning that was saved in one of the games.</summary>
+    public void ContinueGame(int slot)
+    {
+        if (IsTransitioning)
+            return;
+
+        if (slot != _slot && !TryLoad(slot))
+        {
+            // Shows what went wrong, and whatever can still be played.
+            var problem = LoadProblem;
+            LoadLastNight();
+            LoadProblem = problem;
+            GetTree().ReloadCurrentScene();
+            return;
+        }
+
+        Continue();
+    }
+
+    public void DeleteGame(int slot)
+    {
+        try
+        {
+            SaveFile.Delete(slot);
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"Could not delete game {slot}: {e}");
+        }
+
+        LoadLastNight();
+    }
+
+    /// <summary>Starts the morning that was saved last.</summary>
     public void Continue()
     {
         HasGame = true;
@@ -218,15 +260,16 @@ public partial class GameSession : Node
         ChangeScene(_continueScene, ArrivalPoint);
     }
 
-    public void StartNewGame()
+    /// <summary>Starts from day 1 in an empty place. The first morning is saved at once, so the new character isn't lost.</summary>
+    public void StartNewGame(int slot, PlayerProfile player)
     {
         if (IsTransitioning)
             return;
 
-        ResetGame();
-        // The old game stays until the first night of the new one, so changing your mind on day 1 costs nothing.
-        _replacesOldGame = SaveFile.Exists;
+        ResetGame(slot, player);
         Continue();
+        if (!TryWrite(_firstMorning))
+            Announce("The game could not be saved! Your progress is only kept until you quit.");
     }
 
     /// <summary>Leaves the day as it is. Only sleeping saves, so the title screen shows last night's game again.</summary>
@@ -241,11 +284,13 @@ public partial class GameSession : Node
             _menu.OpenWithQuitWarning();
     }
 
-    private void ResetGame()
+    private void ResetGame(int slot, PlayerProfile player)
     {
         ClearGame();
-        Workshop = new Workshop(new Wallet(StartingBalance), _priceList);
+        _slot = slot;
+        Workshop = new Workshop(new Wallet(StartingBalance), _priceList) { Player = player };
         _lastBalance = Workshop.Wallet.Balance;
+        _firstMorning = SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues);
         StartNextDay();
     }
 
@@ -263,7 +308,8 @@ public partial class GameSession : Node
         _hints.Clear();
         _shownGoal = null;
         _message = "";
-        _replacesOldGame = false;
+        UnreadMorning = null;
+        HasNewFind = false;
         _continueScene = ApartmentScene;
     }
 
@@ -293,6 +339,9 @@ public partial class GameSession : Node
 
     /// <summary>Lets the notices that are showing now fade away.</summary>
     public void DismissNotices() => _notices.FadeAll();
+
+    /// <summary>For panels with buttons in the top right corner.</summary>
+    public bool HasNoticesAtBottom { set => _notices.IsAtBottom = value; }
 
     private bool CanTakeOutPhone => !IsAtTitle && !IsTransitioning && !IsClockPaused;
 
@@ -368,14 +417,8 @@ public partial class GameSession : Node
         return true;
     }
 
-    // By hand it's up to the player to find the fault, so some customers don't know what's wrong.
-    private static double VagueCustomers => GameSettings.IsHandsOn ? 0.4 : 0;
-
-    public void SwitchRepairWay()
-    {
-        GameSettings.SetHandsOn(!GameSettings.IsHandsOn);
-        _generator.VagueChance = VagueCustomers;
-    }
+    // It's up to the player to find the fault, so some customers don't know what's wrong.
+    private const double VagueCustomers = 0.4;
 
     private void SwitchSound()
     {
@@ -412,15 +455,25 @@ public partial class GameSession : Node
         {
             _minuteAccumulator -= minutes;
             var wasClosed = Day.IsClosed;
+            var hadLateAd = Day.LateAd is not null;
             Day.Advance(minutes);
+            if (Day.LateAd is { } ad && !hadLateAd)
+                AnnounceFind(ad);
             if (Day.IsClosed && !wasClosed)
                 AnnounceClosing();
         }
     }
 
+    private void AnnounceFind(UsedAd ad)
+    {
+        HasNewFind = true;
+        Sounds.Play("notice");
+        Announce($"Your phone buzzes. The scanner found a {ad.Model.Name} for {ad.Price} kr!");
+    }
+
     private void AnnounceClosing()
     {
-        Sounds.Play("bell");
+        Sounds.Play("clock");
         var waiting = Day.Queue.Count + (Day.QuickFixJob is null ? 0 : 1);
         Announce("Five o'clock, the shop is closed. " + waiting switch
         {
@@ -430,7 +483,8 @@ public partial class GameSession : Node
         });
     }
 
-    public void StartNextDay()
+    /// <param name="rent">What the landlord took during the night, if it was Sunday.</param>
+    public void StartNextDay(RentResult? rent = null)
     {
         DayNumber++;
         Day = new WorkDay(DayNumber, Workshop, _generator, _random);
@@ -439,7 +493,22 @@ public partial class GameSession : Node
         _talkedToToday.Clear();
         _notices.Clear();
 
-        Message = MorningNews.Describe(Day, Workshop, SeenDialogues, SmallSurprises.Find(Workshop, DayNumber));
+        var news = MorningNews.List(Day, Workshop, SeenDialogues, SmallSurprises.Find(Workshop, DayNumber)).ToList();
+        if (rent is not null)
+            news.Add(new NewsItem(NewsKind.Rent, rent.IsPaid
+                ? $"The landlord collected {rent.Amount} kr in rent."
+                : $"You couldn't pay the rent. You owe {Workshop.RentDebt} kr now, and can't buy upgrades until it's paid."));
+        HasNewFind = Day.ScannerFinds.Count > 0;
+
+        // A morning with news gets a paper of its own. The phone keeps it all for later.
+        var text = MorningNews.Describe(news, DayNumber);
+        // The radio alone only gets a paper when it knows something about tomorrow.
+        var hasTip = TownDays.On(DayNumber + 1, Workshop) is not null;
+        UnreadMorning = news.Any(n => n.Kind != NewsKind.Quiet && (n.Kind != NewsKind.Radio || hasTip)) ? news : null;
+        if (UnreadMorning is null)
+            Message = text;
+        else
+            Log(text);
     }
 
     /// <summary>
@@ -482,7 +551,11 @@ public partial class GameSession : Node
             ? ViggoStory.CreateJob(_priceList, Workshop.PriceMultiplier)
             : null;
 
-        Day.OpenShop(ingasJob ?? viggosJob);
+        var storyJob = ingasJob ?? viggosJob;
+        if (storyJob is null && CustomerStories.Next(Workshop, DayNumber, SeenDialogues) is { } visit)
+            storyJob = CustomerStories.CreateJob(visit, _priceList, Workshop.PriceMultiplier);
+
+        Day.OpenShop(storyJob);
         _minuteAccumulator = 0;
         Say("You turn the sign on the door. The shop is open!");
     }
@@ -530,7 +603,8 @@ public partial class GameSession : Node
 
         IsTransitioning = true;
         ArrivalPoint = arrivalPoint;
-        Sounds.Play(scenePath == BenchScene ? "pick_up" : "door");
+        if (SoundOfGoingTo(scenePath) is { } sound)
+            Sounds.Play(sound);
 
         var tween = CreateTween();
         tween.TweenProperty(_fade, "modulate:a", 1f, FadeSeconds);
@@ -544,21 +618,35 @@ public partial class GameSession : Node
         tween.TweenCallback(Callable.From(() => { IsTransitioning = false; }));
     }
 
+    // Only real doors sound like doors. The steps are heard anyway.
+    private string? SoundOfGoingTo(string scenePath)
+    {
+        var from = GetTree().CurrentScene;
+        return scenePath switch
+        {
+            TitleScene => null,
+            BenchScene => "pick_up",
+            ShopScene when from is BenchView => "pick_up",
+            ApartmentScene when from is StorageView => "stairs",
+            StorageScene when from is ApartmentView => "stairs",
+            ShopScene when from is TownView => "shop_door",
+            TownScene when from is ShopView => "shop_door",
+            TownScene or MarketScene or ParkScene when from is StreetView or ParkView => null,
+            _ => "door"
+        };
+    }
+
     // The only place that saves. It's done before the new day starts. Loading then simply plays that morning again, with deliveries and customers.
     private void SaveAndStartNextDay()
     {
         // The rent is taken before saving, so loading can't take it twice.
         var rent = Rent.IsRentDay(DayNumber) ? Workshop.CollectRent() : null;
 
+        TownProjects.PassNight(Workshop, DayNumber, SeenDialogues);
         Workshop.Diary.Write(Day, _talkedToToday);
         var saved = TryWrite(SaveGameMapper.Capture(Workshop, DayNumber, NotebookPagesRead, SeenDialogues));
-        StartNextDay();
+        StartNextDay(rent);
         Sounds.Play("morning");
-
-        if (rent is not null)
-            Message += rent.IsPaid
-                ? $" The landlord collected {rent.Amount} kr in rent."
-                : $" You couldn't pay the rent. You owe {Workshop.RentDebt} kr now, and can't buy upgrades until it's paid.";
 
         if (!saved)
             Announce("The game could not be saved! Your progress is only kept until you quit.");
@@ -568,18 +656,7 @@ public partial class GameSession : Node
     {
         try
         {
-            if (_replacesOldGame)
-                SaveFile.SetAsideOld();
-            _replacesOldGame = false;
-        }
-        catch (System.Exception e)
-        {
-            GD.PushError($"Could not keep a copy of the old game: {e}");
-        }
-
-        try
-        {
-            SaveFile.Write(save);
+            SaveFile.Write(_slot, save);
             return true;
         }
         catch (System.Exception e)
@@ -589,13 +666,15 @@ public partial class GameSession : Node
         }
     }
 
-    private bool TryLoad(out string problem)
+    /// <summary>False if the save is broken. Then <see cref="LoadProblem"/> says what happened to it.</summary>
+    private bool TryLoad(int slot)
     {
-        problem = "";
+        ClearGame();
+        _slot = slot;
 
         try
         {
-            var save = SaveFile.Read();
+            var save = SaveFile.Read(slot);
             Workshop = SaveGameMapper.RestoreWorkshop(save, _priceList);
             DayNumber = save.CompletedDays;
             NotebookPagesRead = save.NotebookPagesRead;
@@ -616,13 +695,12 @@ public partial class GameSession : Node
 
         try
         {
-            SaveFile.SetAsideBroken();
-            problem = "Your save could not be read, so a new game was started. The old file is kept as save.json.broken.";
+            LoadProblem = $"One of your games could not be read. The file is kept as {SaveFile.SetAsideBroken(slot)}.";
         }
         catch (System.Exception e)
         {
             GD.PushError($"Could not set the broken save aside: {e}");
-            problem = "Your save could not be read. Quit before sleeping, or it will be overwritten!";
+            LoadProblem = "One of your games could not be read, and the file could not be moved.";
         }
 
         return false;

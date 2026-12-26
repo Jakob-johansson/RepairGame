@@ -51,7 +51,7 @@ public class RepairJobGeneratorTests
     [Fact]
     public void EveryDevice_CanComeInWithABrokenScreen_WithAndWithoutCracks()
     {
-        foreach (var model in DeviceCatalog.All)
+        foreach (var model in DeviceCatalog.All.Where(m => m.Components.Contains(ComponentType.Screen)))
         {
             var generator = CreateGenerator(5);
             var screens = Enumerable.Range(0, 200)

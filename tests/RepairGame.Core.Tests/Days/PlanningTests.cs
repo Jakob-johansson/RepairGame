@@ -61,6 +61,32 @@ public class PlanningTests
     }
 
     [Fact]
+    public void MorningPickups_AreSpreadOut_AndStartOverWhenEveryTimeIsTaken()
+    {
+        var day = CreateDay();
+        var times = Enumerable.Range(0, 8)
+            .Select(_ => _workshop.DropOff(CreateJob(), Today + 1, day.GetMorningPickupTime(Today + 1)).PickupMinute)
+            .ToList();
+
+        Assert.Equal([600, 610, 620, 630, 640, 650, 660, 600], times);
+        Assert.Equal(WorkDay.LastMorningPickupTime, times.Max());
+        Assert.Equal(WorkDay.TomorrowPickupTime, day.GetMorningPickupTime(Today + 2));
+    }
+
+    [Fact]
+    public void ADayOff_SpreadsOutThePickupsItMoves()
+    {
+        var day = CreateDay();
+        for (var i = 0; i < 3; i++)
+            _workshop.DropOff(CreateJob(), Today + 1, WorkDay.TomorrowPickupTime);
+
+        day.TakeOff(Today + 1);
+
+        Assert.All(_workshop.RepairShelf, d => Assert.Equal(Today + 2, d.PickupDay));
+        Assert.Equal([600, 610, 620], _workshop.RepairShelf.Select(d => d.PickupMinute).Order());
+    }
+
+    [Fact]
     public void LaterPickup_HasALimit_AndSkipsDaysOff()
     {
         var day = OpenWithJob();
@@ -206,6 +232,7 @@ public class PlanningTests
     [Fact]
     public void MissingParts_AreOnlyTheOnesTheMeterHasFound()
     {
+        _workshop.Upgrades.Add(UpgradeType.SmartMeter);
         _workshop.Inventory.Take(Battery);
         var first = CreateJob();
         var second = CreateJob();
@@ -230,11 +257,7 @@ public class PlanningTests
 
     private static void Test(WorkDay day, RepairJob job)
     {
-        var bench = day.OpenBench(job);
-        bench.Use(Tool.HeatGun, null);
-        bench.Use(Tool.PryTool, null);
-        bench.Use(Tool.Screwdriver, null);
-        bench.Use(Tool.Multimeter, ComponentType.Battery);
+        TestRepairs.TakeApart(day.OpenBench(job)).Measure(ComponentType.Battery);
         Assert.True(job.Device.GetComponent(ComponentType.Battery).IsTested);
     }
 
@@ -308,7 +331,6 @@ public class PlanningTests
         day.RestUntilEvening();
         _workshop.Notes.AddPart(Battery, 2);
         _workshop.Notes.AddText("Ask Nilla about screws");
-        _workshop.Fetch(Battery);
         _workshop.ScrapParts = 4;
 
         var save = SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(
@@ -321,7 +343,6 @@ public class PlanningTests
         Assert.Equal([Today, Today + 3], workshop.DaysOff.All);
         Assert.Equal(2, workshop.Notes.GetCount(Battery));
         Assert.Equal(["Ask Nilla about screws"], workshop.Notes.Texts);
-        Assert.Equal([Battery], workshop.Tray);
         Assert.Equal(4, workshop.ScrapParts);
     }
 

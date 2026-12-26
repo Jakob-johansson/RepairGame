@@ -3,125 +3,211 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
-using RepairGame.Core.Devices;
-using RepairGame.Core.Shop;
 
-/// <summary>How the day went, read at the bed before going to sleep.</summary>
+/// <summary>How the day went and what waits tomorrow, read at the bed before going to sleep.</summary>
 public partial class DaySummaryPanel : PanelContainer
 {
+    private const int MostOnList = 5;
+
     public event Action? SleepPressed;
 
-    private Label _report = null!;
-    private Label _tomorrow = null!;
+    private Label _title = null!;
+    private Label _mood = null!;
+    private VBoxContainer _receipt = null!;
+    private VBoxContainer _shop = null!;
+    private VBoxContainer _tomorrow = null!;
 
     private static GameSession Session => GameSession.Instance;
 
     public override void _Ready()
     {
-        // The notices have the space to the right of it.
-        Position = new Vector2(24, 78);
+        Position = new Vector2(120, 76);
+        CustomMinimumSize = new Vector2(912, 0);
         Visible = false;
         Skins.MakePaper(this);
 
         var margin = new MarginContainer();
         foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 22);
+            margin.AddThemeConstantOverride(side, 18);
         AddChild(margin);
-
-        var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 18);
+        var content = CreateColumn(14);
         margin.AddChild(content);
 
-        var columns = new HBoxContainer();
-        columns.AddThemeConstantOverride("separation", 36);
-        content.AddChild(columns);
-        _report = CreateColumn(columns, 370);
-        _tomorrow = CreateColumn(columns, 390);
+        var header = CreateRow(14);
+        content.AddChild(header);
+        header.AddChild(UiIcons.Create(UiIcons.Get("moon"), Skins.PaperRed));
+        _title = Skins.CreateText("", Skins.PaperInk);
+        header.AddChild(_title);
+        _mood = Skins.CreateText("", Faded);
+        _mood.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mood.HorizontalAlignment = HorizontalAlignment.Right;
+        header.AddChild(_mood);
 
-        var actions = new HBoxContainer();
-        actions.AddThemeConstantOverride("separation", 12);
-        content.AddChild(actions);
+        var columns = CreateRow(18);
+        content.AddChild(columns);
+
+        // A receipt of its own, a bit lighter than the page it lies on.
+        var receipt = new PanelContainer { CustomMinimumSize = new Vector2(300, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        receipt.AddThemeStyleboxOverride("panel", Skins.CreateBox("#fbf5e6", 2, "#d8c498", 2, 14));
+        var left = CreateColumn(16);
+        columns.AddChild(left);
+        left.AddChild(receipt);
+        _receipt = CreateColumn(4);
+        receipt.AddChild(_receipt);
+
+        var right = CreateColumn(12);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        columns.AddChild(right);
+        _shop = CreateColumn(6);
+        right.AddChild(_shop);
+        right.AddChild(new ColorRect { Color = new Color("#c9ae7c"), CustomMinimumSize = new Vector2(0, 2) });
+        _tomorrow = CreateColumn(6);
+        right.AddChild(_tomorrow);
+
+        var actions = CreateRow(12);
+        left.AddChild(actions);
         actions.AddChild(UiFactory.CreateMenuButton("Good night", () =>
         {
             Visible = false;
             SleepPressed?.Invoke();
-        }, 180));
-        actions.AddChild(UiFactory.CreateMenuButton("Not yet", () => Visible = false, 140));
+        }, 160));
+        actions.AddChild(UiFactory.CreateMenuButton("Not yet", () => Visible = false, 128));
     }
 
-    private static Label CreateColumn(Container parent, float width)
-    {
-        var label = UiFactory.CreateLabel();
-        label.CustomMinimumSize = new Vector2(width, 0);
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        label.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        parent.AddChild(label);
-        return label;
-    }
+    private static readonly Color Faded = new("#8a7458");
+    private static readonly Color Green = new("#4c7a3c");
 
     public void Open()
     {
-        var report = Session.Day.Report;
-        var workshop = Session.Workshop;
-        var otherCosts = report.PhonesCost + report.AccessoriesCost;
+        var day = Session.Day;
+        var report = day.Report;
+        _title.Text = $"{Calendar.WeekdayOf(report.DayNumber).ToString().ToUpperInvariant()}, DAY {report.DayNumber}";
+        _mood.Text = Describe(day);
 
-        _report.Text =
-            (Session.Day.IsDayOff ? $"Day {report.DayNumber} was a day off\n\n" : $"Day {report.DayNumber} is over\n\n") +
-            $"Repairs completed: {report.CompletedJobs}" + (report.CleanJobs > 0 ? $" ({report.CleanJobs} flawless)\n" : "\n") +
-            $"Devices dropped off: {report.DroppedOff}\n" +
-            DescribeSales(report) +
-            $"Earned: {report.Earned} kr\n" +
-            $"Spent on parts: {report.PartsCost} kr\n" +
-            (otherCosts != 0 ? $"Spent on things to sell: {otherCosts} kr\n" : "") +
-            $"Profit: {report.Profit} kr\n\n" +
-            $"Customers who gave up: {report.LostCustomers}\n" +
-            $"Turned away: {report.TurnedAway}" + (report.LostToRival > 0 ? $"  |  FixItFast: {report.LostToRival}\n" : "\n") +
-            $"Missed pickups: {report.MissedPickups}\n" +
-            $"Reputation: {(report.ReputationChange > 0 ? "+" : "")}{report.ReputationChange} (now {workshop.Reputation.Value}/100)\n\n" +
-            $"Cash: {workshop.Wallet.Balance} kr";
-        _tomorrow.Text = $"{DescribeRent(report.DayNumber)}\n\n{DescribeServices(report.DayNumber + 1)}";
-        Visible = true;
-
-        // Back to its smallest size, once the new texts have been measured.
-        CallDeferred(Control.MethodName.ResetSize);
+        ShowReceipt(report);
+        ShowShop(report);
+        ShowTomorrow(TomorrowList.For(day, Session.Workshop));
+        Session.Message = ""; // whatever was said last would be in the way of the buttons
+        UiFactory.ShowSnug(this);
     }
 
-    // One line at most, so the report always fits on the screen.
-    private static string DescribeSales(DayReport report)
+    private static string Describe(WorkDay day)
     {
-        var sold = new List<string>();
-        if (report.PhonesSold > 0)
-            sold.Add($"{report.PhonesSold} phone(s)");
-        if (report.AccessoriesSold > 0)
-            sold.Add($"{report.AccessoriesSold} extra(s)");
-
-        return sold.Count > 0 ? $"Sold: {string.Join(", ", sold)}\n" : "";
+        var report = day.Report;
+        return day.IsDayOff ? "A day off. The sign stayed on CLOSED."
+            : report.LostCustomers + report.MissedPickups > 1 ? "A hard day. Tomorrow is a new one."
+            : report.CompletedJobs >= 6 ? "Your hands are tired, in a good way."
+            : report.Profit >= 1500 ? "Dad would have whistled at that number."
+            : report.CompletedJobs == 0 ? "A slow one. The kettle got more work than you."
+            : "A good day in the shop.";
     }
 
-    private static string DescribeRent(int today)
+    private void ShowReceipt(DayReport report)
     {
-        var workshop = Session.Workshop;
-        var when = Rent.DaysUntilRent(today) switch
+        UiFactory.Clear(_receipt);
+        var heading = Skins.CreateText("- MONEY -", Skins.PaperInk);
+        heading.HorizontalAlignment = HorizontalAlignment.Center;
+        _receipt.AddChild(heading);
+        AddSum("Earned", report.Earned, Skins.PaperInk);
+        AddSum("Parts", -report.PartsCost, Skins.PaperInk);
+        if (report.PhonesCost != 0)
+            AddSum("Used devices", -report.PhonesCost, Skins.PaperInk);
+        if (report.AccessoriesCost != 0)
+            AddSum("Extras", -report.AccessoriesCost, Skins.PaperInk);
+
+        // Torn along a dotted line, like the ones from the till.
+        _receipt.AddChild(Skins.CreateText(". . . . . . . . . . . . . . . . . . . . . . . . . . .", new Color("#c9ae7c")));
+        AddSum(report.Profit < 0 ? "Loss" : "Profit", report.Profit, report.Profit < 0 ? Skins.PaperRed : Green, isSigned: true);
+        AddSum("In the cash box", Session.Workshop.Wallet.Balance, Skins.PaperInk);
+    }
+
+    private void AddSum(string name, int sum, Color color, bool isSigned = false)
+    {
+        var row = CreateRow(8);
+        _receipt.AddChild(row);
+        var label = Skins.CreateText(name, color);
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(label);
+        row.AddChild(Skins.CreateText($"{(isSigned && sum > 0 ? "+" : "")}{sum} kr", color));
+    }
+
+    private void ShowShop(DayReport report)
+    {
+        UiFactory.Clear(_shop);
+
+        var stars = CreateRow(10);
+        _shop.AddChild(stars);
+        stars.AddChild(new StarRating { Value = Session.Workshop.Reputation.Value });
+        stars.AddChild(Skins.CreateText(report.ReputationChange switch
         {
-            0 => "tonight",
-            1 => "tomorrow night",
-            var days => $"on Sunday, in {days} days"
-        };
+            > 0 => $"+{report.ReputationChange}, people talk well about you",
+            < 0 => $"{report.ReputationChange}, people were not happy",
+            _ => "The same as yesterday"
+        }, report.ReputationChange switch { > 0 => Green, < 0 => Skins.PaperRed, _ => Faded }));
 
-        return $"Rent: {Rent.WeeklyAmount(workshop.Upgrades)} kr {when}."
-            + (workshop.RentDebt > 0 ? $"\nYou also owe the landlord {workshop.RentDebt} kr. Pay it at the computer, under Builders." : "");
+        // Only what really happened. A list of zeros says nothing.
+        var facts = new HFlowContainer();
+        facts.AddThemeConstantOverride("h_separation", 20);
+        facts.AddThemeConstantOverride("v_separation", 4);
+        _shop.AddChild(facts);
+        AddFact("wrench", report.CompletedJobs, "repaired", Skins.PaperInk);
+        AddFact("star", report.CleanJobs, "flawless", Green);
+        AddFact("phone", report.DroppedOff, "left with you", Skins.PaperInk);
+        AddFact("coin", report.PhonesSold, "device(s) sold", Green);
+        AddFact("bag", report.AccessoriesSold, "extra(s) sold", Green);
+        AddFact("clock", report.LostCustomers, "gave up waiting", Skins.PaperRed);
+        AddFact("no", report.TurnedAway, "turned away", Skins.PaperRed);
+        AddFact("door", report.LostToRival, "went to FixItFast", Skins.PaperRed);
+        AddFact("cross", report.MissedPickups, "missed pickup(s)", Skins.PaperRed);
+        if (facts.GetChildCount() == 0)
+            facts.AddChild(Skins.CreateText("Nobody came, and nobody left angry.", Faded));
+
+        void AddFact(string icon, int count, string text, Color color)
+        {
+            if (count == 0)
+                return;
+
+            var row = CreateRow(6);
+            row.AddChild(UiIcons.Create(UiIcons.Get(icon), color));
+            row.AddChild(Skins.CreateText($"{count} {text}", color));
+            facts.AddChild(row);
+        }
     }
 
-    private static string DescribeServices(int nextDay)
+    private void ShowTomorrow(IReadOnlyList<TodoItem> items)
     {
-        var workshop = Session.Workshop;
-        var allTypes = Enum.GetValues<ComponentType>();
-        var offered = allTypes.Where(t => RepairServices.IsOffered(t, nextDay, workshop)).ToList();
-        var locked = allTypes.Except(offered)
-            .Select(t => $"{UiFactory.ShortName(t)} ({RepairServices.DescribeUnlock(t)})")
-            .ToList();
+        UiFactory.Clear(_tomorrow);
+        _tomorrow.AddChild(Skins.CreateText("BEFORE YOU SLEEP", Skins.PaperInk));
+        if (items.Count == 0)
+            _tomorrow.AddChild(Skins.CreateText("Nothing to remember. Sleep well.", Faded));
 
-        var text = $"Tomorrow you repair: {string.Join(", ", offered.Select(UiFactory.ShortName))}";
-        return locked.Count > 0 ? $"{text}\n\nLocked: {string.Join(", ", locked)}" : text;
+        foreach (var item in items.Take(MostOnList))
+        {
+            var row = CreateRow(10);
+            _tomorrow.AddChild(row);
+            row.AddChild(UiIcons.Create(UiIcons.Get(item.IsUrgent ? "no" : "right"), item.IsUrgent ? Skins.PaperRed : Faded));
+            row.AddChild(Skins.CreateText(item.Text, item.IsUrgent ? Skins.PaperRed : Skins.PaperInk, wraps: true));
+            var detail = Skins.CreateText(item.Detail, Faded, wraps: true);
+            detail.HorizontalAlignment = HorizontalAlignment.Right;
+            detail.SizeFlagsStretchRatio = 0.5f;
+            row.AddChild(detail);
+        }
+
+        if (items.Count > MostOnList)
+            _tomorrow.AddChild(Skins.CreateText($"...and {items.Count - MostOnList} more. The list in your phone has everything.", Faded));
+    }
+
+    private static HBoxContainer CreateRow(int separation)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", separation);
+        return row;
+    }
+
+    private static VBoxContainer CreateColumn(int separation)
+    {
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", separation);
+        return column;
     }
 }

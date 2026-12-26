@@ -6,6 +6,7 @@ using RepairGame.Core.Bookings;
 using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Home;
+using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Town;
@@ -25,7 +26,7 @@ public partial class OrderPanel : Control
     /// <summary>The computer in the flat, where things for the flat can be bought too.</summary>
     public bool IsAtHome { get; init; }
 
-    private enum Page { Parts, Accessories, Cart, Calendar, Bookings, Builders, Home }
+    private enum Page { Parts, Accessories, Chips, Used, Cart, Calendar, Bookings, Builders, Home }
 
     /// <param name="Tab">What the tab in the browser says.</param>
     /// <param name="Accent">The colour of the header and the buttons.</param>
@@ -33,17 +34,18 @@ public partial class OrderPanel : Control
 
     private const string PartsShop = "sparely.shop";
 
-    private const int CardsPerRow = 3;
+    private const int CardsPerRow = 4;
     private const float TopBar = 64;
     private const float PageMargin = 14;
     private const float BarHeight = 40;
 
-    // The notices have the space to the right of it.
-    private static readonly Rect2 Screen = new(26, 14, 850, 552);
+    // Almost the whole window. The notices are at the bottom while it's open.
+    private static readonly Rect2 Screen = new(20, 14, 1112, 556);
 
     private static readonly Site Stall = new("", "", "Nilla's parts", "Use them today. The computer is cheaper.", "#7a5236", "#c9a77c");
 
     private Page _page = Page.Parts;
+    private UsedAd? _openAd;
     private Workshop? _workshop;
     private WorkDay? _day;
     private DeviceModel _selectedModel = DeviceCatalog.All[0];
@@ -65,7 +67,9 @@ public partial class OrderPanel : Control
     {
         Page.Parts => new("Parts", $"www.{PartsShop}/{_selectedModel.Id}", "Sparely", $"Here tomorrow. {Workshop.BulkThreshold} are cheaper!", "#2f6fae", "#eef2f8"),
         Page.Accessories => new("Extras", $"www.{PartsShop}/accessories", "Sparely", "On your hooks tomorrow.", "#2f6fae", "#eef2f8"),
+        Page.Chips => new("Chips", $"www.{PartsShop}/chips", "Sparely", "In your mailbox tomorrow.", "#2f6fae", "#eef2f8"),
         Page.Cart => new("Parts", $"www.{PartsShop}/your-order", "Sparely", "Change your mind until you go to bed.", "#2f6fae", "#eef2f8"),
+        Page.Used => new("Used", "www.rummage.market" + (_openAd is null ? "/devices" : $"/ad-by-{_openAd.Seller.ToLowerInvariant().Replace(' ', '-')}"), "Rummage", "Everybody sells. Nobody checks.", "#b0522f", "#faf3ec"),
         Page.Calendar => new("Calendar", "my.calendar/week", "My week", "Nobody is promised anything on a day off.", "#b0483e", "#f8f1ee"),
         Page.Builders => new("Builders", "www.hammerandson.build/your-shop", "Hammer & Son", "We start at once, and sing while we work.", "#a8642a", "#f8f2e8"),
         Page.Home => new("Home", "www.nestling.shop", "Nestling", "Things for the flat. None of them earn any money.", "#3f7f52", "#f0f5ec"),
@@ -102,6 +106,7 @@ public partial class OrderPanel : Control
         AddChild(close);
 
         Visible = false;
+        VisibilityChanged += () => GameSession.Instance.HasNoticesAtBottom = Visible;
     }
 
     private void BuildBrowser()
@@ -170,7 +175,11 @@ public partial class OrderPanel : Control
 
     // The notes can be opened on top of this, and change what can be ordered.
     public override void _EnterTree() => GameSession.Instance.Notes.Closed += OnNotesClosed;
-    public override void _ExitTree() => GameSession.Instance.Notes.Closed -= OnNotesClosed;
+    public override void _ExitTree()
+    {
+        GameSession.Instance.Notes.Closed -= OnNotesClosed;
+        GameSession.Instance.HasNoticesAtBottom = false;
+    }
 
     private void OnNotesClosed()
     {
@@ -194,6 +203,7 @@ public partial class OrderPanel : Control
     private void GoTo(Page page)
     {
         _page = page;
+        _openAd = null;
         _scroll.ScrollVertical = 0;
         Refresh();
     }
@@ -211,9 +221,9 @@ public partial class OrderPanel : Control
         _slogan.Text = site.Slogan;
         _cashLabel.Text = $"Cash: {_workshop.Wallet.Balance} kr";
 
-        var inCart = _workshop.PendingOrders.Sum(o => o.Quantity) + _workshop.Accessories.Ordered.Values.Sum();
+        var inCart = _workshop.PendingOrders.Sum(o => o.Quantity) + _workshop.Accessories.Ordered.Values.Sum() + _workshop.Chips.OrderedCount;
         _cartButton.Text = $"Your order ({inCart})";
-        _cartButton.Visible = !IsDealer && _page is Page.Parts or Page.Accessories;
+        _cartButton.Visible = !IsDealer && _page is Page.Parts or Page.Accessories or Page.Chips;
 
         if (!IsDealer)
         {
@@ -226,6 +236,8 @@ public partial class OrderPanel : Control
         {
             case Page.Parts: ShowParts(); break;
             case Page.Accessories: ShowAccessories(); break;
+            case Page.Chips: ShowChips(); break;
+            case Page.Used: ShowAds(); break;
             case Page.Cart: ShowCart(); break;
             case Page.Calendar: ShowCalendar(); break;
             case Page.Builders: ShowUpgrades(); break;
@@ -239,6 +251,10 @@ public partial class OrderPanel : Control
         UiFactory.Clear(_tabs);
         AddTab(Page.Parts, "Parts");
         AddTab(Page.Accessories, "Extras");
+        if (_workshop!.Upgrades.Has(UpgradeType.MicroSolderingStation))
+            AddTab(Page.Chips, "Chips");
+        if (_day!.DayNumber >= UsedAdGenerator.FirstDay)
+            AddTab(Page.Used, "Used");
         AddTab(Page.Calendar, "Calendar");
         AddTab(Page.Builders, "Builders");
         if (IsAtHome)
@@ -271,8 +287,27 @@ public partial class OrderPanel : Control
 
     private void ShowParts()
     {
+        // First what kind it is, and then only those models.
+        var offered = RepairServices.OfferedModels(_workshop!);
+        var kinds = CreateFlow();
+        foreach (var kind in offered.Select(m => m.Category).Distinct())
+        {
+            var first = offered.First(m => m.Category == kind);
+            var button = CreateButton($" {kind}s", () =>
+            {
+                _selectedModel = first;
+                Refresh();
+            });
+            button.Icon = UiIcons.For(first);
+            button.ToggleMode = true;
+            button.ButtonPressed = kind == _selectedModel.Category;
+            kinds.AddChild(button);
+        }
+        if (kinds.GetChildCount() > 1)
+            _content.AddChild(kinds);
+
         var models = CreateFlow();
-        foreach (var model in RepairServices.OfferedModels(_workshop!))
+        foreach (var model in offered.Where(m => m.Category == _selectedModel.Category))
         {
             var button = CreateButton(model.Name, () =>
             {
@@ -322,7 +357,7 @@ public partial class OrderPanel : Control
             var picture = new Control { CustomMinimumSize = new Vector2(64, 64) };
             var canvas = new PixelCanvas();
             picture.AddChild(canvas);
-            DrawAccessory(canvas, accessory.Type);
+            AccessoryArt.Draw(canvas, accessory.Type);
 
             var (card, buttons) = CreateProduct(picture, accessory.Name,
                 $"In stock: {shelf.GetCount(accessory.Type)}\nSells: {accessory.Price} kr", shelf.GetOrdered(accessory.Type));
@@ -333,13 +368,137 @@ public partial class OrderPanel : Control
         }
     }
 
+    private void ShowChips()
+    {
+        var workshop = _workshop!;
+        _content.AddChild(Skins.CreateText("For broken motherboards. The same chips fit every model.", Skins.Ink, wraps: true));
+        var grid = AddGrid();
+        foreach (var chip in Enum.GetValues<BoardChip>())
+        {
+            var (card, buttons) = CreateProduct(CreateChipPicture(chip, 64), $"{chip} chip",
+                $"In stock: {workshop.Chips.GetCount(chip)}", workshop.Chips.GetOrdered(chip));
+            foreach (var quantity in new[] { 1, 5 })
+                AddBuyButton(buttons, $"{quantity}: {Workshop.GetChipCost(quantity)} kr", workshop.CanOrderChips(quantity), () =>
+                {
+                    _day!.OrderChips(chip, quantity);
+                    OrderPlaced?.Invoke($"Ordered {quantity} x {chip} chip. In the drawer at the station tomorrow.");
+                    Refresh();
+                });
+            grid.AddChild(card);
+        }
+    }
+
+    private static Control CreateChipPicture(BoardChip chip, float size) => new TextureRect
+    {
+        Texture = ArtStyle.Find($"bench/chip_{chip.ToString().ToLowerInvariant()}"),
+        CustomMinimumSize = new Vector2(size, size),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        TextureFilter = TextureFilterEnum.Nearest,
+        MouseFilter = MouseFilterEnum.Ignore
+    };
+
+    // --- Ads for used devices ---
+
+    /// <summary>The list only shows the picture and the price. What is really for sale is in the ad itself.</summary>
+    private void ShowAds()
+    {
+        var day = _day!;
+        if (_openAd is { } open)
+        {
+            ShowAd(open);
+            return;
+        }
+
+        foreach (var arrived in day.ArrivedAds)
+        {
+            var news = new PanelContainer();
+            news.AddThemeStyleboxOverride("panel", Skins.CreateBox(arrived.IsScam ? "#f6dcd2" : "#deeed8", 4, margin: 10));
+            news.AddChild(Skins.CreateText(arrived.Arrival + (arrived.IsScam ? $"\nThe ad did say: \"...{arrived.Sign}...\"" : ""), Skins.Ink, wraps: true));
+            _content.AddChild(news);
+        }
+
+        foreach (var ad in day.Ads)
+        {
+            var row = AddAdCard(ad, new Vector2(64, 64));
+            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            words.AddThemeConstantOverride("separation", 0);
+            words.AddChild(Skins.CreateText(ad.Title, Skins.Ink));
+            words.AddChild(Skins.CreateText($"{ad.Price} kr", new Color("#b0522f")));
+            row.AddChild(words);
+
+            var read = CreateButton("Read the ad", () =>
+            {
+                _openAd = ad;
+                _scroll.ScrollVertical = 0;
+                Refresh();
+            });
+            read.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(read);
+        }
+
+        var onTheWay = _workshop!.BoughtAds.Count;
+        _content.AddChild(Skins.CreateText((onTheWay > 0 ? $"On its way to you: {string.Join(", ", _workshop.BoughtAds.Select(a => a.Model.Name))}. " : "")
+            + "New ads every morning.", Skins.FadedInk, wraps: true));
+    }
+
+    private void ShowAd(UsedAd ad)
+    {
+        var row = AddAdCard(ad, new Vector2(170, 210));
+        var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        words.AddThemeConstantOverride("separation", 10);
+        words.AddChild(Skins.CreateText(ad.Title, Skins.Ink));
+        words.AddChild(Skins.CreateText(ad.Text, Skins.Ink, wraps: true));
+        words.AddChild(Skins.CreateText($"Seller: {ad.Seller}. {ad.SellerInfo}", Skins.FadedInk, wraps: true));
+        words.AddChild(Skins.CreateText($"{ad.Price} kr + {UsedAd.Shipping} kr shipping. No returns.", new Color("#b0522f"), wraps: true));
+        row.AddChild(words);
+
+        _content.AddChild(Skins.CreateText($"A {ad.Model.Name} that works sells for {UsedPhonePrices.Working(ad.Model)} kr in your window.", Skins.FadedInk, wraps: true));
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        _content.AddChild(buttons);
+        buttons.AddChild(CreateButton("Back to the list", () => GoTo(Page.Used)));
+        var buy = CreateButton($"Buy it ({ad.Cost} kr)", () =>
+        {
+            _day!.BuyAd(ad);
+            OrderPlaced?.Invoke($"Paid {ad.Cost} kr to {ad.Seller} for the {ad.Model.Name}. It should be here tomorrow.");
+            GoTo(Page.Used);
+        });
+        buy.Disabled = !_day!.CanBuyAd(ad);
+        buttons.AddChild(buy);
+    }
+
+    private HBoxContainer AddAdCard(UsedAd ad, Vector2 pictureSize)
+    {
+        var card = new PanelContainer();
+        _content.AddChild(card);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 16);
+        card.AddChild(row);
+
+        // Every ad has the same nice photo. The words are what matters.
+        var frame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        frame.AddThemeStyleboxOverride("panel", Skins.CreateBox("#dcc9b4", 3, margin: 6));
+        var picture = new Control { CustomMinimumSize = pictureSize };
+        frame.AddChild(picture);
+        row.AddChild(frame);
+        var zoom = pictureSize.X > 100 ? 2f : 1f;
+        var canvas = new PixelCanvas { Scale = Vector2.One * zoom };
+        picture.AddChild(canvas);
+        var middle = pictureSize / zoom / 2;
+        DeviceIcons.AddTo(canvas, ad.Model, new Rect2(middle - new Vector2(14, 25), new Vector2(28, 50)));
+        return row;
+    }
+
     // --- What arrives tomorrow ---
 
     private void ShowCart()
     {
         var workshop = _workshop!;
         var total = workshop.PendingOrders.Sum(o => o.Cost)
-            + workshop.Accessories.Ordered.Sum(o => o.Value > 0 ? workshop.GetAccessoryCost(o.Key, o.Value) : 0);
+            + workshop.Accessories.Ordered.Sum(o => o.Value > 0 ? workshop.GetAccessoryCost(o.Key, o.Value) : 0)
+            + Workshop.GetChipCost(workshop.Chips.OrderedCount);
         _content.AddChild(Skins.CreateText(total > 0
             ? $"Total: {total} kr, already paid. It arrives tomorrow morning.\nFewer than {Workshop.BulkThreshold} of the same part cost the normal price again."
             : "Nothing is on its way.", total > 0 ? Skins.Ink : Skins.FadedInk, wraps: true));
@@ -358,8 +517,14 @@ public partial class OrderPanel : Control
             var picture = new Control();
             var canvas = new PixelCanvas { Scale = Vector2.One * 0.75f };
             picture.AddChild(canvas);
-            DrawAccessory(canvas, accessory.Type);
+            AccessoryArt.Draw(canvas, accessory.Type);
             AddCartRow(picture, accessory.Name, count, cost, quantity => _day!.CancelOrderedAccessories(accessory.Type, quantity));
+        }
+
+        foreach (var chip in Enum.GetValues<BoardChip>().Where(c => workshop.Chips.GetOrdered(c) > 0))
+        {
+            var count = workshop.Chips.GetOrdered(chip);
+            AddCartRow(CreateChipPicture(chip, 48), $"{chip} chip", count, Workshop.GetChipCost(count), quantity => _day!.CancelOrderedChips(chip, quantity));
         }
 
         var back = CreateButton("Keep shopping", () => GoTo(Page.Parts));
@@ -397,32 +562,6 @@ public partial class OrderPanel : Control
             button.CustomMinimumSize = new Vector2(130, 0);
             button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(button);
-        }
-    }
-
-    // In the middle of 64x64.
-    private static void DrawAccessory(PixelCanvas canvas, Accessory type)
-    {
-        switch (type)
-        {
-            case Accessory.Case:
-                canvas.Box(16, 4, 32, 56, "#c8583e").Rect(20, 8, 24, 48, "#e07a58").Box(22, 10, 10, 10, "#2c2a3a");
-                break;
-            case Accessory.ScreenGuard:
-                canvas.Box(14, 8, 30, 50, "#8ab8d0").Rect(18, 12, 22, 42, "#c4e4f0");
-                canvas.Rect(20, 14, 2, 20, "#ffffff").Rect(24, 14, 2, 12, "#ffffff").Box(38, 4, 12, 10, "#e0a848");
-                break;
-            case Accessory.Cable:
-                canvas.Ellipse(32, 34, 24, 22, new Color("#2c2a3a")).Ellipse(32, 34, 18, 16, new Color("#f2eefc"));
-                canvas.Ellipse(32, 34, 16, 14, new Color("#2c2a3a")).Ellipse(32, 34, 10, 8, new Color("#f2eefc"));
-                canvas.Box(4, 42, 12, 18, "#77719a").Rect(8, 38, 4, 4, "#c4c1da").Box(48, 4, 12, 18, "#77719a").Rect(52, 22, 4, 4, "#c4c1da");
-                break;
-            case Accessory.PowerBank:
-                canvas.Box(12, 6, 40, 54, "#4a4476").Rect(16, 10, 32, 4, "#77719a").Rect(24, 6, 16, 2, "#c4c1da");
-                for (var i = 0; i < 4; i++)
-                    canvas.Rect(20 + i * 6, 50, 4, 4, i < 3 ? "#8df0a8" : "#2c2a3a");
-                canvas.Rect(32, 20, 4, 10, "#e0a848").Rect(26, 28, 10, 4, "#e0a848").Rect(26, 32, 4, 10, "#e0a848");
-                break;
         }
     }
 
@@ -471,7 +610,8 @@ public partial class OrderPanel : Control
         }
 
         // What is already there goes last.
-        foreach (var upgrade in UpgradeCatalog.All.OrderBy(u => _workshop.Upgrades.Has(u.Type)))
+        var offers = UpgradeCatalog.All.Where(u => _workshop.Upgrades.Has(u.Type) || u.FirstDay <= _day!.DayNumber + DaysAhead).ToList();
+        foreach (var upgrade in offers.OrderBy(u => _workshop.Upgrades.Has(u.Type)))
         {
             var card = new PanelContainer();
             _content.AddChild(card);
@@ -491,10 +631,17 @@ public partial class OrderPanel : Control
             button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(button);
         }
+
+        if (offers.Count < UpgradeCatalog.All.Count)
+            _content.AddChild(Skins.CreateText("We are drawing something new right now. Look in again later!", Skins.FadedInk, wraps: true));
     }
+
+    // What comes within a week can be read about before it's for sale. The rest is a surprise.
+    private const int DaysAhead = 7;
 
     private string DescribeUpgradeButton(Upgrade upgrade) =>
         _workshop!.Upgrades.Has(upgrade.Type) ? "Yours"
+        : !_workshop.IsUpgradeOut(upgrade) ? $"From day {upgrade.FirstDay}"
         : upgrade.Requires is { } first && !_workshop.Upgrades.Has(first) ? $"First: {UpgradeCatalog.Get(first).Name}"
         : _workshop.Reputation.Value < upgrade.RequiredReputation ? $"Needs {upgrade.RequiredReputation} reputation"
         : $"Buy ({upgrade.Cost} kr)";

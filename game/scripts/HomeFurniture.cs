@@ -10,12 +10,12 @@ public partial class HomeFurniture : Node2D
     // Where they are in the room, and where the player stands to look at them.
     private static readonly Dictionary<Furniture, Vector2> Corners = new()
     {
-        [Furniture.StringLights] = new(0, 96),
-        [Furniture.Rug] = new(330, 526),
-        [Furniture.WallClock] = new(738, 178),
-        [Furniture.Guitar] = new(944, 238),
-        [Furniture.RecordPlayer] = new(744, 292),
-        [Furniture.Aquarium] = new(204, 306)
+        [Furniture.StringLights] = new(0, 16),
+        [Furniture.Rug] = new(216, 336),
+        [Furniture.WallClock] = new(524, 60),
+        [Furniture.Guitar] = new(708, 52),
+        [Furniture.RecordPlayer] = new(500, 122),
+        [Furniture.Aquarium] = new(158, 152)
     };
 
     private static readonly (float X, string Color)[] Fish = [(20, "#ff9c50"), (52, "#ffd45e"), (84, "#e86a8a")];
@@ -27,9 +27,9 @@ public partial class HomeFurniture : Node2D
 
     public static float StandAt(Furniture type) => type switch
     {
-        Furniture.Aquarium => 262,
-        Furniture.RecordPlayer => 800,
-        _ => 990
+        Furniture.Aquarium => 214,
+        Furniture.RecordPlayer => 538,
+        _ => 744
     };
 
     public override void _Ready() => Refresh();
@@ -68,6 +68,7 @@ public partial class HomeFurniture : Node2D
         AddChild(canvas);
 
         DrawPicture(canvas, type, _fish);
+        canvas.Modulate = new Color("#e6d4dc"); // the light in the room
     }
 
     /// <summary>How big each one is, for a picture in the shop. The lights go all the way across the room, so only a bit is shown.</summary>
@@ -78,7 +79,7 @@ public partial class HomeFurniture : Node2D
         Furniture.WallClock => new(48, 48),
         Furniture.Guitar => new(48, 146),
         Furniture.RecordPlayer => new(104, 60),
-        _ => new(122, 90)
+        _ => new(116, 70)
     };
 
     /// <summary>A small picture of it, in the middle of the box.</summary>
@@ -111,13 +112,13 @@ public partial class HomeFurniture : Node2D
         string[] colors = ["#ffd45e", "#ff8a6a", "#8ad0ff", "#a8e08a"];
 
         // The wire hangs in soft bows between nails.
-        for (var x = 0; x < 1152; x += 4)
+        for (var x = 0; x < RoomView.Size.X; x += 4)
         {
             var part = x % 144 / 144f;
             canvas.Rect(x, Mathf.Snapped(6 + 20 * 4 * part * (1 - part), 2), 4, 2, "#261a0e");
         }
 
-        for (var i = 0; i < 32; i++)
+        for (var i = 0; i < 21; i++)
         {
             var x = 18 + i * 36;
             var part = x % 144 / 144f;
@@ -169,7 +170,7 @@ public partial class HomeFurniture : Node2D
     private static void DrawAquarium(PixelCanvas canvas, List<PixelCanvas> swimmers)
     {
         canvas.Ellipse(58, 34, 84, 54, new Color("#6fd0ff", 0.07f)).Ellipse(58, 34, 70, 42, new Color("#6fd0ff", 0.08f));
-        canvas.Wood(-6, 68, 128, 10, "#875535").Box(8, 76, 6, 14, "#68402b").Box(102, 76, 6, 14, "#68402b");
+        canvas.Rect(0, 66, 116, 4, "#4a2e2a");
         canvas.Box(0, 0, 116, 68, "#373636").Rect(4, 8, 108, 56, "#2f7fa8").Rect(4, 8, 108, 4, "#9fe0f0").Rect(4, 12, 108, 14, "#3f95bb");
         canvas.Rect(4, 56, 108, 8, "#d8b880").Rect(10, 54, 20, 2, "#d8b880").Rect(66, 54, 26, 2, "#d8b880");
 

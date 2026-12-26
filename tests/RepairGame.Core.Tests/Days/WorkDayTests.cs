@@ -265,7 +265,7 @@ public class WorkDayTests
         var (day, workshop) = CreateDay(quickFixChance: 1);
         day.AcceptQuickFix();
         var job = day.QuickFixJob!;
-        day.OpenBench(job).Use(Tool.Brush, ComponentType.ChargingPort);
+        day.OpenBench(job).Clean(ComponentType.ChargingPort);
         var balance = workshop.Wallet.Balance;
         var reputation = workshop.Reputation.Value;
 
@@ -283,6 +283,10 @@ public class WorkDayTests
         day.AcceptQuickFix();
 
         day.Advance(WorkDay.ClosingTime - WorkDay.OpeningTime);
+
+        // Somebody may have come in just before closing, and they would keep the day going too.
+        while (day.CanTurnAwayNextCustomer)
+            day.TurnAwayNextCustomer();
 
         Assert.True(day.IsClosed);
         Assert.False(day.IsOver);

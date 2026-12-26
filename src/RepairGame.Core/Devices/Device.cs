@@ -6,8 +6,11 @@ public class Device
 
     public DeviceModel Model { get; }
     public DeviceAssembly Assembly { get; }
+    /// <summary>The motherboard up close, or null when it has never been to the soldering station.</summary>
+    public Board? Board { get; internal set; }
+
     public IReadOnlyList<Component> Components => _components;
-    public bool IsWorking => _components.All(c => !c.IsFaulty && !c.IsDirty) && Assembly.IsClosed;
+    public bool IsWorking => _components.All(c => !c.HasFault) && Assembly.IsClosed;
 
     public Device(DeviceModel model, IEnumerable<Component> components)
     {
@@ -32,7 +35,10 @@ public class Device
             type,
             isBroken: type == faultyComponent && fault == FaultType.Broken,
             isDirty: type == faultyComponent && fault == FaultType.Dirty,
-            isCorroded: type == faultyComponent && fault == FaultType.Corroded));
+            isCorroded: type == faultyComponent && fault == FaultType.Corroded)
+        {
+            Need = type == faultyComponent && fault is (FaultType.OffCentre or FaultType.DryPaste or FaultType.StuckDisc) ? fault : null
+        });
 
         return new Device(model, components);
     }
@@ -42,7 +48,12 @@ public class Device
 
     public bool TestComponent(ComponentType type) => GetComponent(type).Test();
 
-    public void ReplaceComponent(ComponentType type) => GetComponent(type).Replace();
+    public void ReplaceComponent(ComponentType type)
+    {
+        GetComponent(type).Replace();
+        if (type == ComponentType.Motherboard)
+            Board = null; // a new one, where every chip works
+    }
 
     public Component GetComponent(ComponentType type) =>
         _components.FirstOrDefault(c => c.Type == type)

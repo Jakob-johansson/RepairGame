@@ -1,3 +1,4 @@
+using RepairGame.Core.Repairs;
 using RepairGame.Core.Devices;
 
 namespace RepairGame.Core.Tests.Devices;
@@ -19,12 +20,13 @@ public class DeviceCatalogTests
     }
 
     [Fact]
-    public void AllModels_HaveBatteryAndScreen()
+    public void AllModels_HavePowerAndACover()
     {
         Assert.All(DeviceCatalog.All, model =>
         {
-            Assert.Contains(ComponentType.Battery, model.Components);
-            Assert.Contains(ComponentType.Screen, model.Components);
+            Assert.Contains(model.PowerPart, model.Components);
+            Assert.Contains(HandsOnRepair.CoverOf(model), model.Components);
+            Assert.Contains(HandsOnRepair.DustyPartOf(model), model.Components);
         });
     }
 }

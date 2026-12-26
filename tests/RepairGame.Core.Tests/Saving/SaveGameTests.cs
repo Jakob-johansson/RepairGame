@@ -192,26 +192,33 @@ public class SaveGameTests
         var workshop = CreateWorkshop();
         var day = CreateDay(workshop);
         var job = day.AcceptDropOff(PickupPromise.Tomorrow).Job;
-        var bench = day.OpenBench(job);
-        bench.Use(Tool.HeatGun);
-        bench.Use(Tool.PryTool);
-        bench.Use(Tool.Screwdriver);
-        bench.Use(Tool.Multimeter, ComponentType.Screen);
-        bench.Use(Tool.Spudger, ComponentType.Battery);
-        bench.Use(Tool.Tweezers, ComponentType.Battery);
-        bench.Use(Tool.Spudger, ComponentType.Screen);
+        var bench = TestRepairs.TakeApart(day.OpenBench(job));
+        bench.Measure(ComponentType.Screen);
+        bench.TakeOut(ComponentType.Battery);
+        bench.TakeOut(ComponentType.Screen);
 
         var device = Assert.Single(SaveAndLoad(workshop).RepairShelf).Job.Device;
 
         Assert.True(device.Assembly.IsOpen);
         Assert.False(device.Assembly.IsShieldOn);
         Assert.False(device.Assembly.IsInstalled(ComponentType.Battery));
-        Assert.True(device.Assembly.IsInstalled(ComponentType.Screen));
-        Assert.False(device.Assembly.IsConnected(ComponentType.Screen));
+        Assert.False(device.Assembly.IsInstalled(ComponentType.Screen));
         Assert.True(device.Assembly.IsConnected(ComponentType.Motherboard));
         Assert.Equal(
-            job.Device.Components.Select(c => (c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced)),
-            device.Components.Select(c => (c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced)));
+            job.Device.Components.Select(c => (c.Type, c.IsBroken, c.IsDirty, c.IsMeasured, c.IsReplaced)),
+            device.Components.Select(c => (c.Type, c.IsBroken, c.IsDirty, c.IsMeasured, c.IsReplaced)));
+    }
+
+    /// <summary>There used to be a tray for new parts. What lay on it goes back to the shelf.</summary>
+    [Fact]
+    public void PartsOnTheTray_InAnOldSave_EndUpOnTheShelf()
+    {
+        var workshop = CreateWorkshop();
+        var battery = PartKey.For(DeviceCatalog.PomeloX, ComponentType.Battery);
+        var before = workshop.Inventory.GetCount(battery);
+        var save = SaveGameMapper.Capture(workshop, 1, 0) with { Tray = [new SavedPart(battery.ModelId, battery.Component, 1)] };
+
+        Assert.Equal(before + 1, SaveGameMapper.RestoreWorkshop(save, PriceList.Default()).Inventory.GetCount(battery));
     }
 
     [Fact]
@@ -219,7 +226,7 @@ public class SaveGameTests
     {
         var workshop = CreateWorkshop();
         var day = CreateDay(workshop);
-        day.OpenBench(day.AcceptDropOff(PickupPromise.Tomorrow).Job).Use(Tool.HeatGun);
+        day.OpenBench(day.AcceptDropOff(PickupPromise.Tomorrow).Job).Heat();
 
         var device = Assert.Single(SaveAndLoad(workshop).RepairShelf).Job.Device;
 

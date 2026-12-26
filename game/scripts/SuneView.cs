@@ -4,9 +4,9 @@ using RepairGame.Core.Town;
 /// <summary>Sune's umbrella shop in the alley. The interesting things are under the counter.</summary>
 public partial class SuneView : RoomView
 {
-    private const float DoorX = 330f;
-    private const float CounterX = 690f;
-    private const float SuneX = 800f;
+    private const float DoorX = 206f;
+    private const float CounterX = 448f;
+    private const float SuneX = 504f;
 
     private UsedPhonePanel _sunePanel = null!;
 
@@ -18,7 +18,7 @@ public partial class SuneView : RoomView
         ? "It's raining, and Sune has sold three umbrellas. He looks shaken."
         : "It smells of rubber and old electronics.";
 
-    protected override void BuildMood() => AddChild(new RoomMood(new Rect2(260, 80, 640, 480)));
+    protected override void BuildMood() => AddChild(new RoomMood(new Rect2(144, 0, 480, 380)));
 
     protected override void BuildInteractions()
     {
@@ -57,15 +57,7 @@ public partial class SuneView : RoomView
     {
         ArtStyle.AddRoom(this, "rooms/sune");
 
-        AddChild(new CharacterSprite(SuneShop.OwnerName, inTown: false)
-        {
-            // He stands on a box, or he wouldn't be seen behind the counter.
-            Position = new Vector2(SuneX, FloorY - 46),
-
-            // Turned towards the customer.
-            Scale = new Vector2(-1, 1)
-        });
-
-        ArtStyle.AddPicture(this, "rooms/sune_counter", new Rect2(702, 400, 144, 120));
+        AddChild(new CharacterSprite(SuneShop.OwnerName, turns: true) { Position = new Vector2(SuneX, 274), LooksAround = true });
+        ArtStyle.AddPicture(this, "rooms/sune_counter", new Rect2(400, 200, 200, 128));
     }
 }

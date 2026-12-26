@@ -35,15 +35,6 @@ public class HandsOnRepairTests
         return repair;
     }
 
-    /// <summary>Both kinds of devices: the steps that don't belong to it only say no.</summary>
-    internal static RepairResult PutTogether(HandsOnRepair repair)
-    {
-        repair.AttachShield();
-        repair.Glue();
-        repair.PutCoverOn();
-        return repair.Close();
-    }
-
     [Fact]
     public void PuttingItTogether_NeedsTheShieldAndTheGlue()
     {
@@ -109,12 +100,14 @@ public class HandsOnRepairTests
         var repair = CreateOpened(job);
 
         Swap(repair, fault);
-        var result = PutTogether(repair);
+        var result = TestRepairs.PutTogether(repair);
 
         Assert.Contains("works", result.Message);
         Assert.True(job.Device.IsWorking);
         Assert.Equal(4, _workshop.Inventory.GetCount(PartKey.For(Model, fault)));
-        Assert.Equal(1, _workshop.ScrapParts);
+        // Broken boards are worth keeping, because a new chip can mend them.
+        Assert.Equal(fault == ComponentType.Motherboard ? 0 : 1, _workshop.ScrapParts);
+        Assert.Equal(1 - _workshop.ScrapParts, _workshop.OldBoards.Count);
         Assert.Equal(1, _workshop.GetExperience(fault));
     }
 
@@ -155,7 +148,7 @@ public class HandsOnRepairTests
 
         Assert.Equal(RepairOutcome.Done, repair.Measure(fault).Outcome);
         Swap(repair, fault);
-        PutTogether(repair);
+        TestRepairs.PutTogether(repair);
 
         Assert.True(job.Device.IsWorking);
         Assert.Contains(HandsOnRepair.CoverOf(model), model.Components);
@@ -169,7 +162,7 @@ public class HandsOnRepairTests
         var repair = CreateOpened(job);
 
         Swap(repair, ComponentType.Battery);
-        PutTogether(repair);
+        TestRepairs.PutTogether(repair);
 
         Assert.False(job.Device.IsWorking);
         Assert.Equal(4, _workshop.Inventory.GetCount(PartKey.For(Model, ComponentType.Battery)));
@@ -190,6 +183,17 @@ public class HandsOnRepairTests
         Assert.Contains("old", repair.Fit(ComponentType.Battery).Message);
         repair.TakeOut(ComponentType.Battery);
         Assert.Contains("hole", repair.Close().Message);
+    }
+
+    [Fact]
+    public void PartForAnotherModel_DoesNotFit()
+    {
+        var job = new RepairJob("Kevin", "", Device.CreateWithFault(DeviceCatalog.PomeloX, ComponentType.Battery), 500);
+        var repair = CreateOpened(job);
+        repair.TakeOut(ComponentType.Battery);
+
+        Assert.Equal(0, repair.GetStock(ComponentType.Battery));
+        Assert.Equal(RepairOutcome.NotPossible, repair.Fit(ComponentType.Battery).Outcome);
     }
 
     [Fact]

@@ -29,7 +29,13 @@ public partial class MarketView : StreetView
         [("Bengt", new Vector2(600, 545)), ("Sonja", new Vector2(930, 545))];
     private static readonly Vector2 ChristmasTree = new(250, 640);
 
+    private static readonly Vector2 Fountain = new(680, 734);
+    private static bool HasFountain => TownProjects.IsBuilt(Session.Workshop, TownProjects.Fountain);
+
     private static bool OwnsStall => Session.Workshop.Upgrades.Has(UpgradeType.MarketStall);
+
+    // In front of the fountain, when there is one.
+    private static float PathY => HasFountain ? 750 : 706;
 
     protected override Vector2 WorldSize => new(1400, 900);
     protected override Vector2 StartPosition => RoadIn;
@@ -53,6 +59,19 @@ public partial class MarketView : StreetView
         Sorted.AddChild(TownArt.Create("bench", new Vector2(1010, 760)));
         Block(200, 732, 320, 762);
         Block(950, 732, 1070, 762);
+
+        AddPassersby(new Vector2(850, 650),
+            [new(-50, PathY), new(560, PathY, 4, Facing.Up), new(1450, PathY)],
+            [new(1450, 496), new(420, 496, 4, Facing.Up), new(-50, 496)],
+            [new(-50, 570), new(400, 575, 3), new(1020, 570), new(1450, 570)]);
+        AddSparrows(new Vector2(560, 760), new Vector2(592, 772), new Vector2(1230, 730));
+
+        if (HasFountain)
+        {
+            Sorted.AddChild(TownArt.Create("fountain", Fountain));
+            Block(Fountain.X - 74, Fountain.Y - 40, Fountain.X + 74, Fountain.Y - 4);
+            AddGlow(Fountain + new Vector2(0, -60), 1.4f);
+        }
 
         AddPerson(PartsDealer.OwnerName, NillaSpot + new Vector2(62, -18));
 
@@ -93,6 +112,9 @@ public partial class MarketView : StreetView
         AddSpot(OwnsStall ? "Your stall" : "Empty stall", StallSpot + new Vector2(0, 28), LookAtStall);
         AddClosedPlace("Door", new Vector2(720, 428), "Somebody lives here. They have a very judgmental cat in the window.");
         AddClosedPlace("Door", new Vector2(1130, 428), "\"Office for rent. Third floor, no lift, great view of the toasters.\"");
+
+        if (HasFountain)
+            AddSpot("The fountain", Fountain + new Vector2(0, 14), () => TalkAtProject(TownProjects.Fountain, "The water sounds like somebody who has a lot to tell. You throw in a krona."));
 
         AddTownsperson(TownPlace.Market, new Vector2(780, 500));
 

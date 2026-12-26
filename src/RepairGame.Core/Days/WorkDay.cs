@@ -1,4 +1,5 @@
 using RepairGame.Core.Accessories;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Bookings;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Refurbishing;
@@ -15,6 +16,8 @@ public partial class WorkDay
     public const int OpeningTime = 9 * 60;
     public const int ClosingTime = 17 * 60;
     public const int BeforeClosingPickupTime = ClosingTime - 30;
+
+    /// <summary>The first pickup of the morning. The next ones come later, see <see cref="GetMorningPickupTime"/>.</summary>
     public const int TomorrowPickupTime = OpeningTime + 60;
     public const int TwoHours = 120;
 
@@ -51,6 +54,15 @@ public partial class WorkDay
     public IReadOnlyList<PartOrder> DeliveredThisMorning { get; }
     public DayReport Report { get; }
 
+    /// <summary>What is special about today in town, or null.</summary>
+    public TownDay? Event { get; }
+
+    /// <summary>The player has talked to whoever came by without anything to repair. There is only one a day.</summary>
+    public bool HasHadVisitor { get; set; }
+
+    /// <summary>What Linnea finished at the second bench before the shop opened.</summary>
+    public IReadOnlyList<RepairJob> DoneByApprentice { get; } = [];
+
     /// <summary>False in the morning. Time stands still and nobody comes in until the player opens up.</summary>
     public bool HasOpened { get; private set; }
 
@@ -77,15 +89,21 @@ public partial class WorkDay
         _workshop = workshop;
         _generator = generator;
         _random = random;
+        workshop.Today = dayNumber;
+        Event = TownDays.On(dayNumber, workshop);
         Report = new DayReport(dayNumber, workshop.Reputation);
         DeliveredThisMorning = workshop.DeliverPendingOrders();
         workshop.Accessories.Deliver();
+        workshop.Chips.Deliver();
         workshop.DaysOff.RemoveBefore(dayNumber);
+        NewModel = workshop.ReleaseNewModel(dayNumber);
         CollectLateOrder();
+        CollectBoughtAds();
+        DoneByApprentice = Apprentice.Work(workshop, dayNumber);
 
         _workshop.Reputation.RecordCustomersSentHome(_workshop.Bookings.RemoveOld(dayNumber));
         if (_workshop.Upgrades.Has(UpgradeType.BookingPage))
-            _workshop.Bookings.AddRequests(dayNumber, () => GenerateJob(Booking.PriceMultiplier, canBeVague: false), random, workshop.DaysOff);
+            _workshop.Bookings.AddRequests(dayNumber, () => GenerateJob(Booking.PriceMultiplier, isToday: false), random, workshop.DaysOff);
     }
 
     /// <summary>Opens the shop and lets the first customers in.</summary>
@@ -151,7 +169,7 @@ public partial class WorkDay
     {
         PickupPromise.InTwoHours => (DayNumber, CurrentTime + TwoHours),
         PickupPromise.BeforeClosing => (DayNumber, BeforeClosingPickupTime),
-        _ => (_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime)
+        _ => GetNextMorningPickup()
     };
 
     private bool CanTakeInRepair =>
@@ -266,6 +284,11 @@ public partial class WorkDay
         _workshop.Reputation.RecordHappyCustomer();
         if (pickup.Job.IsRescue)
             _workshop.Reputation.RecordRescue();
+        if (CustomerStories.Find(pickup.Job.StoryId) is { } visit)
+        {
+            _workshop.FinishVisit(visit);
+            _workshop.LastStoryDay = DayNumber;
+        }
     }
 
     public void ExplainNotReady()
@@ -280,7 +303,8 @@ public partial class WorkDay
         if (pickup.MissedPickups == 0)
         {
             pickup.RecordMissedPickup();
-            pickup.Reschedule(_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime);
+            var (day, minute) = GetNextMorningPickup();
+            pickup.Reschedule(day, minute);
             _workshop.Reputation.RecordMissedPickup();
         }
         else
@@ -328,7 +352,8 @@ public partial class WorkDay
     public string? AccessoryHint =>
         AccessoryCustomer is { } job ? Upsell.HintFor(job, IsBuyingPhone(job)) : null;
 
-    public bool CanSuggest(Accessory accessory) => AccessoryCustomer is not null && _workshop.Accessories.Has(accessory);
+    public bool CanSuggest(Accessory accessory) =>
+        AccessoryCustomer is { } job && AccessoryCatalog.Fits(accessory, job.Device.Model) && _workshop.Accessories.Has(accessory);
 
     /// <summary>Suggests something from the hooks. Every customer is only asked once.</summary>
     /// <returns>True if they bought it.</returns>
@@ -357,7 +382,7 @@ public partial class WorkDay
     /// <summary>The phones under Sune's counter tonight. Empty when he isn't in.</summary>
     public IReadOnlyList<PhoneOffer> SuneOffers =>
         SuneShop.IsOpen(this)
-            ? _suneOffers ??= new PhoneOfferGenerator(_random).GenerateEvening()
+            ? _suneOffers ??= new PhoneOfferGenerator(_random).GenerateEvening(DeviceCatalog.All.Where(m => m.Category == DeviceCategory.Phone && _workshop.Knows(m)).ToList())
             : [];
 
     /// <summary>What's on the tables today. Empty when it isn't Saturday.</summary>
@@ -401,7 +426,7 @@ public partial class WorkDay
         Report.RecordPhoneBought(offer.Price);
 
         var phone = _workshop.BuyPhone(offer);
-        if (_random.NextDouble() < PhoneMemories.Chance)
+        if (phone.Device.Model.Category != DeviceCategory.Console && _random.NextDouble() < PhoneMemories.Chance)
             phone.MemoryId = PhoneMemories.Next(_workshop)?.Id;
         return phone;
     }
@@ -448,8 +473,7 @@ public partial class WorkDay
 
     // --- Bench and parts ---
 
-    /// <summary>The same device, repaired by hand instead of tool by tool.</summary>
-    public HandsOnRepair OpenHandsOn(RepairJob job)
+    public HandsOnRepair OpenBench(RepairJob job)
     {
         if (!BenchJobs.Contains(job))
             throw new InvalidOperationException("That device is not in the shop.");
@@ -457,12 +481,22 @@ public partial class WorkDay
         return new HandsOnRepair(job, _workshop, _random);
     }
 
-    public RepairBench OpenBench(RepairJob job)
+    /// <summary>The motherboard has to be out of the device, and the shop needs the soldering station.</summary>
+    public BoardRepair OpenBoard(RepairJob job)
     {
         if (!BenchJobs.Contains(job))
             throw new InvalidOperationException("That device is not in the shop.");
 
-        return new RepairBench(job, _workshop, _random);
+        return new BoardRepair(job, _workshop);
+    }
+
+    /// <summary>A board that was swapped out earlier.</summary>
+    public BoardRepair OpenBoard(OldBoard board)
+    {
+        if (!_workshop.OldBoards.Contains(board))
+            throw new InvalidOperationException("That board is not in the shop.");
+
+        return new BoardRepair(board, _workshop);
     }
 
     public PartOrder OrderParts(PartKey part, int quantity)
@@ -480,6 +514,20 @@ public partial class WorkDay
         var refund = 0;
         for (var i = 0; i < quantity; i++)
             refund += _workshop.CancelOrderedPart(part);
+
+        Report.RecordPartsOrdered(-refund);
+        return refund;
+    }
+
+    public void OrderChips(BoardChip chip, int quantity) =>
+        Report.RecordPartsOrdered(_workshop.OrderChips(chip, quantity));
+
+    /// <returns>The money that came back.</returns>
+    public int CancelOrderedChips(BoardChip chip, int quantity)
+    {
+        var refund = 0;
+        for (var i = 0; i < quantity; i++)
+            refund += _workshop.CancelOrderedChip(chip);
 
         Report.RecordPartsOrdered(-refund);
         return refund;
@@ -508,6 +556,7 @@ public partial class WorkDay
         if (IsClosed)
             return;
 
+        LookForLateAd();
         SpawnDuePickups();
         SpawnDueBookings();
         SpawnDueBuyers();
@@ -547,11 +596,23 @@ public partial class WorkDay
         && !_workshop.Customers.IsRegular(job.CustomerName)
         && _random.NextDouble() < (FixItFast.HasSale(DayNumber) ? FixItFast.HaggleChanceOnSale : FixItFast.HaggleChance);
 
-    private RepairJob GenerateJob(double priceMultiplier = 1, bool canBeVague = true) =>
-        _generator.Generate(_workshop.PriceMultiplier * priceMultiplier, RepairServices.Offered(DayNumber, _workshop),
-            RepairServices.OfferedModels(_workshop),
-            DayNumber >= TwoFaultsFromDay ? TwoFaultsChance : 0, BusyCustomers(), canBeVague,
-            canNeedAppHelp: canBeVague && DayNumber >= AppHelpFromDay, dayNumber: DayNumber);
+    /// <param name="isToday">False for bookings, which have nothing to do with what happens in town today.</param>
+    private RepairJob GenerateJob(double priceMultiplier = 1, bool isToday = true)
+    {
+        var offered = RepairServices.Offered(DayNumber, _workshop);
+        var models = RepairServices.OfferedModels(_workshop);
+        var town = isToday ? Event : null;
+        if (town is { HasFocus: true } && _random.NextDouble() < TownDays.FocusChance
+            && (town.Part is not { } part || offered.Contains(part)) && models.Where(town.Fits).ToList() is { Count: > 0 } fitting)
+        {
+            models = fitting;
+            offered = town.Part is { } broken ? [broken] : offered;
+        }
+
+        return _generator.Generate(_workshop.PriceMultiplier * priceMultiplier * (town?.Pay ?? 1), offered, models,
+            DayNumber >= TwoFaultsFromDay ? TwoFaultsChance : 0, BusyCustomers(), canBeVague: isToday,
+            canNeedAppHelp: isToday && DayNumber >= AppHelpFromDay, dayNumber: DayNumber, appHelpChance: town?.AppHelp);
+    }
 
     /// <summary>Everybody who is in the shop, has left something there or has booked a time.</summary>
     private HashSet<string> BusyCustomers()
@@ -562,6 +623,8 @@ public partial class WorkDay
             .ToHashSet();
         if (QuickFixJob is { } quickFix)
             names.Add(quickFix.CustomerName);
+        if (CustomerStories.ComingSoon(_workshop, DayNumber) is { } person)
+            names.Add(person);
         return names;
     }
 
@@ -576,7 +639,8 @@ public partial class WorkDay
         var gap = _random.Next(MinArrivalGap, MaxArrivalGap + 1) * _workshop.ArrivalGapMultiplier
             * (Weather.IsRainy(DayNumber) ? Weather.ArrivalGapMultiplier : 1)
             * Seasons.ArrivalGapMultiplier(DayNumber)
-            * FixItFast.ArrivalGapMultiplier(DayNumber, _workshop);
+            * FixItFast.ArrivalGapMultiplier(DayNumber, _workshop)
+            * (Event?.Gap ?? 1);
         _nextArrivalAt = CurrentTime + (int)Math.Round(gap);
     }
 
@@ -624,7 +688,8 @@ public partial class WorkDay
         var basePatience = _random.Next(MinPatience, MaxPatience + 1);
         return (int)Math.Round(basePatience * _workshop.Upgrades.PatienceMultiplier
             * (ServesCoffee ? Cafe.PatienceMultiplier : 1)
-            * (Weather.IsRainy(DayNumber) ? Weather.PatienceMultiplier : 1));
+            * (Weather.IsRainy(DayNumber) ? Weather.PatienceMultiplier : 1)
+            * (Event?.Patience ?? 1));
     }
 
     private void RemoveImpatientCustomers()
@@ -641,7 +706,8 @@ public partial class WorkDay
         foreach (var customer in leaving)
         {
             _queue.Remove(customer);
-            customer.Pickup?.Reschedule(_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime);
+            var (day, minute) = GetNextMorningPickup();
+            customer.Pickup?.Reschedule(day, minute);
         }
 
         Report.RecordLost(leaving.Count);

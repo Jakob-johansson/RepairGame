@@ -14,9 +14,11 @@ public static class RepairLog
     private static string Describe(Workshop workshop, ComponentType type)
     {
         var repairs = workshop.GetExperience(type);
-        var name = type == ComponentType.ChargingPort ? "Port" : type == ComponentType.Motherboard ? "Board" : type.ToString();
+        var name = type == ComponentType.ChargingPort ? "Port" : type == ComponentType.Motherboard ? "Board" : char.ToUpperInvariant(type.Name()[0]) + type.Name()[1..];
 
-        return $"{name}: {(repairs > 0 ? $"swapped {repairs}" : "never swapped")}. Healthy {Diagnosis.HealthyRange(type)}."
+        var verb = type == ComponentType.Motherboard ? "fixed" : "swapped"; // boards can be mended too
+
+        return $"{name}: {(repairs > 0 ? $"{verb} {repairs}" : $"never {verb}")}. Healthy {Diagnosis.HealthyRange(type)}."
             + (workshop.HasCleaned(type) ? $" Green contacts {Diagnosis.CorrodedRange(type)}, only brush." : "");
     }
 }

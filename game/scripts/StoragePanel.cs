@@ -1,11 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
 
+/// <summary>What came this morning: one row for each model, so a big order still fits on the paper.</summary>
 public partial class StoragePanel : PanelContainer
 {
+    private const float ListHeight = 400;
+
     public event Action<string>? Unpacked;
 
     private Workshop? _workshop;
@@ -14,13 +19,15 @@ public partial class StoragePanel : PanelContainer
 
     public override void _Ready()
     {
+        CustomMinimumSize = new Vector2(620, 0);
         Skins.MakePaper(this);
         var content = UiFactory.CreatePanelContent(this, "Delivery note");
 
         _boxList = new VBoxContainer();
-        _boxList.AddThemeConstantOverride("separation", 6);
-        content.AddChild(_boxList);
+        _boxList.AddThemeConstantOverride("separation", 10);
+        content.AddChild(new SnugScroll(_boxList, ListHeight));
 
+        // Outside the list, so it can always be reached.
         _unpackAllButton = new Button { Text = "Unpack all" };
         _unpackAllButton.Pressed += OnUnpackAllPressed;
         content.AddChild(_unpackAllButton);
@@ -31,59 +38,66 @@ public partial class StoragePanel : PanelContainer
     public void Open(Workshop workshop)
     {
         _workshop = workshop;
-        Visible = true;
         Refresh();
     }
 
     private void Refresh()
     {
         var workshop = _workshop!;
-
-        foreach (var child in _boxList.GetChildren())
-            child.QueueFree();
-
-        _unpackAllButton.Disabled = workshop.Storage.Count == 0;
+        UiFactory.Clear(_boxList);
+        _unpackAllButton.Visible = workshop.Storage.Count > 0;
 
         if (workshop.Storage.Count == 0)
-        {
-            _boxList.AddChild(UiFactory.CreateLabel("No boxes. Deliveries arrive here in the morning."));
-            return;
-        }
+            _boxList.AddChild(Skins.CreateText("No boxes. Deliveries arrive here in the morning.", Skins.PaperInk, wraps: true));
 
-        foreach (var box in workshop.Storage.ToList())
-            _boxList.AddChild(CreateBoxRow(box));
+        foreach (var boxes in workshop.Storage.GroupBy(b => b.Part.Model))
+            _boxList.AddChild(CreateRow(boxes.Key, boxes.ToList()));
+
+        UiFactory.ShowSnug(this);
     }
 
-    private HBoxContainer CreateBoxRow(PartOrder box)
+    private HBoxContainer CreateRow(DeviceModel model, IReadOnlyList<PartOrder> boxes)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
+        row.AddThemeConstantOverride("separation", 14);
 
-        row.AddChild(new Label
-        {
-            Text = $"Box: {box.Quantity} x {box.Part.DisplayName}",
-            CustomMinimumSize = new Vector2(320, 0)
-        });
+        var picture = new Control { CustomMinimumSize = new Vector2(52, 60), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var canvas = new PixelCanvas();
+        picture.AddChild(canvas);
+        DeviceIcons.AddTo(canvas, model, new Rect2(4, 2, 44, 56));
+        row.AddChild(picture);
 
-        var unpackButton = new Button { Text = "Unpack" };
-        unpackButton.Pressed += () => OnUnpackPressed(box);
-        row.AddChild(unpackButton);
+        var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        words.AddThemeConstantOverride("separation", 0);
+        words.AddChild(Skins.CreateText(model.Name, Skins.PaperInk));
+        words.AddChild(Skins.CreateText(Describe(boxes), new Color("#8a7458"), wraps: true));
+        row.AddChild(words);
 
+        var unpack = new Button { Text = "Unpack", SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        unpack.Pressed += () => Unpack(model, boxes);
+        row.AddChild(unpack);
+
+        // So the button isn't below the scroll bar.
+        row.AddChild(new Control { CustomMinimumSize = new Vector2(2, 0) });
         return row;
     }
 
-    private void OnUnpackPressed(PartOrder box)
+    private static string Describe(IEnumerable<PartOrder> boxes) =>
+        string.Join(", ", boxes.GroupBy(b => b.Part.Component).Select(g => $"{g.Sum(b => b.Quantity)} x {g.Key.Name()}"));
+
+    private void Unpack(DeviceModel model, IReadOnlyList<PartOrder> boxes)
     {
-        _workshop!.UnpackBox(box);
-        Unpacked?.Invoke($"Unpacked {box.Quantity}× {box.Part.DisplayName} onto the shelf.");
+        foreach (var box in boxes)
+            _workshop!.UnpackBox(box);
+        Unpacked?.Invoke($"Unpacked {boxes.Sum(b => b.Quantity)} parts for the {model.Name}.");
         Refresh();
     }
 
     private void OnUnpackAllPressed()
     {
-        var count = _workshop!.Storage.Count;
+        var count = _workshop!.Storage.Sum(b => b.Quantity);
         _workshop.UnpackAll();
-        Unpacked?.Invoke($"Unpacked {count} boxes onto the shelf.");
+        Unpacked?.Invoke($"Unpacked {count} parts onto the shelf.");
         Refresh();
     }
 }

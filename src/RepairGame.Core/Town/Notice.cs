@@ -10,7 +10,7 @@ public static class NoticeBoard
     private static readonly Notice[] Everyday =
     [
         new("The cafe", "Open mornings and evenings. Ask Emelie for a thermos. A queue with coffee is a happy queue."),
-        new("The cat by the lake", "He's called Biscuit. He belongs to nobody, and thinks everybody belongs to him."),
+        new("The cats by the lake", "They're called Golfen and Balder. They belong to nobody, and think everybody belongs to them."),
         new("Quiz night", "Every Friday evening at the bar. Three right wins 300 kr. No phones on the table."),
         new("The park", "The path along the lake is open. Please stop throwing phones in the fountain."),
         new("Flea market", "Every Saturday on the market square, at the end of the road. Bring cash and low expectations."),

@@ -3,6 +3,7 @@ using RepairGame.Core.Apps;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Home;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
@@ -37,7 +38,7 @@ public record SaveGame(
     string? ActiveErrand = null,
     IReadOnlyList<string>? CompletedErrands = null,
     bool HasCoffee = false,
-    int CatVisits = 0,
+    int CatVisits = 0, // Golfen, who has the place of the only cat there was before
     IReadOnlyList<SavedAccessory>? Accessories = null,
     IReadOnlyList<SavedBooking>? Bookings = null,
     int CatPettedOnDay = 0,
@@ -48,7 +49,7 @@ public record SaveGame(
     IReadOnlyList<int>? DaysOff = null,
     IReadOnlyList<SavedPart>? NotedParts = null,
     IReadOnlyList<string>? Notes = null,
-    IReadOnlyList<SavedPart>? Tray = null,
+    IReadOnlyList<SavedPart>? Tray = null, // only in saves from when parts were carried on a tray
     int ScrapParts = 0,
     IReadOnlyList<SavedExperience>? Experience = null,
     IReadOnlyList<SavedAppExperience>? AppExperience = null,
@@ -64,11 +65,27 @@ public record SaveGame(
     SavedActiveOrder? ActiveOrder = null,
     int LastOrderDay = 0,
     IReadOnlyList<string>? CompletedOrders = null,
-    IReadOnlyList<ComponentType>? CleanedParts = null)
+    IReadOnlyList<ComponentType>? CleanedParts = null,
+    PlayerProfile? Player = null,
+    IReadOnlyList<SavedChips>? Chips = null,
+    int? BalderVisits = null,
+    int? BalderPettedOnDay = null,
+    IReadOnlyList<SavedOldBoard>? OldBoards = null,
+    IReadOnlyList<SavedAd>? BoughtAds = null,
+    IReadOnlyList<string>? KnownModels = null,
+    IReadOnlyList<OwnApp>? Apps = null,
+    IReadOnlyList<DeviceCategory>? NotScanned = null,
+    IReadOnlyDictionary<string, int>? Collected = null,
+    IReadOnlyList<string>? BuiltProjects = null,
+    string? BuiltLastNight = null,
+    IReadOnlyList<string>? FinishedVisits = null,
+    int LastStoryDay = 0)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
 }
+
+public record SavedChips(BoardChip Chip, int InStock, int Ordered);
 
 public record SavedActiveOrder(string Id, int DueDay, int PricePerDevice, IReadOnlyList<SavedDevice> Devices);
 
@@ -110,7 +127,8 @@ public record SavedJob(
     ComponentType? FirstFault = null,
     int WastedParts = 0,
     int Accidents = 0,
-    bool IsTricky = false);
+    bool IsTricky = false,
+    string? StoryId = null);
 
 public record SavedDevice(
     string ModelId,
@@ -119,7 +137,18 @@ public record SavedDevice(
     bool IsOpen,
     bool IsShieldOn,
     IReadOnlyList<ComponentType> Disconnected,
-    IReadOnlyList<ComponentType> Removed);
+    IReadOnlyList<ComponentType> Removed,
+    SavedBoard? Board = null);
+
+public record SavedAd(
+    string ModelId, AdKind Kind, string Title, string Text, string Seller, string SellerInfo, int Price, string Sign, SavedDevice? Device);
+
+public record SavedOldBoard(string ModelId, SavedBoard Board);
+
+public record SavedBoard(BoardChip? Faulty, bool LooksBurnt, IReadOnlyList<SavedChipSpot> Spots, int Damage = 0);
+
+public record SavedChipSpot(BoardChip Chip, bool IsEmpty, bool IsNew, IReadOnlyList<bool> SolderedLegs,
+    bool IsTurned = false, IReadOnlyList<bool>? BurntLegs = null);
 
 public record SavedComponent(
     ComponentType Type,
@@ -129,4 +158,6 @@ public record SavedComponent(
     bool IsReplaced,
     bool IsMeasured = false,
     bool IsCorroded = false,
-    bool IsCracked = false);
+    bool IsCracked = false,
+    bool IsMended = false,
+    FaultType? Need = null);

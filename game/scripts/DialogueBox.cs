@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Story;
@@ -10,7 +11,7 @@ using RepairGame.Core.Story;
 public partial class DialogueBox : PanelContainer
 {
     private const float LettersPerSecond = 45f;
-    private static readonly Vector2 PortraitSize = new(96, 96);
+    private static readonly Vector2 PortraitSize = new(120, 156);
 
     /// <summary>In the rooms people stand at the bottom, so there the box is at the top.</summary>
     public bool AtTop { get; init; }
@@ -206,6 +207,8 @@ public partial class DialogueBox : PanelContainer
             Session.Announce(note);
         else if (dialogue.When == DialogueMoment.Special && dialogue.Id == LongTable.InviteDialogue(dialogue.Customer!))
             Session.Announce(DescribeGuests(dialogue.Customer!));
+        else if (dialogue.When == DialogueMoment.Special && dialogue.Id == RadioStory.HelpDialogue(dialogue.Customer!))
+            Session.Announce(DescribeStation(dialogue.Customer!));
         else if (dialogue.When == DialogueMoment.Return)
             GiveBack(dialogue.Customer!);
 
@@ -228,10 +231,21 @@ public partial class DialogueBox : PanelContainer
             : $"{person} is coming to the long table! That makes {count}. You can put up the note on the board.";
     }
 
+    private static string DescribeStation(string person)
+    {
+        var count = RadioStory.Found(Session.SeenDialogues).Count;
+        return count < RadioStory.EnoughHelpers ? $"{person} is in! {count} of {RadioStory.EnoughHelpers} for Radio Main Street."
+            : count > RadioStory.EnoughHelpers ? $"{person} is in, too! It's getting crowded up there."
+            : $"{person} is in! Now the station has everything, except a mast. There is a jar for it on the notice board.";
+    }
+
+    /// <summary>Everybody has a voice of their own, that follows from the letters in the name.</summary>
+    private static float VoiceOf(string speaker) => 0.75f + speaker.Sum(letter => letter) % 13 * 0.05f;
+
     private void ShowLine()
     {
-        Session.Sounds.Play("talk");
         var line = _runner!.CurrentLine;
+        Session.Sounds.Play("talk", pitch: VoiceOf(line.Speaker));
 
         _nameLabel.Text = line.Speaker;
         _relationLabel.Text = _runner.Dialogue.Customer is { } person and not SundayCalls.Caller
@@ -239,7 +253,7 @@ public partial class DialogueBox : PanelContainer
             : "";
         _promptLabel.Text = _runner.IsWaitingForChoice ? "" : _runner.IsLastLine ? "[E] Close" : "[E] Next";
         _choices.Visible = false;
-        _textLabel.Text = line.Text;
+        _textLabel.Text = Session.Workshop.Player.FillIn(line.Text);
         _textLabel.VisibleCharacters = 0;
         _lettersShown = 0;
 

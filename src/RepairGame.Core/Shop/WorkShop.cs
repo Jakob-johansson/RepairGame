@@ -6,7 +6,9 @@ using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Home;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
 using RepairGame.Core.Refurbishing;
+using RepairGame.Core.Repairs;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
@@ -25,15 +27,25 @@ public class Workshop
     private readonly List<DroppedOffJob> _repairShelf = new();
     private readonly List<OwnPhone> _ownPhones = new();
 
+    /// <summary>The person behind the counter. A new look is saved with everything else.</summary>
+    public PlayerProfile Player { get; set; } = new();
+
     public Wallet Wallet { get; }
     public Reputation Reputation { get; }
     public Inventory Inventory { get; }
     public ShopUpgrades Upgrades { get; } = new();
     public Relationships Relationships { get; } = new();
-    public Biscuit Biscuit { get; } = new();
+    public Cat Golfen { get; } = new("Golfen");
+    public Cat Balder { get; } = new("Balder");
     public BookingCalendar Bookings { get; } = new();
     public DaysOff DaysOff { get; } = new();
     public ShopNotes Notes { get; } = new();
+    /// <summary>For the soldering station.</summary>
+    public ChipDrawer Chips { get; } = new();
+
+    /// <summary>What the player has downloaded to their own phone.</summary>
+    public OwnApps Apps { get; } = new();
+
     public AccessoryShelf Accessories { get; internal set; } = AccessoryShelf.StartingStock();
 
     /// <summary>What the player has bought for the flat upstairs.</summary>
@@ -67,6 +79,41 @@ public class Workshop
         if (!_keepsakes.Contains(id))
             _keepsakes.Add(id);
     }
+
+    // --- The jar for the town, and the customers' own stories ---
+
+    private readonly Dictionary<string, int> _collected = new();
+    private readonly List<string> _builtProjects = new();
+    private readonly HashSet<string> _finishedVisits = new();
+
+    /// <summary>What is in the jar for something the town wants. See <see cref="Town.TownProjects"/>.</summary>
+    public int GetCollected(string projectId) => _collected.GetValueOrDefault(projectId);
+    public IReadOnlyDictionary<string, int> Collected => _collected;
+    public IReadOnlyList<string> BuiltProjects => _builtProjects;
+
+    /// <summary>What was finished last night, or null. Only this morning's news needs it.</summary>
+    public string? BuiltLastNight { get; internal set; }
+
+    internal void Collect(string projectId, int amount) => _collected[projectId] = GetCollected(projectId) + amount;
+
+    internal void FinishProject(string projectId)
+    {
+        _collected.Remove(projectId);
+        _builtProjects.Add(projectId);
+    }
+
+    /// <summary>Visits from <see cref="CustomerStories"/> where the customer has got the device back.</summary>
+    public IReadOnlySet<string> FinishedVisits => _finishedVisits;
+    public int LastStoryDay { get; internal set; }
+
+    internal void FinishVisit(StoryVisit visit)
+    {
+        _finishedVisits.Add(visit.Id);
+        if (visit.Keepsake is { } keepsake)
+            AddKeepsake(keepsake);
+    }
+
+    internal void RestoreVisits(IEnumerable<string> ids) => _finishedVisits.UnionWith(ids);
 
     internal void AddPresent(string id) => _presentsGiven.Add(id);
     internal void AddFoundMemory(string id) => _foundMemories.Add(id);
@@ -215,6 +262,32 @@ public class Workshop
         return price;
     }
 
+    // --- Chips ---
+
+    public static int GetChipCost(int quantity) => ChipDrawer.Price * quantity;
+
+    public bool CanOrderChips(int quantity) =>
+        quantity > 0 && Upgrades.Has(UpgradeType.MicroSolderingStation) && Wallet.CanAfford(GetChipCost(quantity));
+
+    internal int OrderChips(BoardChip chip, int quantity)
+    {
+        if (!CanOrderChips(quantity))
+            throw new InvalidOperationException("That can't be ordered.");
+
+        var cost = GetChipCost(quantity);
+        Wallet.Spend(cost);
+        Chips.Order(chip, quantity);
+        return cost;
+    }
+
+    /// <returns>The money that came back.</returns>
+    internal int CancelOrderedChip(BoardChip chip)
+    {
+        Chips.CancelOrdered(chip);
+        Wallet.Earn(ChipDrawer.Price);
+        return ChipDrawer.Price;
+    }
+
     // --- Parts over the counter at Nilla's ---
 
     public int GetDealerPrice(PartKey part) =>
@@ -258,38 +331,8 @@ public class Workshop
 
     // --- Repairs ---
 
-    /// <summary>How many new parts fit on the tray at the bench.</summary>
-    public const int TraySize = 3;
-
-    private readonly List<PartKey> _tray = new();
-
-    /// <summary>New parts the player has fetched from the shelf. Only these can be put into a device.</summary>
-    public IReadOnlyList<PartKey> Tray => _tray;
-
     /// <summary>Old parts that have been swapped out. Nilla buys them.</summary>
     public int ScrapParts { get; internal set; }
-
-    public bool CanFetch(PartKey part) => _tray.Count < TraySize && Inventory.Has(part);
-
-    public void Fetch(PartKey part)
-    {
-        if (!CanFetch(part))
-            throw new InvalidOperationException("The tray is full, or there is no such part on the shelf.");
-
-        Inventory.Take(part);
-        _tray.Add(part);
-    }
-
-    /// <summary>Puts a part from the tray back on the shelf.</summary>
-    public void PutBack(PartKey part)
-    {
-        if (!_tray.Remove(part))
-            throw new InvalidOperationException("That part is not on the tray.");
-
-        Inventory.Add(part, 1);
-    }
-
-    internal void RestoreTray(IEnumerable<PartKey> parts) => _tray.AddRange(parts);
 
     internal int SellScrap()
     {
@@ -299,43 +342,66 @@ public class Workshop
         return price;
     }
 
-    public bool CanReplace(RepairJob job, ComponentType type) =>
-        !job.Device.GetComponent(type).IsReplaced
-        && _tray.Contains(PartKey.For(job.Device.Model, type));
+    private readonly List<OldBoard> _oldBoards = new();
 
-    public void ReplaceComponent(RepairJob job, ComponentType type)
+    /// <summary>Broken motherboards that were swapped out. They wait at the soldering station.</summary>
+    public IReadOnlyList<OldBoard> OldBoards => _oldBoards;
+
+    internal void AddOldBoard(OldBoard board) => _oldBoards.Add(board);
+
+    /// <summary>The old board works again, so it's as good as a new one.</summary>
+    internal void MoveToDrawer(OldBoard board)
+    {
+        _oldBoards.Remove(board);
+        Inventory.Add(PartKey.For(board.Model, ComponentType.Motherboard), 1);
+    }
+
+    /// <summary>Not every board is worth a chip. Nilla takes it with the other old parts.</summary>
+    public void Scrap(OldBoard board)
+    {
+        if (_oldBoards.Remove(board))
+            ScrapParts++;
+    }
+
+    /// <summary>Swaps the part for a new one from the shelf.</summary>
+    /// <returns>What happened to the old one.</returns>
+    public OldPart ReplaceComponent(RepairJob job, ComponentType type)
     {
         if (job.Device.GetComponent(type).IsReplaced)
             throw new InvalidOperationException($"{type} has already been replaced.");
 
-        if (!_tray.Remove(PartKey.For(job.Device.Model, type)))
-            throw new InvalidOperationException($"There is no new {type} on the tray.");
-
-        Replace(job, type);
-    }
-
-    /// <summary>Without going past the tray.</summary>
-    internal void ReplaceFromStock(RepairJob job, ComponentType type)
-    {
         Inventory.Take(PartKey.For(job.Device.Model, type));
-        Replace(job, type);
-    }
 
-    private void Replace(RepairJob job, ComponentType type)
-    {
         // Swapping a part that worked teaches nobody anything.
         if (job.Device.GetComponent(type).IsBroken)
-            _experience[type] = GetExperience(type) + 1;
+            LearnFrom(type);
         else
             job.WastedParts++;
 
+        var oldBoard = type == ComponentType.Motherboard ? new OldBoard(job.Device.Model, BoardRepair.GetBoard(job)) : null;
         job.Device.ReplaceComponent(type);
-        ScrapParts++;
+
+        // Nobody can mend a board that died at the station.
+        if (oldBoard is null || oldBoard.Board.IsRuined)
+        {
+            ScrapParts++;
+            return OldPart.Scrap;
+        }
+
+        _oldBoards.Add(oldBoard);
+        if (!oldBoard.Board.IsWorking)
+            return OldPart.Kept;
+
+        // There was nothing wrong with its chips. At most the contacts needed a brush.
+        MoveToDrawer(oldBoard);
+        return OldPart.Spare;
     }
 
     private readonly Dictionary<ComponentType, int> _experience = new();
 
-    /// <summary>How many broken parts of this kind the player has swapped.</summary>
+    internal void LearnFrom(ComponentType type) => _experience[type] = GetExperience(type) + 1;
+
+    /// <summary>How many broken parts of this kind the player has swapped, or mended at the soldering station.</summary>
     public int GetExperience(ComponentType type) => _experience.GetValueOrDefault(type);
 
     internal IReadOnlyDictionary<ComponentType, int> Experience => _experience;
@@ -409,6 +475,20 @@ public class Workshop
 
         Wallet.Spend(offer.Price);
         return AddOwnPhone(offer.Device, offer.Clue, offer.Price);
+    }
+
+    private readonly List<UsedAd> _boughtAds = new();
+
+    /// <summary>Paid for on the computer, and in the mailbox tomorrow.</summary>
+    public IReadOnlyList<UsedAd> BoughtAds => _boughtAds;
+
+    internal void AddBoughtAd(UsedAd ad) => _boughtAds.Add(ad);
+
+    internal List<UsedAd> TakeBoughtAds()
+    {
+        var arrived = _boughtAds.ToList();
+        _boughtAds.Clear();
+        return arrived;
     }
 
     internal OwnPhone AddOwnPhone(Device device, string clue, int boughtFor)
@@ -592,15 +672,64 @@ public class Workshop
 
     // --- Upgrades ---
 
+    /// <summary>The day it is in the shop, or 0 before the first one.</summary>
+    public int Today { get; internal set; }
+
+    /// <summary>Some things are only offered when the shop has been open for a while.</summary>
+    public bool IsUpgradeOut(Upgrade upgrade) => Today == 0 || Today >= upgrade.FirstDay;
+
     public bool CanBuy(UpgradeType type)
     {
         var upgrade = UpgradeCatalog.Get(type);
 
         return !Upgrades.Has(type)
+            && IsUpgradeOut(upgrade)
             && RentDebt == 0
             && (upgrade.Requires is not { } first || Upgrades.Has(first))
             && Reputation.Value >= upgrade.RequiredReputation
             && Wallet.CanAfford(upgrade.Cost);
+    }
+
+    // --- New models ---
+
+    private readonly HashSet<string> _knownModels = DeviceCatalog.All.Where(m => m.FirstDay == 1).Select(m => m.Id).ToHashSet();
+
+    internal IReadOnlySet<string> KnownModels => _knownModels;
+    internal void Learn(string modelId) => _knownModels.Add(modelId);
+
+    /// <summary>False until the model has been released and the shop has got its first parts.</summary>
+    public bool Knows(DeviceModel model) => _knownModels.Contains(model.Id);
+
+    /// <summary>
+    /// At most one new model a morning, and never one the shop has no tools for.
+    /// The first battery and port are included, so nobody has to be turned away the same day.
+    /// </summary>
+    internal DeviceModel? ReleaseNewModel(int dayNumber)
+    {
+        var model = DeviceCatalog.All
+            .Where(m => !Knows(m) && m.FirstDay <= dayNumber && RepairServices.CanRepair(m.Category, this))
+            .MinBy(m => m.FirstDay);
+        if (model is null)
+            return null;
+
+        Learn(model.Id);
+        Inventory.AddStarterParts(model);
+        return model;
+    }
+
+    // --- Apps on the player's phone ---
+
+    public bool CanInstall(OwnApp app) => !Apps.Has(app) && Wallet.CanAfford(AppShop.Get(app).Price);
+
+    /// <summary>Downloads an app. It is there at once, and stays.</summary>
+    public void Install(OwnApp app)
+    {
+        if (!CanInstall(app))
+            throw new InvalidOperationException($"{app} can't be downloaded.");
+
+        if (AppShop.Get(app).Price is > 0 and var price)
+            Wallet.Spend(price);
+        Apps.Add(app);
     }
 
     public void BuyUpgrade(UpgradeType type)
@@ -614,9 +743,19 @@ public class Workshop
         Upgrades.Add(type);
         Diary.Remember($"Bought: {upgrade.Name}.");
 
+        if (type == UpgradeType.MicroSolderingStation)
+            Chips.AddStarterChips();
         if (type == UpgradeType.TabletKit)
             Inventory.AddStarterParts(DeviceCatalog.PomeloSlate);
         if (type == UpgradeType.LaptopBench)
             Inventory.AddStarterParts(DeviceCatalog.LumoBook);
+        if (type == UpgradeType.ConsoleCorner)
+        {
+            foreach (var model in DeviceCatalog.All.Where(m => m.Category == DeviceCategory.Console && m.FirstDay == 1))
+            {
+                Learn(model.Id); // saves from before there were consoles
+                Inventory.AddStarterParts(model);
+            }
+        }
     }
 }

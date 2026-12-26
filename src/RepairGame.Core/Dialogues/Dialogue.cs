@@ -5,7 +5,8 @@ namespace RepairGame.Core.Dialogues;
 /// <summary>Where and when someone starts talking: at the counter, when the player meets them in town, or when they come for an errand.
 /// Special goes before everything else they have to say in town. LongTable is only said on that evening,
 /// Return when they get a forgotten phone back, and Call on the phone in the flat.
-/// Youth is an evening in the youth workshop, and YearEnd is only said on the last evening of the year.</summary>
+/// Youth is an evening in the youth workshop, and YearEnd is only said on the last evening of the year.
+/// Moment is for somebody at the door of the shop who has nothing to repair, and Story is only found by its id.</summary>
 public enum DialogueMoment
 {
     NewJob,
@@ -17,7 +18,9 @@ public enum DialogueMoment
     Return,
     Call,
     Youth,
-    YearEnd
+    YearEnd,
+    Moment,
+    Story
 }
 
 /// <param name="Id">Stable id, stored in saves. Never rename it once the game is out.</param>

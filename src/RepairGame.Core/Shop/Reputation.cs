@@ -22,8 +22,8 @@ public class Reputation
     public int Value { get; private set; }
     public double Stars => Value / 20.0;
 
-    public double ArrivalGapMultiplier => 1.5 - 0.6 * Value / Max;
-    public double PriceMultiplier => 0.9 + 0.4 * Value / Max;
+    public double ArrivalGapMultiplier => 1.5 - 0.5 * Value / Max;
+    public double PriceMultiplier => 0.9 + 0.3 * Value / Max;
 
     public Reputation(int startingValue = StartingValue)
     {

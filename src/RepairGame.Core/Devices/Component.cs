@@ -10,8 +10,17 @@ public class Component
     /// <summary>It doesn't work, whether it needs a new part or only a brush.</summary>
     public bool IsFaulty => IsBroken || IsCorroded;
 
+    /// <summary>What it needs besides a new part or a brush, or null. The part itself is fine, so the meter doesn't notice.</summary>
+    public FaultType? Need { get; internal set; }
+
+    /// <summary>Anything at all that keeps the device from working.</summary>
+    public bool HasFault => IsFaulty || IsDirty || Need is not null;
+
     public bool IsTested { get; private set; }
     public bool IsReplaced { get; private set; }
+
+    /// <summary>The same part as before, but with a new chip on it.</summary>
+    public bool IsMended { get; private set; }
 
     /// <summary>The meter has shown a number for it. What the number means is up to the player.</summary>
     public bool IsMeasured { get; internal set; }
@@ -30,9 +39,10 @@ public class Component
     /// <summary>Recreates a component from a save.</summary>
     internal static Component Restore(
         ComponentType type, bool isBroken, bool isDirty, bool isTested, bool isReplaced, bool isMeasured = false,
-        bool isCorroded = false, bool isCracked = false) =>
+        bool isCorroded = false, bool isCracked = false, bool isMended = false,
+        FaultType? need = null) =>
         new(type, isBroken, isDirty, isCorroded)
-            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked };
+            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked, IsMended = isMended, Need = need };
 
     public bool Test()
     {
@@ -57,6 +67,22 @@ public class Component
         IsTested = false;
         IsMeasured = false;
         IsReplaced = false;
+        IsMended = false;
+    }
+
+    /// <summary>A motherboard that works again after a visit to the soldering station.</summary>
+    internal void Mend()
+    {
+        IsBroken = false;
+        IsTested = true;
+        IsMended = true;
+    }
+
+    /// <summary>Doesn't work right now, because something on it is loose.</summary>
+    internal void TakeApart()
+    {
+        IsBroken = true;
+        IsMended = false;
     }
 
     public void Replace()
@@ -69,6 +95,11 @@ public class Component
         IsDirty = false;
         IsCorroded = false;
         IsTested = true;
+        IsMended = false;
         IsReplaced = true;
+
+        // A new stick doesn't know where its middle is. Paste has nothing to do with the fan itself.
+        if (Type == ComponentType.Stick)
+            Need = FaultType.OffCentre;
     }
 }

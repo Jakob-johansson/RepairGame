@@ -2,6 +2,14 @@ using System;
 using System.Collections.Generic;
 namespace RepairGame.Core.Devices;
 
+/// <summary>The spot on the chip below the fan of a console, while the fan is out.</summary>
+public enum PasteState
+{
+    Old,
+    Wiped,
+    Fresh
+}
+
 public class DeviceAssembly
 {
     private readonly HashSet<ComponentType> _disconnected = new();
@@ -18,6 +26,9 @@ public class DeviceAssembly
 
     /// <summary>The cover of a laptop lies in its place, but without its screws.</summary>
     public bool IsCoverOn { get; private set; }
+
+    /// <summary>Only means something while the fan is out. Not saved either: then it has dried again.</summary>
+    public PasteState Paste { get; internal set; }
 
     public bool IsFullyAssembled => _disconnected.Count == 0 && _removed.Count == 0;
 

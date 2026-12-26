@@ -4,19 +4,19 @@ using RepairGame.Core.Story;
 /// <summary>The storage room between the shop and the flat. Deliveries end up here, and so did a few other things.</summary>
 public partial class StorageView : RoomView
 {
-    private const float DoorX = 145f;
-    private const float ShelfX = 480f;
-    private const float BoxX = 600f;
-    private const float DeliveriesX = 760f;
-    private const float StairsX = 990f;
+    private const float DoorX = 52f;
+    private const float ShelfX = 184f;
+    private const float BoxX = 316f;
+    private const float DeliveriesX = 480f;
+    private const float StairsX = 624f;
     private const int MaxVisibleBoxes = 12;
 
     private StoragePanel _storagePanel = null!;
     private Node2D _boxLayer = null!;
     private int _shownBoxes = -1;
 
-    protected override float MinX => 120f;
-    protected override float MaxX => 1040f;
+    protected override float MinX => 44f;
+    protected override float MaxX => 644f;
 
     // Coming down from the apartment puts you at the stairs.
     protected override float StartX => Session.ArrivalPoint == GameSession.FromApartment ? StairsX : DoorX;
@@ -26,8 +26,12 @@ public partial class StorageView : RoomView
 
     protected override void BuildInteractions()
     {
-        _storagePanel = AddPanel(new StoragePanel { Position = new Vector2(440, 70) });
-        _storagePanel.Unpacked += message => Session.Message = message;
+        _storagePanel = AddPanel(new StoragePanel { Position = new Vector2(260, 84) });
+        _storagePanel.Unpacked += message =>
+        {
+            Session.Sounds.Play("box");
+            Session.Message = message;
+        };
 
         AddInteraction("Shop", DoorX, () => Session.ChangeScene(GameSession.ShopScene, GameSession.FromStorage));
         AddInteraction("Deliveries", DeliveriesX, () => _storagePanel.Open(Session.Workshop));
@@ -95,10 +99,10 @@ public partial class StorageView : RoomView
         AddChild(_boxLayer);
     }
 
-    // In front of what already stands on the top shelf.
+    // On top of the second rack.
     private void DrawForgottenBox()
     {
-        var box = new PixelCanvas { Position = new Vector2(558, 274) };
+        var box = new PixelCanvas { Position = new Vector2(274, 66) };
         AddChild(box);
         box.Wood(0, 0, 84, 38, "#7a4a4a").Rect(6, 18, 72, 2, "#3a241a");
         box.Box(28, 10, 28, 18, "#e8dcc8").Rect(33, 16, 18, 2, "#6e6559").Rect(33, 20, 12, 2, "#6e6559");
@@ -119,7 +123,7 @@ public partial class StorageView : RoomView
         {
             var column = i % 3;
             var row = i / 3;
-            var position = new Vector2(690 + column * 48, 466 - row * 36);
+            var position = new Vector2(408 + column * 48, 256 - row * 36);
 
             var box = new PixelCanvas { Position = position };
             box.Carton(0, 0, 46, 36);

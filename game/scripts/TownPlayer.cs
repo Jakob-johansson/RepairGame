@@ -8,7 +8,7 @@ public partial class TownPlayer : CharacterBody2D
 {
     private const float WalkSpeed = 170f;
 
-    private readonly CharacterSprite _sprite = new(CharacterArt.Player, inTown: true);
+    private readonly CharacterSprite _sprite = new(CharacterArt.Player, turns: true);
 
     public override void _Ready()
     {
@@ -22,6 +22,7 @@ public partial class TownPlayer : CharacterBody2D
             Position = new Vector2(0, -8)
         });
         AddChild(_sprite);
+        _sprite.Stepped += () => GameSession.Instance.Sounds.PlayStep(SeasonLook.Ground("stone"));
     }
 
     public void Walk(Vector2 direction, double delta)

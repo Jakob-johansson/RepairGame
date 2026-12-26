@@ -1,4 +1,4 @@
-"""Main Street, the market square and the park. One picture per time of day; the street things are pictures of their own."""
+"""Main Street and the market square. The lake is in lake.py. One picture per time of day; the street things are pictures of their own."""
 import math
 import random
 import sys
@@ -426,49 +426,6 @@ def market(evening, season="spring"):
     c.finish("market")
 
 
-def park(evening, season="spring"):
-    """The lake, seen from the path. 576x284 like a room: people stand at y = 220."""
-    c = Street(576, 284, evening, 27, season)
-    c.sky(120), c.skyline(118)
-    if evening:
-        c.oval(330, 100, 15, 15, "#ffe0a0", True)
-    c.leaves(60, 116, 90, 10), c.leaves(300, 117, 170, 8), c.leaves(520, 116, 90, 10)
-    top, low = ("#e08c84", "#5a4a86") if evening else ("#a8ccec", "#4a78b0")
-    if season == "winter":                                            # the ice
-        top, low = ("#d8a8b0", "#9088b4") if evening else ("#dce8f4", "#a0bcd8")
-    c.grad(0, 118, 576, 70, [top, mix(top, low, 0.5), low], True)
-    for _ in range(240):
-        y = 119 + int(c.rnd.random() ** 1.5 * 66)
-        k = 4 + (y - 118) // 5
-        c.r(c.rnd.randrange(576), y, c.rnd.randrange(k, k * 3), 1, c.rnd.choice(("#e8c8d0", "#b8a0c0", "#a898c0") if evening and season == "winter" else ("#f4f8fc", "#c4d6e8", "#b0c8e0") if season == "winter" else ("#f8c090", "#b87098", "#7a5a98") if evening else ("#d8ecfa", "#7aa8d8", "#5a8ac0")), True)
-    if evening:
-        for i in range(16):
-            c.r(330 - 12 + (i * 5) % 9, 122 + i * 4, 20 - (i * 3) % 11, 1, "#ffe0a8", True)
-    c.r(0, 186, 576, 24, "#46644e").r(0, 185, 576, 2, "#6a8a54")
-    c.paving(0, 206, 576, 78, "#a8949c", 26, 12)
-    for x in range(0, 576, 22):
-        c.leaves(x + c.rnd.randrange(8), 192, 14, 6, "#2a3c4a", "#40604c", "#6a8a50")
-    fallen(c, 0, 209, 576, 282, 200)
-    c.tree(36, 208, 58, 92), c.tree(545, 208, 60, 96), c.tree(440, 200, 26, 34)
-    for x in (120, 470):                                              # lamps
-        c.b(x - 3, 210, 8, 8, LINE).r(x - 1, 126, 4, 84, "#3a3a54").r(x - 1, 126, 1, 84, "#6a6a8a").b(x - 6, 108, 14, 18, "#3a3a54").r(x - 3, 111, 8, 12, "#ffdf98", True).b(x - 8, 104, 18, 5, "#3a3a54")
-        c.light(x, 116, 120, "#ffb060", 1.0 if evening else 0)
-    c.b(246, 184, 84, 7, WOOD).b(246, 193, 84, 7, WOOD).b(242, 202, 92, 6, "#b8784c")
-    for x in (250, 322):
-        c.b(x, 182, 5, 38, "#3a3a54")
-    c.b(166, 196, 13, 22, "#4a5a5a").b(164, 192, 17, 6, "#5a6c6c")
-    c.b(384, 178, 34, 26, WOOD).r(387, 181, 28, 20, "#e0d4d0").r(400, 204, 3, 16, LINE)       # a sign about the ducks
-    c.oval(396, 189, 5, 3, "#8a6a50").r(400, 186, 4, 3, "#3f6a58").r(390, 195, 22, 1, "#8a7f90").r(390, 198, 16, 1, "#8a7f90")
-    c.snow(247, 183, 82, 2).snow(385, 176, 32, 2)
-    for x, y in ((206, 148), (226, 156), (400, 142)):
-        c.oval(x, y, 5, 2.5, LINE).oval(x, y - 1, 4, 2, "#a88a78").r(x + 3, y - 5, 3, 3, "#3f6a58").dot(x + 6, y - 4, "#f0b050").r(x - 7, y + 3, 15, 1, "#e8d0d0", True)
-    for i in range(12):
-        c.line([(480 + i * 2, 186), (478 + i * 3, 164 + i % 4 * 3)], "#2a3c4a" if i % 2 else "#56784f")
-    if evening:
-        c.light(290, 215, 330, "#e0a0b0", 0.45)
-    c.finish("park")
-
-
 def things():
     """Stand-alone pictures. Their bottom centre is where they stand, just like the drawn ones."""
     def make(name, w, h, paint, light=None):
@@ -562,6 +519,59 @@ def things():
             c.r(x, 18 + (i % 2) * 2, 2, 2, ("#ffd890", "#ff8a78", "#90c8ff")[i % 3], True)
         c.b(14, 40, 9, 11, "#b8864c").b(27, 37, 5, 14, "#e8dcc8").r(29, 34, 1, 3, "#ffd890").b(37, 42, 12, 9, "#5a7a50").r(42, 42, 2, 9, "#e8c060").b(55, 40, 13, 11, "#a8343a").r(61, 40, 2, 11, "#e8dcc8")
 
+    def fountain(c):                                                   # on the ring in the middle of the square
+        stone, dark = "#9a90a8", "#6e6480"
+        c.oval(38, 47, 37, 5, (32, 26, 48))
+        c.oval(38, 38, 37, 11, LINE).oval(38, 37, 36, 10, stone).oval(38, 36, 31, 7, LINE).oval(38, 36, 30, 6, "#4a86c0")
+        c.r(2, 38, 72, 6, LINE).r(3, 38, 70, 5, dark).oval(38, 43, 35, 5, dark).oval(38, 36, 36, 10, stone).oval(38, 35, 31, 7, LINE).oval(38, 35, 30, 6, "#4a86c0")
+        for x in range(10, 68, 7):
+            c.r(x, 45 - abs(x - 38) // 12, 1, 3, "#544c66")
+        c.b(34, 16, 9, 20, stone).r(35, 17, 2, 18, "#b8b0c4")
+        c.oval(38, 16, 16, 4, LINE).oval(38, 15, 15, 3, stone).oval(38, 15, 11, 2, "#7ab8e4")
+        c.b(36, 6, 5, 9, stone).r(37, 7, 1, 7, "#b8b0c4")
+        for side in (-1, 1):                                           # water over the edge, and from the top
+            for i, (dx, y, h) in enumerate(((3, 4, 9), (13, 17, 16), (10, 18, 17))):
+                c.r(38 + side * dx, y, 1, h, "#cfeaf8", True)
+        c.r(37, 1, 3, 4, "#cfeaf8", True)
+        for x, y in ((22, 36), (52, 37), (30, 39), (46, 34), (16, 34), (60, 35)):
+            c.r(x, y, 4, 1, "#a8d8f0", True)
+
+    def town_clock(c):                                                 # the hands are drawn by the game
+        iron = "#2c4a48"
+        c.oval(18, 91, 13, 3, (32, 26, 48)).b(15, 30, 7, 56, iron).r(16, 31, 2, 54, "#567a74")
+        c.b(9, 84, 19, 6, iron).b(12, 78, 13, 7, iron).b(13, 44, 11, 4, iron)
+        c.oval(18, 18, 17, 17, LINE).oval(18, 18, 16, 16, "#d0a04c").oval(18, 18, 14, 14, LINE).oval(18, 18, 13, 13, "#f4ead0", True)
+        for x, y, w, h in ((18, 6, 1, 3), (18, 28, 1, 3), (6, 18, 3, 1), (28, 18, 3, 1)):
+            c.r(x, y, w, h, "#5a3f38")
+
+    def radio_mast(c):
+        steel, light = "#8a8498", "#b8b2c4"
+        for y in range(8, 52):                                         # two legs that lean towards each other
+            half = 2 + (y - 8) * 7 // 44
+            c.r(12 - half, y, 1, 1, light).r(12 + half, y, 1, 1, steel)
+        for i, y in enumerate(range(12, 50, 6)):
+            half, below = 2 + (y - 8) * 7 // 44, 2 + (y - 2) * 7 // 44
+            c.r(12 - half, y, half * 2 + 1, 1, steel)
+            c.line([(12 - half, y), (12 + min(below, 9), min(51, y + 6))] if i % 2 else [(12 + half, y), (12 - min(below, 9), min(51, y + 6))], steel)
+        c.r(12, 1, 1, 9, light).r(9, 4, 7, 1, light).r(12, 0, 1, 2, "#ff6a5a", True)
+
+    def rowboat(c):                                                    # on the lake, with the jetty behind it
+        c.r(0, 6, 11, 24, LINE)
+        for i, y in enumerate(range(7, 30, 4)):
+            c.r(1, y, 9, 3, "#8a5638" if i % 2 else "#a86c46")
+        c.oval(33, 18, 22, 3, "#3f6ea6")
+        for row, (left, width) in enumerate(((11, 44), (12, 42), (13, 40), (14, 38), (16, 34), (18, 30), (21, 24))):
+            c.r(left, 9 + row, width, 1, LINE).r(left + 1, 9 + row, width - 2, 1, ("#7a2c34", "#d0483e", "#d0483e", "#e8dcc8", "#c03c38", "#a8343a", LINE)[row])
+        c.r(22, 7, 6, 2, "#a86c46").r(38, 7, 6, 2, "#a86c46").line([(26, 8), (47, 2)], "#c89868").b(46, 0, 6, 4, "#c89868").line([(8, 9), (13, 10)], "#e8dcc8")
+
+    def radio_sign(is_on):                                             # above the door of the bar
+        def paint(c):
+            c.b(0, 0, 37, 12, "#3a2030" if is_on else "#34344e").text(4, 3, "RADIO", "#ff8a78" if is_on else "#6e6480", 1, is_on)
+            c.r(30, 4, 4, 4, "#ff5a4a" if is_on else "#54506a", is_on)
+        return paint
+
+    make("radio_sign_on", 37, 12, radio_sign(True)), make("radio_sign_off", 37, 12, radio_sign(False))
+    make("fountain", 76, 53, fountain), make("town_clock", 37, 95, town_clock), make("radio_mast", 25, 52, radio_mast), make("rowboat", 57, 30, rowboat)
     make("christmas_stall", 84, 77, christmas_stall)
     make("christmas_tree", 80, 129, christmas_tree)
     make("bus_stop", 96, 65, bus_stop)
@@ -570,9 +580,9 @@ def things():
     make("your_stall", 84, 77, stall("#3c5488")), make("empty_stall", 84, 77, stall("#7a7488")), make("flea_table", 66, 43, flea_table)
 
 
-JOBS = [(main_street, e, s) for e in (False, True) for s in range(4)] + [(fixitfast, e, o) for e in (False, True) for o in (False, True)] + [(market, False), (market, True), (park, False), (park, True), (things,)]
+JOBS = [(main_street, e, s) for e in (False, True) for s in range(4)] + [(fixitfast, e, o) for e in (False, True) for o in (False, True)] + [(market, False), (market, True), (things,)]
 for name in ("summer", "autumn", "winter"):
-    JOBS += [(main_street, e, s, name) for e in (False, True) for s in range(4)] + [(place, e, name) for place in (market, park) for e in (False, True)]
+    JOBS += [(main_street, e, s, name) for e in (False, True) for s in range(4)] + [(market, e, name) for e in (False, True)]
 JOBS += [(fixitfast, e, True, "winter") for e in (False, True)]
 
 

@@ -45,6 +45,8 @@ public partial class WorkDay
     public WorkDay(SavedDay save, int dayNumber, Workshop workshop, RepairJobGenerator generator, Random random)
     {
         DayNumber = dayNumber;
+        workshop.Today = dayNumber;
+        Event = TownDays.On(dayNumber, workshop);
         _workshop = workshop;
         _generator = generator;
         _random = random;

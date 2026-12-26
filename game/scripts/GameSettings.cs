@@ -17,15 +17,11 @@ public static class GameSettings
 
     public static bool IsFullscreen { get; private set; }
 
-    /// <summary>Devices are repaired by hand. Otherwise the old way, one click for each step.</summary>
-    public static bool IsHandsOn { get; private set; } = true;
-
     public static void Load()
     {
         if (File.Load(Path) == Error.Ok)
         {
             Volume = Mathf.Clamp(File.GetValue(Section, "volume", Volume).AsInt32(), 0, MaxVolume);
-            IsHandsOn = File.GetValue(Section, "hands_on", true).AsBool();
             IsMuted = File.GetValue(Section, "muted", false).AsBool();
             IsFullscreen = File.GetValue(Section, "fullscreen", false).AsBool();
         }
@@ -33,12 +29,6 @@ public static class GameSettings
         ApplySound();
         if (IsFullscreen)
             ApplyWindow();
-    }
-
-    public static void SetHandsOn(bool isHandsOn)
-    {
-        IsHandsOn = isHandsOn;
-        Save("hands_on", isHandsOn);
     }
 
     public static void SetVolume(int volume)

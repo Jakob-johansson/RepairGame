@@ -12,6 +12,7 @@ public partial class NoticeStack : CanvasLayer
     private const float Width = 240f;
     private const float Right = 1136f;
     private const float Top = 88f;
+    private const float Bottom = 624f;
     private const float Gap = 6f;
     private const float FadeSeconds = 0.35f;
     private const int MaxNotices = 3;
@@ -32,6 +33,9 @@ public partial class NoticeStack : CanvasLayer
 
     private readonly List<Notice> _notices = new();
     private Vector2 _pointer;
+
+    /// <summary>At the computer: only the newest one is shown, in the corner below the page.</summary>
+    public bool IsAtBottom { get; set; }
 
     private static GameSession Session => GameSession.Instance;
 
@@ -61,8 +65,8 @@ public partial class NoticeStack : CanvasLayer
         notice.Label.Modulate = color ?? Colors.White;
         notice.SecondsLeft = 4f + text.Length * 0.06f;
 
-        // Too many at once: the oldest one starts to fade.
-        Fade(_notices.Skip(MaxNotices));
+        // Too many at once: the oldest one starts to fade. The computer shows one, and all of them are in the phone.
+        Fade(IsAtBottom ? _notices.Skip(1).Where(n => !n.IsHint) : _notices.Skip(MaxNotices));
     }
 
     /// <summary>The hint isn't true anymore.</summary>
@@ -90,6 +94,7 @@ public partial class NoticeStack : CanvasLayer
         if (!Visible || Session.IsTransitioning)
             return;
 
+        var openPanels = UiFactory.FindOpenPanels(this).ToList();
         var y = Top;
         foreach (var notice in _notices.ToList())
         {
@@ -104,7 +109,20 @@ public partial class NoticeStack : CanvasLayer
             // The height follows from how the text wraps, which isn't known until it has been drawn once.
             var panel = notice.Panel;
             panel.Size = new Vector2(Width, 0);
-            var target = new Vector2(Right - Width, y);
+            var target = new Vector2(Right - Width, IsAtBottom ? Bottom - panel.Size.Y : y);
+
+            // In the way of what the player is reading: it waits, and slides in when there is room again.
+            panel.Visible = IsAtBottom
+                ? notice == _notices[0] && !notice.IsHint
+                : !openPanels.Any(p => p.Intersects(new Rect2(target, panel.Size)));
+            if (!panel.Visible)
+            {
+                notice.Shown = 0;
+                if (notice.SecondsLeft > FadeSeconds)
+                    notice.SecondsLeft += (float)delta;
+                continue;
+            }
+
             var isNew = notice.Shown == 0;
             notice.Shown += (float)delta;
             panel.Position = isNew
@@ -135,7 +153,7 @@ public partial class NoticeStack : CanvasLayer
         GetViewport().SetInputAsHandled();
     }
 
-    private bool IsUnderMouse(Notice notice) => notice.Panel.GetGlobalRect().HasPoint(_pointer);
+    private bool IsUnderMouse(Notice notice) => notice.Panel.Visible && notice.Panel.GetGlobalRect().HasPoint(_pointer);
 
     private bool IsSomethingBehind => GetViewport().GuiGetHoveredControl() is BaseButton { Disabled: false } or PixelHitArea;
 

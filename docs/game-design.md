@@ -53,7 +53,7 @@ A cross-section of the shop, like a dollhouse. The player walks left and right b
 - **Parts shelf** – see what is in stock
 - **Computer** – order parts
 - **Workbench** – opens the repair bench scene
-- **Storage room** at the back – its own scene where deliveries are unpacked onto the shelf
+- **Storage room** at the back – its own scene where deliveries are unpacked onto the shelf, one model at a time or all at once
 - HUD at the top: clock, day, cash and reputation
 
 Side view was chosen over top-down because movement is simpler (left/right), fewer sprite directions are needed, and the shop can grow sideways with new rooms. Only the town is seen from above.
@@ -65,20 +65,15 @@ Side view was chosen over top-down because movement is simpler (left/right), few
 Its own scene, entered with **E** at the bench and left with **Esc**.
 
 - A list of every device in the shop (the quick fix at the counter and the repair shelf), with pickup times
-- The selected device lies on a repair mat and is taken apart step by step
+- The selected device lies on a big repair mat, with the tools and the parts around it
 - The shelves are to the left of the bench, in the same scene: **A** slides there and **D** slides back. They show every device with its name, pickup day and progress, and the spare parts of each model
-- New parts must be fetched from the shelf onto a tray (room for three) before they can be put in. Old parts end up in a box that Nilla buys
-- Tested parts are tagged OK, BAD or NEW
 - A customer ticket shows the complaint, what is known about each component and how many spare parts are in stock
-- Pick a tool (buttons or keys 1–8) and click the case or a component
-- Tools: heat gun, pry tool, screwdriver, spudger, tweezers, multimeter, glue, brush
+- Tools (keys 1-6): heat gun, pry tool, screwdriver, multimeter, glue, brush
 
-**A battery replacement:** heat → pry open → unscrew shield → disconnect battery → remove → fetch a new one from the shelf → install it → connect → screw shield on → seal.
+Every step is a movement:
 
-**By hand (prototype, switch with H on the bench):** the same devices, but every step is a movement, and there are fewer of them.
-
-- Hold the heat gun and follow the edge until it glows, run the pick along it, and hold the screwdriver on each screw
-- Drag parts out of the phone and new ones in from a drawer above the mat. Cables come along with the part
+- Hold the heat gun and follow the edge until it glows, run the pick along all four sides, and hold the screwdriver on each screw
+- Drag parts out of the device and new ones in from a drawer above the mat. Cables come along with the part. Old parts end up in a box that Nilla buys
 - Then it goes together again: the shield with its four screws, a line of glue around the edge, and the screen dragged on top. Then it either starts or it doesn't
 - The meter shows a number, and Dad's journal says what is normal. After three repairs of the same kind, or with the Smart meter upgrade, the answer is given directly
 - A dropped device has visible cracks in the glass, on phones, tablets and laptops. Other screen faults have to be measured
@@ -90,7 +85,8 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 - Slow: a full storage (empty the trash, remove a forgotten game) or an app that is stuck
 - Strange ads: the ad tells who sent it, and the app from the same maker has to go
 - Can't read anything: the text size or the brightness is wrong
-- Handing it back too early lowers the price. Deleting the photos or an app they use costs reputation
+- Handing it back too early lowers the price. Removing an app they use costs reputation
+- The photos are never deleted. The player can offer to move them to a USB stick: it frees a lot of space but takes 15 minutes
 - After three problems of the same kind, or with the app scanner upgrade, suspicious apps are marked
 
 **A quick fix:** brush the lint out of the charging port. No need to open the device.
@@ -101,12 +97,11 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 |---|---|
 | Wrong tool, wrong order, cold adhesive | Message only |
 | Disconnecting a part while the battery is still connected | 30% chance to fry the motherboard |
-| Prying with the metal screwdriver | 50% chance to crack the screen |
 
 ## Core loop (today)
 
 1. A customer arrives at the counter with a problem
-2. Quick fixes are done while the customer waits; real repairs are dropped off with a promised pickup time
+2. Quick fixes are done while the customer waits; real repairs are dropped off with a promised pickup time. Pickups on a later day are ten minutes apart, from 10:00 to 11:00, so everybody doesn't come at once
 3. Diagnose dropped-off devices at the bench
 4. Check the shelf for the right part, or order it at the computer for the next day
 5. Unpack deliveries in the storage room
@@ -124,17 +119,67 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 | Screen | Day 3, or 35 reputation |
 | Camera | 45 reputation |
 | Motherboard | The **Micro-soldering station** upgrade (6 000 kr, needs 50 reputation) |
-| Tablets (Pomelo Slate) | The **Tablet kit** upgrade (4 500 kr, needs 50 reputation) |
-| Laptops (Lumo Book), with keyboard and fan | The **Laptop bench** upgrade (9 000 kr, needs 60 reputation) |
+| Tablets | The **Tablet kit** upgrade (4 500 kr, needs 50 reputation) |
+| Laptops, with keyboard and fan | The **Laptop bench** upgrade (9 000 kr, needs 60 reputation) |
+| Game consoles, with stick, slot, disc drive, fan and power supply | The **Console corner** upgrade (6 500 kr, needs 52 reputation) |
+
+There are nineteen models. Seven are there from day 1, and twelve are released during the first month, at most one a day.
+A new model is in the morning news, and its first battery and port are included. Tablets, laptops and consoles wait until the shop has the tools for them.
+
+| | Budget | Mid | Flagship |
+|---|---|---|---|
+| Phones | Qelvo 3, Pomelo Mini (day 5) | Pomelo X, Lumo Kite (day 9) | Qelvo 4 Pro, Pomelo Royal (day 15) |
+| Tablets | Qelvo Tile (day 12) | Pomelo Slate, Pomelo Petal (day 28) | Lumo Sketch (day 20) |
+| Laptops | Qelvo Brick (day 17) | Lumo Book, Lumo Quill (day 32) | Pomelo Leaf (day 24) |
+| Handheld consoles | Qelvo Pip | | Lumo Dash (day 22) |
+| TV consoles | Qelvo Block (day 16) | Pomelo Hearth | Lumo Crest (day 30) |
+
+**Consoles** have faults of their own, and not all of them need a new part:
+
+| Fault | How it's fixed |
+|---|---|
+| Crumbs in the game slot, dust in the vents | The brush, without opening it |
+| The stick has lost its middle | Drag it until the dot stays in the ring. A worn stick never does, and needs a new one |
+| A disc is stuck | Pull it out with the pick, slowly |
+| Too hot, but every number is fine | The paste below the fan has dried: wipe it off, press out a drop as big as a pea, and put the fan back |
+
+Every console can be tested on the bench with a small game, *Cat Fish*. TV consoles use Dad's old TV for it.
+
+**Apps for the player's phone** are downloaded from the AppShop:
+
+| App | Price | What it does |
+|---|---|---|
+| Scanner | 99 kr | Finds cheap ads on Rummage, also ones posted during the day. It only knows prices, so a scam can look like a bargain |
+| Stockr | 49 kr | Every part that has run out, with a button to order it |
+| TownMap | Free | Where people the player has met are, and opening hours |
+| CatCam | 19 kr | What Golfen and Balder are doing |
 
 The **Booking page** upgrade (1 200 kr, 35 reputation) brings one or two requests every morning, for one of the next two days.
 At most three a day can be accepted, and they pay 10% more. Saying no is free.
 
-**Accessories** are ordered at the computer and hang on the hooks the next morning. The hint follows from the repair:
+**Soldering** is what the micro-soldering station is for. A broken motherboard has one bad chip out of four
+(power, charging, memory, sound). Take the board out, drag it to the station, and find the chip that shows less than what is printed next to it.
+Melt its six legs loose, lift it off, and solder a new one in its place. Let go of the iron when the solder shines: too short does nothing.
+The thick leg takes longer, and the dot on the new chip has to be by the white mark. **A board can take two mistakes, and the third one kills it.**
+Then only a new board helps. The mistakes are: holding on until it smokes, soldering while the board glows (it needs a few seconds of rest),
+tearing off a chip that is still stuck, and soldering a chip on the wrong way around. The window grows a little with every board that is mended. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
+Two of each chip are included. More are ordered on the Chips page and arrive the next morning. Swapping the whole board still works.
+A broken board that was swapped out isn't thrown away: it waits at the station, and when it's mended it's a spare part in the drawer. That can be done
+any evening, also with nothing on the bench. Every model has a board of its own, with the same shape and colour as the one in the device.
+
+**Used devices** can be bought in three places: from Sune, at the flea market, and from ads on the computer (**Rummage**, from day 3, four new ads every
+morning). Honest sellers write what's wrong. About one ad in three is a scam: an empty box, a printed picture, a plastic shop dummy, a copy, or nothing at all.
+The list only shows the title and the price, but the ad itself always has the words that give it away, and the price never does. What was bought comes in the
+mail the next morning, and after a scam the page quotes what the ad did say.
+
+**Accessories** are ordered at the computer and stand on the shelf behind the counter the next morning, where the stock can be seen. The hint follows from the repair:
 
 | Repair | Suggest | Costs | Sells for |
 |---|---|---|---|
 | Battery | Power bank | 110 kr | 249 kr |
+| Laptop: screen, keyboard, fan or board | Laptop sleeve | 75 kr | 199 kr |
+| Laptop: help with apps | Mouse | 60 kr | 149 kr |
+| TV console | Controller | 95 kr | 229 kr |
 | Screen, or a phone from the window | Screen guard | 25 kr | 79 kr |
 | Charging port | Cable | 35 kr | 99 kr |
 | Everything else | Case | 45 kr | 129 kr |
@@ -156,14 +201,35 @@ The shop itself grows in three steps, and each one changes how it looks inside a
 | Upgrade | Cost | Needs | Gives |
 |---|---|---|---|
 | Renovation | 8 000 kr | 60 reputation | New walls and floor, customers pay 10% more |
-| The shop next door | 20 000 kr | 70 reputation, Renovation | A display case for 2 more phones, 10% more customers. Rent +1 000 kr |
+| The shop next door | 20 000 kr | 70 reputation, Renovation | A display case for 2 more phones, 5% more customers. Rent +1 000 kr |
 | Grand reopening | 40 000 kr | 75 reputation, The shop next door | The final look and a new sign, customers pay 10% more and wait 20% longer. Rent +2 000 kr |
 
 A **market stall** (8 000 kr, 60 reputation) has room for 3 more phones and brings more buyers. Rent +400 kr.
 
 The **youth workshop** is the long goal once the shop is finished. It earns nothing: a room behind the shop (30 000 kr, needs the Renovation),
 tools (50 000 kr) and open doors (70 000 kr), all at 60 reputation. After that it's open on Wednesday evenings, and gives 2 reputation each time.
-In a simulation an ordinary player has it around day 30, and a slow one a week or two later.
+In a simulation somebody who also works evenings has it on day 43, the first day it's for sale, and somebody who never does around day 55.
+
+**Upgrades are offered over time**, on top of what they cost. The builders show what comes within a week, and the paper says when it's out:
+
+| Day | New at the builders |
+|---|---|
+| 1 | Waiting chairs, sign, smart meter |
+| 4-7 | Booking page, app scanner, tablet kit, bulk supplier |
+| 9-17 | Soldering station (9), console corner (12), market stall (13), laptop bench (15), renovation (17) |
+| 23-32 | The shop next door (23), youth workshop 1 (29), grand reopening (32) |
+| 36-50 | Youth workshop 2 (36) and 3 (43), a second bench (50) |
+
+The **second bench** (25 000 kr, needs the youth workshop) is for Linnea. On weekdays she does up to two simple phone repairs before the shop opens,
+if the parts are in the drawer, for 120 kr each.
+
+**The jar on the notice board** is what the money is for when the shop is finished. One thing for the whole town at a time, from day 20
+(15 000 to 180 000 kr). The neighbours put in 1% every night, so it gets there in the end even without the player. When it's full it is built during the night,
+stays in the street for good, and gives 6 reputation. In a simulation the last one is ready around day 60 with evening work, and around day 90 to 100 without.
+
+**Days in town:** about twice a week from day 11 something happens (photo day at the school, a power cut, a big match...). The paper says what,
+and it changes who comes in and what is broken. `TownDays` has them all. They follow from the day number, never come twice in a year,
+and a day that needs tools the shop doesn't have is an ordinary day. They never punish anybody.
 
 **The year** is 56 days, four seasons of two weeks. The story of the first year has an end on the last evening, and the game goes on after it.
 About three repairs in ten belong to the season:
@@ -221,10 +287,10 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Errands on the notice board: find a phone for Lisa, Mehmet, Kevin or Agneta
 - [x] Sound effects (M turns them off)
 - [x] Portraits, softer light in the rooms and a first polish of the bench art
-- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. It is the only look now
+- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. The player, and everybody from the side and the back, come from my references in `tools/modern_art/reference/`. The fronts of the townspeople are read from `people-1` and `people-2` in `concept-art/`. `shop`, `cafe` and `lake` there are only inspiration. It is the only look now
 - [x] The cafe (from day 3): Emelie, and a thermos of coffee that makes customers more patient
 - [x] Ralf's bar (from day 5, evenings) with a pub quiz on Fridays
-- [x] The park (from day 2) with a bench by the water, and Biscuit the cat who moves in after three visits
+- [x] The park (from day 2) by the lake, in all four seasons, with a bench by the water, somebody out with a dog, and the cats Golfen and Balder, who each move in after three visits
 - [x] A walk where both legs and arms take turns, in step with how fast people move
 - [x] New tools on the bench, and every phone model looks different, both outside and inside
 - [x] Rain now and then: fewer customers, but more patient ones
@@ -235,6 +301,11 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] FixItFast opens on day 10: customers compare prices, some come to have a bad repair fixed, and Viggo has a story of his own
 - [x] A title screen (continue, new game, settings, quit) and a menu behind Esc that pauses the game
 - [x] The game saves when the player goes to bed, and only then. Leaving in the middle of a day asks first, because that day is lost
+- [x] Room for four games, with name, day and money on the title screen
+- [x] A character creator: name, gender, hair, clothes, hat and height. The mirror in the flat changes the look later
+- [x] Soldering: broken motherboards are saved with a new chip at the soldering station
+- [x] Footsteps for wood, stone, grass and snow, and new sounds for doors, money, the brush, boxes, pages and buttons
+- [x] The guides for heat, prying and glue are drawn along the edge of the device, and the brush is thin enough for a port
 - [x] Habits for the townspeople: Agneta, Lisa, Mehmet, Kevin and Ralf are in different places every morning and evening of the week, and stay in when it rains
 - [x] Evening work: the bench works after closing time, and the day report waits at the bed
 - [x] The parts in stock for the customer's model are shown while they say what's wrong
@@ -243,11 +314,14 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Repairs can be promised up to six days ahead
 - [x] Notes behind N: parts to order (all bought with one click at the computer) and free text
 - [x] Goals, hints and news as notices in the top right corner that fade away, and the player's own phone behind Tab with a to do list and old messages
-- [x] Shelves next to the bench, a tray for new parts, a box for old ones, and tags for new and broken parts
+- [x] Shelves next to the bench, a box for old parts, and tags for new and broken parts
+- [x] Rooms drawn from the front in people's scale, with the player behind the counter
+- [x] Swapped motherboards are kept and can be soldered later, on a board that looks like the one in the device
+- [x] Ads for used devices on the computer, where careful reading keeps the money safe
 - [x] Furniture for the flat, bought at the computer upstairs
 - [x] A side story, and a weekly event at home that reacts to what has happened (see `story-spoilers.md`)
 - [x] Four seasons with their own faults, looks and weather, in both looks
-- [x] What happens in front of the player is said at the bottom of the screen without a box. Only news becomes a notice
+- [x] What happens in front of the player is said at the bottom of the screen without a box. Only news becomes a notice. Neither is ever in the way of an open panel: they wait, or move beside it
 - [x] "Your order" on the parts website: take things out of tomorrow's delivery and get the money back (a bulk order that gets small loses its discount)
 - [x] Moisture as a fault: green contacts that need a brush
 - [x] Customers with a theory of their own ("I think it's the battery"). They are right about half of the time
@@ -258,7 +332,22 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] A shelf in the flat for things that can't be bought
 - [x] Small surprises outside the door from people who like the player
 - [x] The youth workshop, as the long goal
+- [x] Upgrades that come later, and a second bench where Linnea helps
+- [x] Things the whole town saves for, that stay in the street
+- [x] Days when something happens in town
+- [x] Everyday customers with stories of their own, all the way into the second year
+- [x] People who come by the shop just to say something
+- [x] A third chapter of the story (see `story-spoilers.md`)
 - [x] A Christmas market, and an end to the first year (see `story-spoilers.md`)
+- [x] A shelf behind the counter that shows the extras that are left
+- [x] A day report with a receipt, what happened in the shop, and what to remember for tomorrow
+- [x] A paper with the news on mornings when something has happened
+- [x] An app shop in the phone, with a market scanner and three more apps
+- [x] Nine more models: three phones, three tablets and three laptops
+- [x] Game consoles: two handhelds and three for the TV, with faults of their own and a small game to test them with
+- [x] Harder soldering, where a board can die
+- [x] The stock list at the shelf is a table, with one tab for each kind of device and one for the player's own
+- [x] Parts for one kind of device at a time on the parts website and in the notes
 - [ ] Repairs by hand, with diagnosis that gets easier over time. Playable next to the old way, to be compared
 - [x] Help with apps on phones, tablets and laptops. Ideas for later: a battery drained by an app, and photos in the wrong folder
 - [x] Online bookings: customers book a time and say what's wrong, so parts can be ordered in advance
@@ -311,7 +400,7 @@ The first place outside the shop. The street is done, and the café, market hall
 
 - **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell (done)
 - **Online bookings:** (done, as the **Booking page** upgrade) customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
-- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`)
+- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`, and people who are only out and about, see `Passersby.cs`)
 - **Dad's story** chapter by chapter (chapter 2 has its first big event, see `docs/story-spoilers.md`)
 - **FixItFast** and the competition chapter (first part done: the shop, the prices and Viggo)
 - **Staff**
@@ -505,22 +594,28 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 ## Decisions
 
+- **There is always something left to look forward to.** Everything could be bought within three weeks, and after day 56 nothing was new. Upgrades now come out over 50 days, and stories and goals last until about day 100.
+- **The town is the late goal.** Bigger prices on the shop would only have made the same thing slower. What the jar pays for can be seen by everybody, and the player isn't alone in paying for it.
 - **A year is 56 days.** Long enough for four seasons, short enough to finish. The story of the first year ends there, and the player can keep going.
 - **Seasons change the work, not only the picture.** Each one has its own faults, otherwise they would only be paint.
 - **The late money goes to somebody else.** With every upgrade bought there was nothing to save for. The youth workshop costs more than all the rest and gives nothing back but evenings.
 - **Good work is a reward, never a demand.** A flawless repair can give a little extra. An ordinary one is still a good repair.
-- **Sleeping is the only save.** A day is played from morning to bed, so its choices count. A new game doesn't replace the old one until its first night.
+- **Gender never changes how the game plays.** It decides the build of the figure, and whether people say son, daughter or kid. All clothes and hair are for everybody.
+- **Sleeping is the only save.** A day is played from morning to bed, so its choices count. A new game gets a place of its own, and its first morning is saved at once so the new character isn't lost.
 - **Many faces, few stories.** Twenty everyday customers take turns, and nobody comes back until eight others have been in, or while the shop still has their device. Only a few of them have a life in town.
-- **New parts are fetched by hand.** A part used to be swapped automatically if it was in stock, and it was hard to tell the new one from the old. Now nothing new goes into a device unless the player has brought it, and a part that tested fine is never replaced by accident.
+- **New parts are fetched by hand.** A part used to be swapped automatically if it was in stock, and it was hard to tell the new one from the old. Now the player drags the new part from the drawer. The tray that came in between was one step too many.
 - **Evenings are free time at the bench.** The clock stands still after closing, so working late costs nothing and is never required.
 - **A day off costs trust, not money.** Everybody who was promised that day comes on the next open day instead, for -1 reputation each. Planned in advance it costs nothing.
 - **Waiting is worth a discount.** Two days are free, after that the price drops 5% per extra day, so a long queue is a choice with a price.
 - **Parts today cost more.** Nilla sells parts over the counter for 25% more than the computer. Planning ahead stays the cheap way, but a forgotten battery is no longer a lost day.
 - **FixItFast is a rival, not a villain.** The chain is cheaper and faster, the player is better. Viggo is a nice person with a bad job, and he isn't tied to Dad's secret.
-- **Growing takes weeks, not days.** A simulation of 100 games showed that even a slow player owned every upgrade by day 10, and then had nothing to save for. Upgrades cost more, rent grows with the shop, and a well-known shop gains reputation more slowly. A normal player now gets the last upgrade around day 19, a slow one around day 33.
+- **Growing takes weeks, not days.** A simulation of 100 games showed that even a slow player owned every upgrade by day 10, and then had nothing to save for. Upgrades cost more, rent grows with the shop, and a well-known shop gains reputation more slowly. A normal player now gets the last upgrade around day 21, and one who never works evenings around day 31.
+- **A famous shop isn't a money machine.** Everything grew at the same time: more customers, and 57% more paid by each of them. A perfect reputation now pays 20% more instead of 30%, the sign and the shop next door bring half as many extra customers, and a motherboard costs 1 299 kr instead of 1 599. Fewer evening repairs, and fewer people turned away. Rent three times as high was tried too, and hardly made a difference.
 - **Fewer customers are lost.** The queue used to grow faster than anybody could work, and ten or more gave up every day. High reputation now brings fewer extra customers, and one that gives up costs 3 reputation instead of 4.
 - **Furniture earns nothing.** Everything else in the game is an investment. This is only for the player.
 - **Rent is a nudge, not a threat.** It gives the week a goal. Missing it blocks upgrades but never ends the game.
+- **One way to repair.** The clicking way and the tray are gone. Doing the work by hand is what makes a repair feel like a repair, and two ways had to be explained and tested twice.
+- **A scam can always be read.** Losing money to pure luck would only be annoying. The sign is in the text every time, there is always an honest ad, and a test checks both.
 - **The hand-drawn originals are kept.** They live untouched in `docs/original-art/sprites`, and the pictures from the game's first look are in `docs/original-art/first-look`.
 - **One look.** The first, brown look was removed. Two looks meant that everything had to be drawn and tested twice.
 - **Sune gives clues, not facts.** He says what he has noticed, some clues fit more than one fault, and friends get a second clue. He takes any phone back for half the price, so a bad buy hurts but never blocks.
