@@ -14,6 +14,7 @@ public partial class CustomerNpc : Node2D
     private ColorRect _patienceBar = null!;
     private ColorRect _patienceFill = null!;
     private SpeechBubble _bubble = null!;
+    private Label _nameLabel = null!;
     private Vector2 _target;
     private Facing _rest;
     private bool _isLeaving;
@@ -37,16 +38,16 @@ public partial class CustomerNpc : Node2D
         _patienceFill = CreateRect(Vector2.Zero, new Vector2(BarWidth, 6), Colors.Green);
         _patienceBar.AddChild(_patienceFill);
 
-        var nameLabel = new Label
+        _nameLabel = new Label
         {
             Text = CustomerName,
             Position = new Vector2(-100, -40),
             Size = new Vector2(200, 20),
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        nameLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(12));
-        UiFactory.AddOutline(nameLabel);
-        above.AddChild(nameLabel);
+        _nameLabel.AddThemeFontSizeOverride("font_size", UiFactory.ToPixelFontSize(12));
+        UiFactory.AddOutline(_nameLabel);
+        above.AddChild(_nameLabel);
 
         _bubble = new SpeechBubble { Position = new Vector2(0, -36) };
         if (Wish is { } wish)
@@ -86,6 +87,9 @@ public partial class CustomerNpc : Node2D
         _patienceFill.Size = new Vector2(BarWidth * ratio, 6);
         _patienceFill.Color = Colors.Red.Lerp(Colors.Green, ratio);
     }
+
+    /// <summary>In a crowd the names would be written on top of each other.</summary>
+    public void ShowName(bool isShown) => _nameLabel.Visible = isShown;
 
     public void HidePatience() => _patienceBar.Visible = false;
 

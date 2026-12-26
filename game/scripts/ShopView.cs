@@ -25,6 +25,7 @@ public partial class ShopView : Node2D
     private const float TableX = 300f;
 
     private static readonly Vector2 FirstInQueue = new(226, FloorY);
+    private const float LastInQueueX = 30f;
     private static readonly Vector2 AtCounter = new(298, 336);
 
     /// <summary>Right of the counter, where the player can get to them without coming out from behind it.</summary>
@@ -433,6 +434,9 @@ public partial class ShopView : Node2D
         _phoneHelp.Closed += ClosePhoneHelp;
         _hud.AddChild(_phoneHelp);
 
+        foreach (var panel in new Control[] { _counterPanel, _shelfPanel, _extrasPanel, _orderPanel, _phoneHelp })
+            panel.AddToGroup(UiFactory.PanelGroup);
+
         _dialogueBox = new DialogueBox { AtTop = true };
         _hud.AddChild(_dialogueBox);
     }
@@ -457,11 +461,15 @@ public partial class ShopView : Node2D
             _counterNpc.HidePatience();
         }
 
+        // A long queue stands closer together, so that nobody has to wait outside the picture.
+        var behindFirst = day.Queue.Count - (day.QuickFixJob is null ? 2 : 1);
+        var spacing = Mathf.Min(QueueSpacing, (FirstInQueue.X - LastInQueueX) / Mathf.Max(1, behindFirst));
+
         for (var i = 0; i < day.Queue.Count; i++)
         {
             var customer = day.Queue[i];
             var isFirst = i == 0 && day.QuickFixJob is null;
-            var place = isFirst ? AtCounter : FirstInQueue + new Vector2((day.QuickFixJob is null ? 1 - i : -i) * QueueSpacing, 0);
+            var place = isFirst ? AtCounter : FirstInQueue + new Vector2((day.QuickFixJob is null ? 1 - i : -i) * spacing, 0);
 
             if (!_waiting.TryGetValue(customer, out var npc))
             {
@@ -473,6 +481,7 @@ public partial class ShopView : Node2D
             }
 
             npc.MoveTo(place, isFirst ? Facing.Up : Facing.Down);
+            npc.ShowName(isFirst || spacing == QueueSpacing);
             npc.SetPatience(customer.PatienceLeft(day.CurrentTime) / (float)customer.Patience);
         }
     }

@@ -146,6 +146,7 @@ public abstract partial class RoomView : Node2D
     {
         _hud.AddChild(panel);
         _panels.Add(panel);
+        panel.AddToGroup(UiFactory.PanelGroup);
         return panel;
     }
 

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RepairGame.Core.Devices;
 
@@ -37,6 +39,18 @@ public static class UiFactory
 
         return content;
     }
+
+    /// <summary>Everything that opens on top of a room is in this group, so texts on the screen can stay out of its way.</summary>
+    public const string PanelGroup = "panels";
+
+    /// <summary>
+    /// The places covered by open panels. Only a PanelContainer is as big as it looks, the others draw what they like
+    /// (the computer, a customer's phone) and count as the whole window.
+    /// </summary>
+    public static IEnumerable<Rect2> FindOpenPanels(Node node) => node.GetTree().GetNodesInGroup(PanelGroup)
+        .OfType<Control>()
+        .Where(panel => panel.IsVisibleInTree())
+        .Select(panel => panel is PanelContainer ? panel.GetGlobalRect() : panel.GetViewportRect());
 
     /// <summary>The name of the red buttons in the theme, for things that can't be undone or that say no.</summary>
     public const string DangerButton = "DangerButton";

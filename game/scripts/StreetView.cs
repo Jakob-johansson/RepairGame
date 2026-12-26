@@ -123,6 +123,7 @@ public abstract partial class StreetView : Node2D
     {
         Hud.AddChild(panel);
         _panels.Add(panel);
+        panel.AddToGroup(UiFactory.PanelGroup);
         return panel;
     }
 
