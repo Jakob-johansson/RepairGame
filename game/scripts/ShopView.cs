@@ -33,10 +33,11 @@ public partial class ShopView : RoomView
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
     private Node2D _customerLayer = null!;
-    private RoomPicture _room = null!;
+    private ShopPicture _room = null!;
     private Node2D _counterNight = null!;
-    private Node2D _windowPhones = null!;
-    private string? _shownPhones;
+    private Node2D _displayCase = null!;
+    private Node2D _windowSill = null!;
+    private string? _shownDevices;
     private CustomerNpc? _counterNpc;
     private CustomerNpc? _visitor;
     private Node2D? _youths;
@@ -77,7 +78,7 @@ public partial class ShopView : RoomView
         _room.IsNight = _counterNight.Visible = Session.Day.IsOver;
         if (_youths is null && YouthWorkshop.IsEvening(Session.Day, Session.Workshop) && !IsLongTableDay)
             AddYouthWorkshop();
-        RefreshWindowPhones();
+        RefreshForSale();
     }
 
     /// <summary>The counter stands out in the room, so the player walks around its corners to get behind it.</summary>
@@ -119,6 +120,7 @@ public partial class ShopView : RoomView
 
         _orderPanel = AddPanel(new OrderPanel());
         _orderPanel.OrderPlaced += message => Session.Message = message;
+        _orderPanel.ShopRedecorated += () => _room.Show(Session.Workshop.Look);
 
         _phoneHelp = AddPanel(new PhoneHelpPanel());
         _phoneHelp.Closed += ClosePhoneHelp;
@@ -294,10 +296,9 @@ public partial class ShopView : RoomView
 
     protected override void BuildRoom()
     {
-        _room = CreateRoom(Session.Workshop.Upgrades.ShopStage);
+        _room = CreateRoom();
         AddChild(_room);
-        _windowPhones = new Node2D();
-        AddChild(_windowPhones);
+        AddChild(_windowSill = new Node2D());
         AddChild(new ExtrasShelf());
 
         if (LongTable.IsDone(Session.SeenDialogues))
@@ -308,18 +309,23 @@ public partial class ShopView : RoomView
     protected override void BuildInFrontOfPlayer()
     {
         var stage = Session.Workshop.Upgrades.ShopStage;
-        var counter = new Rect2(248, 172, 248, 156);
-        ArtStyle.AddPicture(this, $"rooms/counter_{stage}", counter);
+        ArtStyle.AddPicture(this, $"rooms/counter_{stage}", CounterPlace);
         _counterNight = new Node2D { Visible = false };
         AddChild(_counterNight);
-        ArtStyle.AddPicture(_counterNight, $"rooms/counter_{stage}_evening", counter);
+        ArtStyle.AddPicture(_counterNight, $"rooms/counter_{stage}_evening", CounterPlace);
+
+        _displayCase = new Node2D();
+        AddChild(_displayCase);
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
     }
 
     /// <summary>The room without the counter.</summary>
-    public static RoomPicture CreateRoom(int stage) => new($"shop_{stage}", "shop", glassLeft: 53);
+    public static ShopPicture CreateRoom() => new(Session.Workshop.Upgrades.ShopStage, Session.Workshop.Look);
+
+    /// <summary>Where the counter stands in the room.</summary>
+    public static readonly Rect2 CounterPlace = new(248, 172, 248, 156);
 
     // Somebody took a picture that evening. There is one head for everybody who came.
     private void AddPhotograph()
@@ -336,33 +342,56 @@ public partial class ShopView : RoomView
         photo.Rect(432, 300, 68, 4, "#7a4e30");
     }
 
-    // The phones for sale stand on the window sill.
-    private void RefreshWindowPhones()
+    // Phones and tablets stand on the window sill, and the rest in the glass front of the counter.
+    private void RefreshForSale()
     {
-        var phones = Session.Workshop.OwnPhones.Where(p => p.IsInWindow).ToList();
-        var shown = string.Join(",", phones.Select(p => p.Device.Model.Id));
-        if (shown == _shownPhones)
+        var onDisplay = Session.Workshop.OnDisplay.Select(p => p.Device.Model).ToList();
+        var shown = string.Join(",", onDisplay.Select(m => m.Id));
+        if (shown == _shownDevices)
             return;
 
-        _shownPhones = shown;
-        foreach (var child in _windowPhones.GetChildren())
-            child.QueueFree();
+        _shownDevices = shown;
+        UiFactory.Clear(_windowSill);
+        UiFactory.Clear(_displayCase);
+        DeviceIcons.FillWindow(_windowSill, onDisplay.Where(m => m.StandsInWindow), 194, (140, 178), (192, 258));
 
-        var canvas = new PixelCanvas();
-        _windowPhones.AddChild(canvas);
-        for (var i = 0; i < Mathf.Min(3, phones.Count); i++)
+        // With nothing for sale the light in it is off.
+        var models = onDisplay.Where(m => !m.StandsInWindow).ToList();
+        if (models.Count == 0)
         {
-            // Two of them to the right of the bar in the middle.
-            var x = new[] { 140, 184, 214 }[i];
-            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(x, 124, 24, 42));
-            canvas.Box(x + 8, 156, 18, 12, "#e8dcc8").Rect(x + 12, 160, 10, 2, "#a00a0a");
+            var dark = new PixelCanvas();
+            _displayCase.AddChild(dark);
+            dark.Rect(CaseGlass.Position.X, CaseGlass.Position.Y, CaseGlass.Size.X, CaseGlass.Size.Y, new Color("#241a30", 0.78f));
         }
 
-        // The next two stand in the display case, the rest are at the market stall.
-        var hasDisplayCase = Session.Workshop.Upgrades.ShopStage >= 2;
-        for (var i = 3; hasDisplayCase && i < Mathf.Min(5, phones.Count); i++)
-            DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(292 + (i - 3) * 38, 130, 20, 38));
+        // A console takes twice as much space as a watch, so the air between them is what they share.
+        var air = Mathf.Min(16, (CaseGlass.Size.X - models.Sum(DeviceIcons.WidthOf)) / (models.Count + 1));
+        var left = CaseGlass.GetCenter().X - (models.Sum(DeviceIcons.WidthOf) + air * (models.Count - 1)) / 2;
+        foreach (var model in models)
+        {
+            var place = new Rect2(left, CaseGlass.Position.Y, DeviceIcons.WidthOf(model), CaseGlass.Size.Y - 4);
+            left += place.Size.X + air;
+            var canvas = new PixelCanvas();
+            _displayCase.AddChild(canvas);
+            if (model.IsWatch)
+                canvas.Box(place.GetCenter().X - 14, place.End.Y - 12, 28, 12, "#e8dcc8"); // a small cushion
+            DeviceIcons.AddTo(canvas, model, place);
+
+            var tag = new PixelCanvas();
+            _displayCase.AddChild(tag);
+            tag.Rect(place.GetCenter().X - 7, CaseGlass.End.Y - 6, 14, 6, "#fff6e0").Rect(place.GetCenter().X - 5, CaseGlass.End.Y - 4, 10, 2, "#b0503c");
+        }
+
+        // The light in the glass, on top of everything.
+        var glass = new PixelCanvas { Modulate = new Color(1, 1, 1, 0.35f) };
+        _displayCase.AddChild(glass);
+        foreach (var x in new[] { 20, 26, 118 })
+            for (var y = 0; y < 34; y += 2)
+                glass.Rect(CaseGlass.Position.X + x + 34 - y, CaseGlass.Position.Y + 6 + y, 2, 2, "#ffffff");
     }
+
+    /// <summary>The glass in the front of the counter, in the room.</summary>
+    private static readonly Rect2 CaseGlass = new(278, 260, 184, 48);
 
     // --- Customers ---
 
@@ -460,7 +489,7 @@ public partial class ShopView : RoomView
         _counterNpc = null;
     }
 
-    private string BuildHint()
+    private static string BuildHint()
     {
         var day = Session.Day;
         var boxes = Session.Workshop.Storage.Count;
@@ -479,10 +508,11 @@ public partial class ShopView : RoomView
             : day.NextCustomer is { IsBuying: true } ? "Someone wants to buy a phone. Go to the counter."
             : day.IsHaggling ? $"{day.NextCustomer!.Job.CustomerName} has been to FixItFast, and wants to talk about the price."
             : day.NextCustomer is { HasBooked: true } booked ? $"{booked.Job.CustomerName} is here for the booked time. Go to the counter."
-            : day.NextCustomer is not null ? "A customer is waiting. Go to the counter and press E."
+            : day.NextCustomer is not null ? Keys.Fill("A customer is waiting. Go to the counter and press {interact}.")
             : day.IsClosed && IsLongTableDay ? "People are gathering outside. Push the counter aside and let them in."
             : day.IsDayOff && !day.IsClosed ? "Your day off! Work in peace at the bench, or go out. Rest in bed until the evening."
             : YouthWorkshop.IsWaiting(day, Session.Workshop) ? $"{YouthWorkshop.HostName} and the others are here with their tools. Go and say hello."
+            : !day.HasOpened && FleaMarket.IsOpen(day) ? MorningNews.FleaMarketNews
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : foundPhone is not null ? $"Somebody left something on the {foundPhone.Device.Model.Name}. Look at it at the shelf."
             : order is { IsDone: true } ? "The big order is ready. Hand it over at the notice board in town."
@@ -490,7 +520,7 @@ public partial class ShopView : RoomView
             : readyPhone is not null ? $"Your {readyPhone.Device.Model.Name} works! Put it up for sale at the shelf."
             : boxes > 0 ? $"{boxes} box(es) waiting in the storage room."
             : day.IsClosed ? "The shop is closed. Go out through the front door, or home through the storage room."
-            : !day.HasOpened ? "Press E at the counter to open the shop, or take a walk through the front door."
+            : !day.HasOpened ? Keys.Fill("Press {interact} at the counter to open the shop, or take a walk through the front door.")
             : "Waiting for customers...";
     }
 }

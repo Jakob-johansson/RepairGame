@@ -24,7 +24,7 @@ public partial class LongTableView : PlaceView
 
     protected override void BuildBackground()
     {
-        var room = ShopView.CreateRoom(Session.Workshop.Upgrades.ShopStage);
+        var room = ShopView.CreateRoom();
         room.IsNight = true;
         AddChild(room);
     }
@@ -135,26 +135,6 @@ public partial class LongTableView : PlaceView
         AddLight(620, 0.6f);
     }
 
-    private void AddLight(float x, float strength)
-    {
-        var gradient = new Gradient();
-        gradient.SetColor(0, new Color(1, 1, 1));
-        gradient.SetColor(1, new Color(0, 0, 0));
-        AddChild(new Sprite2D
-        {
-            Position = new Vector2(x, TableTop - 30),
-            Scale = new Vector2(1.6f, 0.9f),
-            Modulate = new Color("#ffb060", 0.25f * strength),
-            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
-            Texture = new GradientTexture2D
-            {
-                Gradient = gradient,
-                Fill = GradientTexture2D.FillEnum.Radial,
-                FillFrom = new Vector2(0.5f, 0.5f),
-                FillTo = new Vector2(1f, 0.5f),
-                Width = 256,
-                Height = 256
-            }
-        });
-    }
+    private void AddLight(float x, float strength) =>
+        AddChild(UiFactory.CreateGlow(new Vector2(x, TableTop - 30), new Vector2(1.6f, 0.9f), 0.25f * strength));
 }

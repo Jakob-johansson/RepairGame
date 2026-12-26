@@ -59,7 +59,8 @@ public partial class NotesPanel : CanvasLayer
         BuildParts(_partsPage = CreatePage());
         BuildTexts(_textsPage = CreatePage());
 
-        var keys = Skins.CreateText("N / Esc to close", Skins.Dim);
+        var keys = Skins.CreateText("", Skins.Dim);
+        Keys.Write(keys, "{notes} / {cancel} to close");
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         _case.Content.AddChild(keys);
     }
@@ -173,7 +174,7 @@ public partial class NotesPanel : CanvasLayer
         if (!Visible)
             return;
 
-        if (@event.IsActionPressed("cancel") || @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.N })
+        if (@event.IsActionPressed("cancel") || @event.IsActionPressed("notes"))
         {
             Close();
             GetViewport().SetInputAsHandled();
@@ -213,7 +214,7 @@ public partial class NotesPanel : CanvasLayer
             var first = offered.First(m => m.Category == kind);
             var button = CreateButton("", () => SelectModel(first));
             button.Icon = UiIcons.For(first);
-            button.TooltipText = $"{kind}s";
+            button.TooltipText = kind.Plural();
             button.ToggleMode = true;
             button.ButtonPressed = kind == _model.Category;
             _modelKinds.AddChild(button);
@@ -256,7 +257,7 @@ public partial class NotesPanel : CanvasLayer
     {
         var row = UiFactory.CreateRow(8);
 
-        var text = UiFactory.CreateLabel(Notes.Texts[index]);
+        var text = Language.KeepAsWritten(UiFactory.CreateLabel(Notes.Texts[index]));
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(text);

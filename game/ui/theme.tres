@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3 uid="uid://cfv6412431k25"]
 
-[ext_resource type="FontFile" path="res://assets/fonts/Kenney Pixel.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Kenney Pixel Nordic.ttf" id="1_font"]
 
 [sub_resource type="FontVariation" id="FontVariation_ui"]
 base_font = ExtResource("1_font")

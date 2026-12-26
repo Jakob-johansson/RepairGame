@@ -60,8 +60,8 @@ public partial class BenchView
         _heldTool.Position = DigMouth(place) + (_isHolding ? Vector2.Zero : RestingGap) - _heldTool.PivotOffset;
     }
 
-    /// <summary>Fans blow out through the side. Ports and slots are in the bottom edge.</summary>
-    private bool DigsFromSide => IsCovered && DustyPart == ComponentType.Fan;
+    /// <summary>Fans blow out through the side, and the wheel of a watch sits there. Ports and slots are in the bottom edge.</summary>
+    private bool DigsFromSide => IsCovered && DustyPart is ComponentType.Fan or ComponentType.Crown;
 
     private Vector2 RestingGap => DigsFromSide ? new Vector2(6, 0) : new Vector2(0, 6);
 

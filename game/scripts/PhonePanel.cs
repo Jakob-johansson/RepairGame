@@ -53,26 +53,15 @@ public partial class PhonePanel : CanvasLayer
         _case.SlideIn();
     }
 
-    // Tab has to be caught before the buttons get it, because Godot uses it to move between them.
-    public override void _Input(InputEvent @event)
-    {
-        if (!Visible || @event is not InputEventKey { Pressed: true, Echo: false, AltPressed: false, Keycode: Key.Tab })
-            return;
-
-        Close();
-        GetViewport().SetInputAsHandled();
-    }
-
     // The game is paused, so this is the only place that hears the keys.
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!Visible)
             return;
 
-        var key = @event is InputEventKey { Pressed: true, Echo: false } pressed ? pressed.Keycode : Key.None;
-        if (key == Key.N)
+        if (@event.IsActionPressed("notes"))
             OpenNotes();
-        else if (@event.IsActionPressed("cancel"))
+        else if (@event.IsActionPressed("phone") || @event.IsActionPressed("cancel"))
             Close();
         else
             return;
@@ -135,7 +124,8 @@ public partial class PhonePanel : CanvasLayer
         foreach (var app in installed)
             AddApp(apps, AppShop.Get(app).Name, () => OpenOwnApp(app), app == OwnApp.Scanner && Session.HasNewFind ? 1 : 0);
 
-        var keys = Skins.CreateText("Tab / Esc to close", Skins.Dim);
+        var keys = Skins.CreateText("", Skins.Dim);
+        Keys.Write(keys, "{phone} / {cancel} to close");
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         _case.Content.AddChild(keys);
     }

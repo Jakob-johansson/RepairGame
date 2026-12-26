@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 /// <summary>
@@ -39,6 +40,8 @@ public partial class SoundPlayer : Node
     {
         // The menu pauses the game, but its buttons still make sounds.
         ProcessMode = ProcessModeEnum.Always;
+        _rain.Bus = GameSettings.BusOf(SoundChannel.Weather);
+        _hum.Bus = GameSettings.BusOf(SoundChannel.Effects);
         AddChild(_rain);
         AddChild(_hum);
 
@@ -126,13 +129,13 @@ public partial class SoundPlayer : Node
     public void PlayStep(string ground)
     {
         var shy = _shySound; // a step is not a reason for a button to be silent
-        Play($"step_{ground}", StepDb + (float)GD.RandRange(-2.0, 0), (float)GD.RandRange(0.94, 1.06));
+        Play($"step_{ground}", StepDb + (float)GD.RandRange(-2.0, 0), (float)GD.RandRange(0.94, 1.06), SoundChannel.Steps);
         _shySound = shy;
     }
 
     /// <param name="volumeDb">Louder or quieter than usual. -6 is half as loud.</param>
     /// <param name="pitch">1 is the way it was made. Higher is lighter and faster.</param>
-    public void Play(string name, float volumeDb = 0, float pitch = 1)
+    public void Play(string name, float volumeDb = 0, float pitch = 1, SoundChannel channel = SoundChannel.Effects)
     {
         _shySound = null;
         var stream = Find(PickVersion(name));
@@ -144,7 +147,26 @@ public partial class SoundPlayer : Node
         voice.Stream = stream;
         voice.VolumeDb = VoiceDb + volumeDb;
         voice.PitchScale = pitch;
+        voice.Bus = GameSettings.BusOf(channel);
         voice.Play();
+    }
+
+    /// <summary>What a volume in the settings sounds like.</summary>
+    public void Preview(SoundChannel channel)
+    {
+        var name = channel switch
+        {
+            SoundChannel.Steps => "step_wood",
+            SoundChannel.Weather => "rain",
+            SoundChannel.Music => "", // it's heard anyway
+            _ => "coin"
+        };
+
+        // Rain is long, so only one at a time.
+        foreach (var voice in _voices.Where(v => v.Bus == GameSettings.BusOf(SoundChannel.Weather)))
+            voice.Stop();
+        if (name != "")
+            Play(name, channel == SoundChannel.Weather ? -8 : 0, channel: channel);
     }
 
     /// <summary>One of brush_1, brush_2... but never the same twice in a row. A sound with one file keeps its name.</summary>

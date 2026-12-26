@@ -63,7 +63,7 @@ public partial class NoticeStack : CanvasLayer
         notice.Text = text;
         notice.Label.Text = text;
         notice.Label.Modulate = color ?? Colors.White;
-        notice.SecondsLeft = 4f + text.Length * 0.06f;
+        notice.SecondsLeft = (4f + text.Length * 0.06f) * GameSettings.ReadingFactor;
 
         // Too many at once: the oldest one starts to fade. The computer shows one, and all of them are in the phone.
         Fade(IsAtBottom ? _notices.Skip(1).Where(n => !n.IsHint) : _notices.Skip(MaxNotices));

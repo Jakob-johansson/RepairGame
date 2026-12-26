@@ -3,7 +3,7 @@ using System.Linq;
 using Godot;
 using RepairGame.Core.Devices;
 
-// What a console on the bench shows on its screen, or on the small TV beside it. When it works there's a game to try:
+// What a console on the bench shows on its screen, or on the TV beside the shelf. When it works there's a game to try:
 // Golfen runs back and forth and catches fish. It's only for fun, nothing depends on it.
 public partial class BenchView
 {
@@ -20,10 +20,10 @@ public partial class BenchView
 
     private bool CanPlay => IsOn && Device.IsWorking;
 
-    private Rect2 ScreenRect => FromMat(Device.Model.IsHandheld ? HandheldGlass : TestTvGlass);
+    private static Rect2 ScreenRect => FromMat(HandheldGlass);
 
-    /// <summary>The screen in its own pixels. They are as big as the ones the guides are drawn with.</summary>
-    private Vector2I ScreenPixels => (Vector2I)(ScreenRect.Size / Dot);
+    /// <summary>The screen of the console, or the TV it's plugged into, in its own pixels.</summary>
+    private Vector2I ScreenPixels => (Vector2I)(IsTvConsole ? TvGlass.Size / TvDot : ScreenRect.Size / Dot);
 
     private void StopPlaying()
     {
@@ -43,11 +43,12 @@ public partial class BenchView
 
     private void PlayGame(float delta)
     {
-        if (!_isPlaying || !CanPlay)
+        if (!_isPlaying || !CanPlay || IsTvConsole && _place != Place.Shelf)
             return;
 
         var size = ScreenPixels;
-        var wanted = Mathf.Clamp((_pointer.X - ScreenRect.Position.X) / Dot, 7, size.X - 7);
+        var pointer = IsTvConsole ? _tv.GetLocalMousePosition().X / TvDot : (_pointer.X - ScreenRect.Position.X) / Dot;
+        var wanted = Mathf.Clamp(pointer, 7, size.X - 7);
         if (Mathf.Abs(wanted - _catX) > 1)
             _catLooksLeft = wanted < _catX;
         _catX = Mathf.MoveToward(_catX, wanted, 70 * delta);
@@ -86,34 +87,34 @@ public partial class BenchView
 
     private Vector2 _screenCorner;
 
-    private void DrawConsoleScreen(float pulse)
+    /// <summary>How big a pixel is on the screen that is being drawn.</summary>
+    private float _screenDot = Dot;
+
+    private void DrawHandheldScreen(float pulse)
     {
-        var rect = ScreenRect;
-        _screenCorner = (rect.Position / Dot).Floor() * Dot;
+        (_screenCorner, _screenDot) = ((ScreenRect.Position / Dot).Floor() * Dot, Dot);
         var size = ScreenPixels;
-        var isHandheld = Device.Model.IsHandheld;
-        if (isHandheld && Device.GetComponent(ComponentType.Screen).IsFaulty)
+        if (Device.GetComponent(ComponentType.Screen).IsFaulty)
         {
             // The picture is there somewhere, behind lines that shouldn't be.
             if (IsOn)
                 for (var x = 3; x < size.X; x += 9)
                     FillScreen(x + x * 7 % 5, 0, 1, size.Y, new Color("#8fd0ff", 0.2f + 0.2f * Mathf.Sin(Seconds * 9 + x)));
-            return;
         }
+        else if (IsOn)
+        {
+            DrawConsoleScreen(size, pulse);
+        }
+    }
 
-        if (!IsOn)
-            return;
-
+    private void DrawConsoleScreen(Vector2I size, float pulse)
+    {
         if (CanPlay)
             DrawGame(size, pulse);
-        else if (isHandheld && Device.GetComponent(ComponentType.Stick) is { } stick && (stick.IsFaulty || stick.Need is not null || _isHoldingStick))
+        else if (Device.Model.IsHandheld && Device.GetComponent(ComponentType.Stick) is { } stick && (stick.IsFaulty || stick.Need is not null || _isHoldingStick))
             DrawStickTest(size);
         else
             DrawProblem(size, pulse);
-
-        if (!isHandheld)
-            for (var y = 0; y < size.Y; y += 3) // an old TV has lines
-                FillScreen(0, y, size.X, 1, new Color("#0a0818", 0.16f));
     }
 
     private void DrawProblem(Vector2I size, float pulse)
@@ -226,7 +227,7 @@ public partial class BenchView
     }
 
     private void FillScreen(float x, float y, float width, float height, Color color) =>
-        _drawOn.DrawRect(new Rect2(_screenCorner + new Vector2(Mathf.Floor(x), Mathf.Floor(y)) * Dot, new Vector2(Mathf.Floor(width), Mathf.Ceil(height)) * Dot), color);
+        _drawOn.DrawRect(new Rect2(_screenCorner + new Vector2(Mathf.Floor(x), Mathf.Floor(y)) * _screenDot, new Vector2(Mathf.Floor(width), Mathf.Ceil(height)) * _screenDot), color);
 
     private void DrawOnScreen(Vector2 center, string[] rows, string color)
     {
@@ -246,7 +247,8 @@ public partial class BenchView
         ['H'] = ["# #", "# #", "###", "# #", "# #"], ['I'] = ["###", " # ", " # ", " # ", "###"],
         ['K'] = ["# #", "# #", "## ", "# #", "# #"], ['L'] = ["#  ", "#  ", "#  ", "#  ", "###"],
         ['M'] = ["# #", "###", "###", "# #", "# #"], ['N'] = ["## ", "# #", "# #", "# #", "# #"],
-        ['O'] = ["###", "# #", "# #", "# #", "###"], ['P'] = ["## ", "# #", "## ", "#  ", "#  "],
+        ['O'] = ["###", "# #", "# #", "# #", "###"],
+        ['P'] = ["## ", "# #", "## ", "#  ", "#  "],
         ['S'] = [" ##", "#  ", " # ", "  #", "## "], ['T'] = ["###", " # ", " # ", " # ", " # "],
         ['Y'] = ["# #", "# #", " # ", " # ", " # "], ['!'] = [" # ", " # ", " # ", "   ", " # "]
     };

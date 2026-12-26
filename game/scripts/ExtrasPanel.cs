@@ -35,7 +35,7 @@ public partial class ExtrasPanel : PanelContainer
     private void Refresh()
     {
         UiFactory.Clear(_grid);
-        foreach (var accessory in AccessoryCatalog.All)
+        foreach (var accessory in AccessoryCatalog.OnTheShelf)
         {
             var card = new PanelContainer { CustomMinimumSize = new Vector2(232, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
             _grid.AddChild(card);

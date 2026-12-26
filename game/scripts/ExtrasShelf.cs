@@ -25,15 +25,15 @@ public partial class ExtrasShelf : Node2D
     private void Refresh()
     {
         var stock = GameSession.Instance.Workshop.Accessories;
-        var shown = string.Join(",", AccessoryCatalog.All.Select(a => stock.GetCount(a.Type)));
+        var shown = string.Join(",", AccessoryCatalog.OnTheShelf.Select(a => stock.GetCount(a.Type)));
         if (shown == _shown)
             return;
 
         _shown = shown;
         _canvas.Clear();
-        for (var i = 0; i < AccessoryCatalog.All.Count; i++)
+        for (var i = 0; i < AccessoryCatalog.OnTheShelf.Count; i++)
         {
-            var type = AccessoryCatalog.All[i].Type;
+            var type = AccessoryCatalog.OnTheShelf[i].Type;
             var x = Left + i % PerRow * SpotWidth;
             var y = FirstShelf + i / PerRow * ShelfGap;
             var count = stock.GetCount(type);

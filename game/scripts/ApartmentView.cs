@@ -280,7 +280,7 @@ public partial class ApartmentView : RoomView
             return Session.IsPhoneRinging ? "The phone on the wall is ringing. It's Sunday, so you know who it is."
                 : day.IsOver ? Session.Workshop.RepairShelf.Any(d => !d.Job.Device.IsWorking)
                     ? "It's late. Sleep, or go down and work a little more at the bench."
-                    : "It's late. Press E at the bed to sleep."
+                    : Keys.Fill("It's late. Press {interact} at the bed to sleep.")
                 : Session.NotebookPagesRead < UnlockedPages ? "Dad's notebook has a page you haven't read."
                 : day.IsDayOff ? "Your day off! Go out, fix things in peace, or rest in bed until the evening."
                 : !day.HasOpened ? "Take the stairs down and open the shop when you're ready."
@@ -355,7 +355,8 @@ public partial class ApartmentView : RoomView
         };
         buttons.AddChild(tipsButton);
 
-        var closeButton = new Button { Text = "Close (E)", FocusMode = Control.FocusModeEnum.None };
+        var closeButton = new Button { FocusMode = Control.FocusModeEnum.None };
+        Keys.Write(closeButton, "Close ({interact})");
         closeButton.Pressed += ClosePanels;
         buttons.AddChild(closeButton);
     }

@@ -164,8 +164,7 @@ public partial class MarketView : StreetView
         if (!OwnsStall)
             return;
 
-        var spotsInShop = Session.Workshop.WindowSpots - 3;
-        var models = Session.Workshop.OwnPhones.Where(p => p.IsInWindow).Skip(spotsInShop).Select(p => p.Device.Model).ToList();
+        var models = Session.Workshop.AtStall.Select(p => p.Device.Model).ToList();
         var phones = new PixelCanvas { Position = StallSpot + new Vector2(0, 1) };
         for (var i = 0; i < models.Count; i++)
             DeviceIcons.AddTo(phones, models[i], new Rect2(-54 + i * 42, -78, 22, 36));
@@ -189,6 +188,6 @@ public partial class MarketView : StreetView
     }
 
     private static void LookAtStall() => Session.Say(OwnsStall
-        ? "Your own stall. Phones that don't fit in the shop window are sold here."
+        ? "Your own stall. What doesn't fit in the shop is sold here."
         : "\"Market stall for rent.\" It needs some paint. You can rent it from the Builders on the computer.");
 }

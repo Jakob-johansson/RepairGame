@@ -20,6 +20,7 @@ public partial class CounterPanel : PanelContainer
     private CustomerCard _quickFixCard = null!;
     private Label _quickFixLabel = null!;
     private Button _quickFixHandBackButton = null!;
+    private Button _giveUpButton = null!;
     private Button _lookAtPhoneButton = null!;
     private ColorRect _quickFixDivider = null!;
 
@@ -37,6 +38,8 @@ public partial class CounterPanel : PanelContainer
     private StockStrip _stock = null!;
     private Button _openShopButton = null!;
     private Button _handBackButton = null!;
+    private Button _tellButton = null!;
+    private Button _chargeButton = null!;
     private Button _notReadyButton = null!;
     private Button _fixNowButton = null!;
     private Button _twoHoursButton = null!;
@@ -71,7 +74,7 @@ public partial class CounterPanel : PanelContainer
         var quickFixRow = CreateRow(_quickFixSection);
         _lookAtPhoneButton = AddButton(quickFixRow, "Take a look", () => PhoneHelpPressed?.Invoke());
         _quickFixHandBackButton = AddButton(quickFixRow, "", OnQuickFixHandBack);
-        MakeDanger(AddButton(quickFixRow, "Give up on it", OnQuickFixCancel), "no");
+        _giveUpButton = MakeDanger(AddButton(quickFixRow, "Give up on it", OnQuickFixCancel), "no");
         _lookAtPhoneButton.Icon = UiIcons.Get("phone");
         _quickFixHandBackButton.Icon = UiIcons.Get("coin");
         _quickFixDivider = UiFactory.CreateDivider();
@@ -103,7 +106,9 @@ public partial class CounterPanel : PanelContainer
         _dayOffButton = AddButton(morningRow, "", OnDayOff);
 
         var pickupRow = CreateRow(content);
-        _handBackButton = AddButton(pickupRow, "", OnHandBackPickup);
+        _handBackButton = AddButton(pickupRow, "", () => OnHandBackPickup(TruthTalk.SayNothing));
+        _tellButton = AddButton(pickupRow, "", () => OnHandBackPickup(TruthTalk.TellThem));
+        _chargeButton = AddButton(pickupRow, "", () => OnHandBackPickup(TruthTalk.ChargeExtra));
         _notReadyButton = AddButton(pickupRow, "Sorry, it's not ready yet", OnExplainNotReady);
 
         var newJobRow = CreateRow(content);
@@ -181,7 +186,7 @@ public partial class CounterPanel : PanelContainer
         grid.AddThemeConstantOverride("v_separation", 8);
         _accessorySection.AddChild(grid);
 
-        foreach (var accessory in AccessoryCatalog.All)
+        foreach (var accessory in AccessoryCatalog.OnTheShelf)
         {
             var button = new Button { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             button.Pressed += () => OnSuggest(accessory);
@@ -252,6 +257,7 @@ public partial class CounterPanel : PanelContainer
         var needsHelp = job.AppHelp is not null && !job.IsDone;
         _lookAtPhoneButton.Visible = needsHelp;
         _quickFixHandBackButton.Visible = !needsHelp;
+        _giveUpButton.Visible = day.CanCancelQuickFix;
 
         _quickFixLabel.Text = needsHelp
             ? $"Needs help: \"{job.Complaint}\""
@@ -307,6 +313,7 @@ public partial class CounterPanel : PanelContainer
         var isHaggling = next is not null && day.IsHaggling;
 
         _handBackButton.Visible = next?.Pickup is not null;
+        _tellButton.Visible = _chargeButton.Visible = next is not null && day.LieToTalkAbout is not null;
         _notReadyButton.Visible = next?.Pickup is not null && day.CanExplainNotReady;
         _fixNowButton.Visible = newJob is { IsQuickFix: true };
         foreach (var promise in new[] { _twoHoursButton, _beforeClosingButton, _laterButton, _earlierDayButton, _laterDayButton })
@@ -360,6 +367,16 @@ public partial class CounterPanel : PanelContainer
 
         _handBackButton.Text = $"Hand back (+{pickup.Job.Price} kr)";
         _handBackButton.Disabled = !day.CanHandBackPickup;
+        if (day.LieToTalkAbout is not { } lie)
+            return;
+
+        // Only what was said, what was found and how they look. What to do about it is up to the player.
+        _quoteLabel.Visible = true;
+        _quoteLabel.Text = $"\"{lie.Claim}\"";
+        _nextLabel.Text = $"{lie.Trace}\n\n{WhiteLies.Mood(pickup.Job.CustomerName)}";
+        _handBackButton.Text = $"Say nothing (+{pickup.Job.Price} kr)";
+        _tellButton.Text = "Tell them";
+        _chargeButton.Text = "Ask for extra";
     }
 
     private void ShowNewJob(WaitingCustomer next, WorkDay day)
@@ -509,12 +526,14 @@ public partial class CounterPanel : PanelContainer
         CustomerServed?.Invoke(customer, false, "The customer left grumbling...");
     }
 
-    private void OnHandBackPickup()
+    private void OnHandBackPickup(TruthTalk talk)
     {
         var customer = _day!.NextCustomer!;
-        _day.HandBackPickup();
-        CustomerServed?.Invoke(customer, true,
-            $"+{customer.Job.Price} kr! {customer.Job.CustomerName} picked up their {customer.Job.Device.Model.Name}."
+        var answer = _day.HandBackPickup(talk);
+        CustomerServed?.Invoke(customer, answer is not { IsGood: false },
+            $"+{customer.Job.Price + (answer?.Extra ?? 0)} kr! "
+            + (answer is null ? $"{customer.Job.CustomerName} picked up their {customer.Job.Device.Model.Name}." : $"{customer.Job.CustomerName}: \"{answer.Words}\"")
+            + (customer.Job.HasUsedParts ? " They noticed the scratches on the used part." : "")
             + (customer.Job.Tip > 0 ? $" You found the real fault and wasted nothing: +{customer.Job.Tip} kr extra." : ""));
     }
 

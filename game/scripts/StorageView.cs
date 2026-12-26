@@ -140,7 +140,7 @@ public partial class StorageView : RoomView
             return LongTable.CanFindTin(Session.SeenDialogues) ? "Something fell down behind the shelves when you closed the door."
                 : ForgottenBox.CanFind(Session.DayNumber, Session.SeenDialogues) ? "There's an old box on the top shelf. Has it always been there?"
                 : day.IsOver ? "The day is over. Take the stairs up to go home."
-                : Session.Workshop.Storage.Count > 0 ? "Press E at the deliveries to unpack."
+                : Session.Workshop.Storage.Count > 0 ? Keys.Fill("Press {interact} at the deliveries to unpack.")
                 : day.NextCustomer is not null ? "Customers are waiting in the shop!"
                 : "Nothing to unpack. Head to the shop.";
         }

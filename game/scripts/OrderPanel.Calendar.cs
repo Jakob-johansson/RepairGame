@@ -79,13 +79,17 @@ public partial class OrderPanel
         foreach (var booking in bookings.Requests.ToList())
         {
             var row = AddBooking(booking);
-            var accept = CreateButton("Accept", () =>
+
+            // A day can be full. Then the customer is offered the next one that isn't.
+            var otherDay = bookings.IsFull(booking.Day) ? bookings.FindOtherDay(booking, _workshop.DaysOff) : booking.Day;
+            if (otherDay != booking.Day)
+                row.GetChild(0).AddChild(Skins.CreateText($"{DescribeDay(booking.Day)} is full, you have {BookingCalendar.MaxPerDay} booked.", new Color("#a8483a"), wraps: true));
+            var accept = CreateButton(otherDay == booking.Day ? "Accept" : $"Offer {DescribeDay(otherDay)}", () =>
             {
-                bookings.Accept(booking);
+                bookings.AcceptOn(booking, otherDay);
                 OrderPlaced?.Invoke($"{booking.Job.CustomerName} is booked: {DescribeTime(booking)}, {booking.Job.Device.Model.Name}.");
                 Refresh();
             });
-            accept.Disabled = !bookings.CanAccept(booking);
             accept.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(accept);
 
@@ -127,6 +131,8 @@ public partial class OrderPanel
         return row;
     }
 
+    private string DescribeDay(int day) => Calendar.Describe(day, _day!.DayNumber);
+
     private string DescribeTime(Booking booking) =>
-        $"{Calendar.Describe(booking.Day, _day!.DayNumber)} {GameTime.Format(booking.Minute)}";
+        $"{DescribeDay(booking.Day)} {GameTime.Format(booking.Minute)}";
 }

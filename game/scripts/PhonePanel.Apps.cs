@@ -82,7 +82,7 @@ public partial class PhonePanel
         foreach (var kind in Enum.GetValues<DeviceCategory>())
         {
             var isOn = workshop.Apps.ScansFor(kind);
-            var button = CreateButton($"{kind}s", () =>
+            var button = CreateButton(kind.Plural(), () =>
             {
                 workshop.Apps.SetScanning(kind, !isOn);
                 ShowScanner();
@@ -113,7 +113,7 @@ public partial class PhonePanel
             AddCard(list, "Nothing cheap right now.", "Still looking");
         var missing = Enum.GetValues<DeviceCategory>().Where(c => workshop.Apps.ScansFor(c) && !RepairServices.CanRepair(c, workshop)).ToList();
         if (missing.Count > 0)
-            list.AddChild(Skins.CreateText($"{string.Join(" and ", missing.Select(c => $"{c}s"))} show up when your shop has the tools for them.", Skins.Dim, wraps: true));
+            list.AddChild(Skins.CreateText($"{string.Join(" and ", missing.Select(c => c.Plural()))} show up when your shop has the tools for them.", Skins.Dim, wraps: true));
         list.AddChild(Skins.CreateText("The app only knows prices. It can't smell a trick.", Skins.Dim, wraps: true));
     }
 

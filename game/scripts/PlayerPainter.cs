@@ -155,7 +155,7 @@ public static class PlayerPainter
     private static int HeadStart(int column)
     {
         var isWalking = column is > 0 and <= 8;
-        return column >= FirstSitting ? 14 : 6 + (isWalking ? Bob[column - 1] : 0);
+        return column >= FirstSitting ? 18 : 6 + (isWalking ? Bob[column - 1] : 0);
     }
 
     /// <summary>From the front and the back, one column of pixels is taken out on each side below the head.</summary>

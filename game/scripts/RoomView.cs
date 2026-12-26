@@ -9,7 +9,7 @@ using RepairGame.Core.Dialogues;
 /// Each room adds its picture, the things to do there and a hint.
 /// Indoors everything is scaled up, so people look closer than in the street. There a position is the pixel in the picture times two.
 /// </summary>
-public abstract partial class RoomView : Node2D
+public abstract partial class RoomView : Node2D, IWalkable
 {
     /// <summary>How much bigger everything is indoors.</summary>
     public const float Zoom = 1.5f;
@@ -64,6 +64,7 @@ public abstract partial class RoomView : Node2D
     protected virtual void BuildMood() => AddChild(new RoomMood());
 
     protected bool IsTalking => _dialogueBox.Visible;
+    public bool CanWalk => !IsPanelOpen && !Session.IsTransitioning;
     protected bool IsPanelOpen => IsTalking || _panels.Any(p => p.Visible);
 
     public override void _Ready()
@@ -109,7 +110,7 @@ public abstract partial class RoomView : Node2D
             _player.Walk(Input.GetAxis("move_left", "move_right"), (float)delta, MinX, MaxX);
             _player.Position = new Vector2(_player.Position.X, FloorAt(_player.Position.X));
             var nearest = Interaction.Nearest(_interactions, _player.Position.X);
-            _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
+            _player.SetPrompt(nearest is null ? "" : $"[{Keys.NameOf("interact")}] {nearest.Name}");
             if (IsIndoors)
                 _player.Rest = nearest?.Looks ?? Facing.Down;
         }

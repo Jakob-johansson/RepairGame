@@ -51,8 +51,9 @@ public partial class TitleView : Node2D
         content.AddChild(_buttons);
 
         _settings = new SettingsPanel { Visible = false };
-        _settings.Closed += () => ShowSettings(false);
-        content.AddChild(_settings);
+        _settings.Closed += () => _settings.Visible = false;
+        _settings.VisibilityChanged += RefreshMenu;
+        layer.AddChild(_settings);
 
         _games = new SavedGames();
         _games.NewGameChosen += CreateCharacter;
@@ -75,8 +76,7 @@ public partial class TitleView : Node2D
         if (!@event.IsActionPressed("cancel"))
             return;
 
-        _games.Visible = _creator.Visible = false;
-        ShowSettings(false);
+        _games.Visible = _creator.Visible = _settings.Visible = false;
         GetViewport().SetInputAsHandled();
     }
 
@@ -90,7 +90,7 @@ public partial class TitleView : Node2D
         }
 
         _buttons.AddChild(UiFactory.CreateMenuButton("New game", ChooseNewGame));
-        _buttons.AddChild(UiFactory.CreateMenuButton("Settings", () => ShowSettings(true)));
+        _buttons.AddChild(UiFactory.CreateMenuButton("Settings", () => _settings.Visible = true));
         _buttons.AddChild(UiFactory.CreateMenuButton("Quit", () => GetTree().Quit()));
         _message.Text = Session.LoadProblem;
     }
@@ -109,14 +109,8 @@ public partial class TitleView : Node2D
         _creator.Open(new PlayerProfile(), "Start the game", player => Session.StartNewGame(slot, player));
     }
 
-    private void ShowSettings(bool isOpen)
-    {
-        _settings.Visible = isOpen;
-        _buttons.Visible = !isOpen;
-    }
-
     // The big panels need the place where the menu is.
-    private void RefreshMenu() => _menu.Visible = _title.Visible = !_games.Visible && !_creator.Visible;
+    private void RefreshMenu() => _menu.Visible = _title.Visible = !_games.Visible && !_creator.Visible && !_settings.Visible;
 
     private void BuildStreet()
     {
