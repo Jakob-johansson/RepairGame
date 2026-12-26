@@ -16,6 +16,8 @@ public partial class WorkDay
     public const int OpeningTime = 9 * 60;
     public const int ClosingTime = 17 * 60;
     public const int BeforeClosingPickupTime = ClosingTime - 30;
+
+    /// <summary>The first pickup of the morning. The next ones come later, see <see cref="GetMorningPickupTime"/>.</summary>
     public const int TomorrowPickupTime = OpeningTime + 60;
     public const int TwoHours = 120;
 
@@ -167,7 +169,7 @@ public partial class WorkDay
     {
         PickupPromise.InTwoHours => (DayNumber, CurrentTime + TwoHours),
         PickupPromise.BeforeClosing => (DayNumber, BeforeClosingPickupTime),
-        _ => (_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime)
+        _ => GetNextMorningPickup()
     };
 
     private bool CanTakeInRepair =>
@@ -301,7 +303,8 @@ public partial class WorkDay
         if (pickup.MissedPickups == 0)
         {
             pickup.RecordMissedPickup();
-            pickup.Reschedule(_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime);
+            var (day, minute) = GetNextMorningPickup();
+            pickup.Reschedule(day, minute);
             _workshop.Reputation.RecordMissedPickup();
         }
         else
@@ -703,7 +706,8 @@ public partial class WorkDay
         foreach (var customer in leaving)
         {
             _queue.Remove(customer);
-            customer.Pickup?.Reschedule(_workshop.DaysOff.NextOpenDay(DayNumber), TomorrowPickupTime);
+            var (day, minute) = GetNextMorningPickup();
+            customer.Pickup?.Reschedule(day, minute);
         }
 
         Report.RecordLost(leaving.Count);

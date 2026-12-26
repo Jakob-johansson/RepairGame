@@ -61,6 +61,32 @@ public class PlanningTests
     }
 
     [Fact]
+    public void MorningPickups_AreSpreadOut_AndStartOverWhenEveryTimeIsTaken()
+    {
+        var day = CreateDay();
+        var times = Enumerable.Range(0, 8)
+            .Select(_ => _workshop.DropOff(CreateJob(), Today + 1, day.GetMorningPickupTime(Today + 1)).PickupMinute)
+            .ToList();
+
+        Assert.Equal([600, 610, 620, 630, 640, 650, 660, 600], times);
+        Assert.Equal(WorkDay.LastMorningPickupTime, times.Max());
+        Assert.Equal(WorkDay.TomorrowPickupTime, day.GetMorningPickupTime(Today + 2));
+    }
+
+    [Fact]
+    public void ADayOff_SpreadsOutThePickupsItMoves()
+    {
+        var day = CreateDay();
+        for (var i = 0; i < 3; i++)
+            _workshop.DropOff(CreateJob(), Today + 1, WorkDay.TomorrowPickupTime);
+
+        day.TakeOff(Today + 1);
+
+        Assert.All(_workshop.RepairShelf, d => Assert.Equal(Today + 2, d.PickupDay));
+        Assert.Equal([600, 610, 620], _workshop.RepairShelf.Select(d => d.PickupMinute).Order());
+    }
+
+    [Fact]
     public void LaterPickup_HasALimit_AndSkipsDaysOff()
     {
         var day = OpenWithJob();

@@ -32,6 +32,25 @@ public partial class WorkDay
         return (int)Math.Round(job.Price * (1 - DiscountPerExtraDay * extraDays));
     }
 
+    /// <summary>Between two pickups in the morning, so that everybody doesn't come at once.</summary>
+    public const int PickupGap = 10;
+    public const int LastMorningPickupTime = TomorrowPickupTime + 6 * PickupGap;
+
+    /// <summary>When the next one can pick something up that morning: the first time that the fewest others have got.</summary>
+    public int GetMorningPickupTime(int day)
+    {
+        var taken = _workshop.RepairShelf.Where(d => d.PickupDay == day).Select(d => d.PickupMinute).ToList();
+        return Enumerable.Range(0, (LastMorningPickupTime - TomorrowPickupTime) / PickupGap + 1)
+            .Select(i => TomorrowPickupTime + i * PickupGap)
+            .MinBy(time => taken.Count(t => t >= time && t < time + PickupGap));
+    }
+
+    private (int Day, int Minute) GetNextMorningPickup()
+    {
+        var day = _workshop.DaysOff.NextOpenDay(DayNumber);
+        return (day, GetMorningPickupTime(day));
+    }
+
     public bool CanAcceptDropOffUntil(int pickupDay) => CanTakeInRepair && LaterDays.Contains(pickupDay);
 
     /// <summary>Takes in the next customer's device, and promises to have it ready in the morning on that day.</summary>
@@ -43,7 +62,7 @@ public partial class WorkDay
         var job = Dequeue().Job;
         job.LowerPrice(PriceFor(job, pickupDay));
         Report.RecordDroppedOff();
-        return _workshop.DropOff(job, pickupDay, TomorrowPickupTime);
+        return _workshop.DropOff(job, pickupDay, GetMorningPickupTime(pickupDay));
     }
 
     // --- Days off ---
@@ -69,7 +88,7 @@ public partial class WorkDay
         var nextOpenDay = _workshop.DaysOff.NextOpenDay(day);
 
         foreach (var pickup in PickupsOn(day).ToList())
-            pickup.Reschedule(nextOpenDay, TomorrowPickupTime);
+            pickup.Reschedule(nextOpenDay, GetMorningPickupTime(nextOpenDay));
 
         _workshop.Bookings.Move(day, nextOpenDay);
         _workshop.Reputation.RecordCustomersSentHome(promised);

@@ -421,7 +421,7 @@ public partial class CounterPanel : PanelContainer
         _laterIndex = Mathf.Clamp(_laterIndex, 0, days.Count - 1);
         var price = day.PriceFor(customer.Job, days[_laterIndex]);
 
-        _laterButton.Text = $"{Calendar.Describe(days[_laterIndex], day.DayNumber)} ({GameTime.Format(WorkDay.TomorrowPickupTime)})"
+        _laterButton.Text = $"{Calendar.Describe(days[_laterIndex], day.DayNumber)} ({GameTime.Format(day.GetMorningPickupTime(days[_laterIndex]))})"
             + (price < customer.Job.Price ? $" for {price} kr" : "");
         _laterButton.Disabled = !day.CanAcceptDropOffUntil(days[_laterIndex]);
         _earlierDayButton.Disabled = _laterIndex == 0;
