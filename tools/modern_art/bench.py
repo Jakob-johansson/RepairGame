@@ -464,11 +464,52 @@ def draw_laptop(model, metal, lid, keys, floor, cell, cells, mark, pcb, sturdy=F
 
 # --- Game consoles ---
 
+# The handhelds have shapes and buttons of their own, so they don't look like anybody's real console.
+def pip_controls(c, body, buttons):
+    """A cat's paw to press on, a wheel for the other thumb, and a small paw print to listen through."""
+    pad, toe = buttons
+    slab(c, 81, 23, 14, 12, 5, LINE)
+    slab(c, 82, 24, 12, 10, 4, pad)
+    slab(c, 84, 27, 8, 5, 2, shade(color(pad), -0.14))
+    c.r(86, 24, 4, 1, shade(color(pad), 0.5))
+    for x, y in ((79, 18), (85, 14), (91, 18)):
+        c.b(x, y, 6, 6, toe).dot(x + 1, y + 1, shade(color(toe), 0.55))
+    c.r(7, 37, 13, 9, LINE).r(8, 38, 11, 7, "#2a2540")
+    for x in range(8, 19, 2):
+        c.r(x, 38, 1, 7, shade(color(pad), -0.1 - abs(x - 13) * 0.07))
+    dark = shade(color(body), -0.5)
+    c.r(85, 43, 4, 2, dark).r(86, 42, 2, 1, dark).dot(84, 41, dark).dot(86, 40, dark).dot(88, 40, dark).dot(90, 41, dark)
+
+
+def dash_controls(c, body, buttons):
+    """Two slanted bars, like stripes on a racing car, and a strip to slide the other thumb along."""
+    for top, fill in ((11, buttons[0]), (22, buttons[1])):
+        for i in range(7):
+            c.r(82 + (6 - i) // 2, top + i, 10, 1, LINE)
+            if 0 < i < 6:
+                c.r(83 + (6 - i) // 2, top + i, 8, 1, shade(color(fill), 0.35) if i == 1 else fill)
+    c.r(10, 34, 7, 16, LINE).r(11, 35, 5, 14, "#2a3a50")
+    for i, y in enumerate(range(37, 48, 3)):
+        c.r(12, y, 3, 1, buttons[1] if i == 1 else shade(color(body), 0.3))
+    for i in range(3):
+        c.line([(82 + i * 4, 46), (85 + i * 4, 39)], shade(color(body), -0.45))
+
+
+def dent(c, body, x, w, depth):
+    """The edge at the top is lower in the middle, so the two ends stand up like ears."""
+    for i in range(w):
+        d = min(depth, i, w - 1 - i)
+        for y in range(d):
+            c.px[y][x + i] = (0, 0, 0, 0)
+        c.dot(x + i, d, LINE).dot(x + i, d + 1, shade(color(body), 0.28))
+    return c
+
+
 HANDHELDS = {
-    "qelvo-pip": dict(body="#e0a83c", floor="#8a7448", buttons=("#4a7ab4", "#c8503c"), cap="#4a5478", cell=("#48704c", "#d8b440", None), pcb="#3f7a54",
-                      chips=[(5, 6, 13, 9), (24, 5, 13, 8), (5, 20, 10, 6), (22, 19, 14, 7)], radius=9),
+    "qelvo-pip": dict(body="#8c4a70", floor="#6e5068", buttons=("#f0dcc0", "#7cc4a4"), cap="#f0dcc0", cell=("#48704c", "#d8b440", None), pcb="#3f7a54",
+                      chips=[(5, 6, 13, 9), (24, 5, 13, 8), (5, 20, 10, 6), (22, 19, 14, 7)], radius=11, controls=pip_controls, ears=3),
     "lumo-dash": dict(body="#33465e", floor="#4c5c74", buttons=("#e8823c", "#7ad0c0"), cap="#e8823c", cell=("#e4e0ea", "#4f9c8c", None), pcb="#5a4a86",
-                      chips=[(4, 5, 16, 14), (25, 5, 13, 6), (25, 15, 13, 6), (5, 23, 20, 4)], radius=5),
+                      chips=[(4, 5, 16, 14), (25, 5, 13, 6), (25, 15, 13, 6), (5, 23, 20, 4)], radius=5, controls=dash_controls),
 }
 
 
@@ -530,26 +571,27 @@ def stick_top(c, x, y, r, cap):
     return c.r(round(x) - 2, round(y - r) + 2, 4, 1, shade(color(cap), 0.45))
 
 
-def draw_handheld(model, body, floor, buttons, cap, cell, pcb, chips, radius):
+def draw_handheld(model, body, floor, buttons, cap, cell, pcb, chips, radius, controls, ears=0):
     out = writer(model)
 
     # The front: glass in the middle, thumbs to the left and right. The stick is a hole here, because it sits on the inside.
     c = bevel(canvas(200, 112), 0, 0, 100, 56, radius, body)
-    slab(c, 23, 4, 54, 47, 3, LINE)
-    slab(c, 24, 5, 52, 45, 2, "#262238")
+    if ears:
+        dent(c, body, 20, 60, ears)
+    top = 5 if ears else 4
+    slab(c, 23, top, 54, 51 - top, 3, LINE)
+    slab(c, 24, top + 1, 52, 49 - top, 2, "#262238")
     c.r(27, 8, 46, 37, GLASS)
     reflections(c, 27, 8, 46, 37, GLASS)
     c.r(46, 47, 8, 1, "#6d688c")
     c.oval(13, 20, 8, 8, LINE).oval(13, 20, 7, 7, "#1e1a32")
-    c.r(10, 37, 7, 13, LINE).r(7, 40, 13, 7, LINE).r(11, 38, 5, 11, "#3a3556").r(8, 41, 11, 5, "#3a3556").r(11, 38, 5, 1, "#6d688c").r(8, 41, 3, 1, "#6d688c")
-    for (x, y), fill in zip(((87, 12), (87, 26), (81, 19), (93, 19)), (buttons[0], buttons[0], buttons[1], buttons[1])):
-        c.oval(x, y, 3.6, 3.6, LINE).oval(x, y, 2.6, 2.6, fill).dot(x - 1, y - 1, shade(color(fill), 0.5))
-    for i in range(6):
-        c.r(82 + i % 3 * 4, 40 + i // 3 * 4, 2, 2, shade(color(body), -0.45))
+    controls(c, body, buttons)
     out("handheld_screen", c)
 
     c = canvas(200, 112)
     frame(c, 0, 0, 100, 56, radius, body, floor, [(4, 11, 18, 18), (26, 5, 43, 31), (73, 6, 22, 36), (36, 41, 28, 14)])
+    if ears:
+        dent(c, body, 20, 60, ears)
     c.line([(22, 20), (26, 20)], "#d08a50").line([(69, 14), (73, 14)], "#c8503c").line([(69, 16), (73, 16)], "#1e1a32")
     c.b(8, 38, 14, 10, "#5a5470").r(10, 40, 10, 1, "#77719a").r(10, 42, 10, 1, "#77719a").r(10, 44, 10, 1, "#77719a")
     out("handheld_frame", c)
@@ -571,7 +613,7 @@ def draw_handheld(model, body, floor, buttons, cap, cell, pcb, chips, radius):
     slab(c, 0, 0, 24, 15, 4, LINE)
     slab(c, 1, 1, 22, 13, 3, body)
     c.r(3, 1, 18, 1, shade(color(body), 0.3)).r(7, 3, 10, 8, LINE).r(8, 4, 8, 6, "#8cc0e8").line([(9, 9), (13, 4)], "#d8ecff")
-    c.r(3, 4, 3, 3, LINE).dot(4, 5, cap).r(19, 4, 2, 2, buttons[0]).r(19, 8, 2, 2, buttons[1]).r(3, 9, 3, 1, LINE)
+    c.r(3, 4, 3, 3, LINE).dot(4, 5, cap).r(18, 5, 3, 2, buttons[1]).r(18, 8, 3, 3, buttons[0]).r(3, 9, 3, 1, LINE)
     save(c, f"phones/{model}/icon")
 
 
