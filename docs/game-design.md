@@ -66,7 +66,7 @@ Its own scene, entered with **E** at the bench and left with **Esc**.
 
 - A list of every device in the shop (the quick fix at the counter and the repair shelf), with pickup times
 - The selected device lies on a big repair mat, with the tools and the parts around it
-- The shelves are to the left of the bench, in the same scene: **A** slides there and **D** slides back. They show every device with its name, pickup day and progress, and the spare parts of each model
+- To the left of the bench, in the same scene, is the shelf with every device (its name, pickup day and progress) and the TV: **A** slides there and **D** slides back. A TV console that is screwed together is plugged into the TV and shows what is wrong, or a game when it works. Without a console the TV knows what the weather will be tomorrow
 - A customer ticket shows the complaint, what is known about each component and how many spare parts are in stock
 - Tools (keys 1-6): heat gun, pry tool, screwdriver, multimeter, glue, brush
 
@@ -75,7 +75,7 @@ Every step is a movement:
 - Hold the heat gun and follow the edge until it glows, run the pick along all four sides, and hold the screwdriver on each screw
 - Drag parts out of the device and new ones in from a drawer above the mat. Cables come along with the part. Old parts end up in a box that Nilla buys
 - Then it goes together again: the shield with its four screws, a line of glue around the edge, and the screen dragged on top. Then it either starts or it doesn't
-- The meter shows a number, and Dad's journal says what is normal. After three repairs of the same kind, or with the Smart meter upgrade, the answer is given directly
+- The meter shows a number, and Dad's journal says what is normal. At the bench the journal is one small page that can be dragged around and stay open next to the device. An open screen hangs in its cable, with lights in it while the battery is in, and a board that was fried by sparks is marked as broken at once. After three repairs of the same kind, or with the Smart meter upgrade, the answer is given directly
 - A dropped device has visible cracks in the glass, on phones, tablets and laptops. Other screen faults have to be measured
 - Some customers only know that something is wrong. Swapping a part that worked costs the part
 - Laptops have no glue: six screws in the cover. The keyboard is dragged back last, and then the screws go in again
@@ -86,7 +86,8 @@ Every step is a movement:
 - Strange ads: the ad tells who sent it, and the app from the same maker has to go
 - Can't read anything: the text size or the brightness is wrong
 - Handing it back too early lowers the price. Removing an app they use costs reputation
-- The photos are never deleted. The player can offer to move them to a USB stick: it frees a lot of space but takes 15 minutes
+- Sometimes it's the photos that fill it up. Deleting them is quick and free, but the player has to ask first: some customers don't care, and for others it costs 6 reputation (sending them home costs 2)
+- With the USB adapter (400 kr) the photos can be moved to a USB stick instead. It takes 15 minutes and one stick, which costs 30 kr on the computer and is sold to the customer for 79 kr
 - After three problems of the same kind, or with the app scanner upgrade, suspicious apps are marked
 
 **A quick fix:** brush the lint out of the charging port. No need to open the device.
@@ -122,9 +123,10 @@ Customers only bring repairs the shop actually offers. New services unlock as th
 | Tablets | The **Tablet kit** upgrade (4 500 kr, needs 50 reputation) |
 | Laptops, with keyboard and fan | The **Laptop bench** upgrade (9 000 kr, needs 60 reputation) |
 | Game consoles, with stick, slot, disc drive, fan and power supply | The **Console corner** upgrade (6 500 kr, needs 52 reputation) |
+| Watches, with crown and sensor | The **Watchmaker's kit** upgrade (5 500 kr, needs 50 reputation) |
 
-There are nineteen models. Seven are there from day 1, and twelve are released during the first month, at most one a day.
-A new model is in the morning news, and its first battery and port are included. Tablets, laptops and consoles wait until the shop has the tools for them.
+There are twenty-two models. Nine are there from day 1, and thirteen are released during the first month, at most one a day.
+A new model is in the morning news, and its first battery and port are included. Tablets, laptops, consoles and watches wait until the shop has the tools for them.
 
 | | Budget | Mid | Flagship |
 |---|---|---|---|
@@ -133,6 +135,7 @@ A new model is in the morning news, and its first battery and port are included.
 | Laptops | Qelvo Brick (day 17) | Lumo Book, Lumo Quill (day 32) | Pomelo Leaf (day 24) |
 | Handheld consoles | Qelvo Pip | | Lumo Dash (day 22) |
 | TV consoles | Qelvo Block (day 16) | Pomelo Hearth | Lumo Crest (day 30) |
+| Watches | Qelvo Dot | Pomelo Wink | Lumo Orbit (day 26) |
 
 **Consoles** have faults of their own, and not all of them need a new part:
 
@@ -145,6 +148,19 @@ A new model is in the morning news, and its first battery and port are included.
 
 Every console can be tested on the bench with a small game, *Cat Fish*. TV consoles use Dad's old TV for it.
 
+**Watches** are repaired under a magnifying glass. Tiny screws open the back, and a rubber seal goes around the edge. The old seal is pulled out,
+the new one is laid in its groove and pressed down all the way around. Before it's handed back it is dipped in a glass of water: bubbles mean that it leaks.
+
+**White lies:** from day 6 some customers leave out what really happened. The inside of the device shows it (a trace on the bench), and at the pickup
+the player chooses: say nothing (+1 reputation), tell them gently, or ask for 15% extra. Most are relieved to be asked (+2), some are offended (-2).
+Everything about it is in `WhiteLie`.
+
+**Used parts** are sold by Nilla for 40% of the price, when she has any. One in five is dead, which only the meter shows. They work like new ones,
+but the customer notices: 1 reputation less, and no tip.
+
+**The look of the shop** is changed on the builders' page Decor: paint, rugs, signs with a name of the player's own, and two posters (150 to 1 800 kr).
+The picture on the page shows what the mouse is over before it's bought. It earns nothing.
+
 **Apps for the player's phone** are downloaded from the AppShop:
 
 | App | Price | What it does |
@@ -154,7 +170,7 @@ Every console can be tested on the bench with a small game, *Cat Fish*. TV conso
 | TownMap | Free | Where people the player has met are, and opening hours |
 | CatCam | 19 kr | What Golfen and Balder are doing |
 
-The **Booking page** upgrade (1 200 kr, 35 reputation) brings one or two requests every morning, for one of the next two days.
+The **Booking page** upgrade (1 200 kr, 35 reputation) brings one or two requests every morning, for one of the next two days. There is room for three a day. When a day is full, the next free one can be offered instead.
 At most three a day can be accepted, and they pay 10% more. Saying no is free.
 
 **Soldering** is what the micro-soldering station is for. A broken motherboard has one bad chip out of four
@@ -178,6 +194,7 @@ mail the next morning, and after a scam the page quotes what the ad did say.
 |---|---|---|---|
 | Battery | Power bank | 110 kr | 249 kr |
 | Laptop: screen, keyboard, fan or board | Laptop sleeve | 75 kr | 199 kr |
+| Watch | Watch strap | 40 kr | 119 kr |
 | Laptop: help with apps | Mouse | 60 kr | 149 kr |
 | TV console | Controller | 95 kr | 229 kr |
 | Screen, or a phone from the window | Screen guard | 25 kr | 79 kr |
@@ -201,7 +218,7 @@ The shop itself grows in three steps, and each one changes how it looks inside a
 | Upgrade | Cost | Needs | Gives |
 |---|---|---|---|
 | Renovation | 8 000 kr | 60 reputation | New walls and floor, customers pay 10% more |
-| The shop next door | 20 000 kr | 70 reputation, Renovation | A display case for 2 more phones, 5% more customers. Rent +1 000 kr |
+| The shop next door | 20 000 kr | 70 reputation, Renovation | Room for 2 more devices for sale, 5% more customers. Rent +1 000 kr |
 | Grand reopening | 40 000 kr | 75 reputation, The shop next door | The final look and a new sign, customers pay 10% more and wait 20% longer. Rent +2 000 kr |
 
 A **market stall** (8 000 kr, 60 reputation) has room for 3 more phones and brings more buyers. Rent +400 kr.
@@ -214,9 +231,9 @@ In a simulation somebody who also works evenings has it on day 43, the first day
 
 | Day | New at the builders |
 |---|---|
-| 1 | Waiting chairs, sign, smart meter |
+| 1 | Waiting chairs, USB adapter, sign, smart meter |
 | 4-7 | Booking page, app scanner, tablet kit, bulk supplier |
-| 9-17 | Soldering station (9), console corner (12), market stall (13), laptop bench (15), renovation (17) |
+| 9-17 | Soldering station (9), watchmaker's kit (10), console corner (12), market stall (13), laptop bench (15), renovation (17) |
 | 23-32 | The shop next door (23), youth workshop 1 (29), grand reopening (32) |
 | 36-50 | Youth workshop 2 (36) and 3 (43), a second bench (50) |
 
@@ -350,6 +367,18 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Parts for one kind of device at a time on the parts website and in the notes
 - [ ] Repairs by hand, with diagnosis that gets easier over time. Playable next to the old way, to be compared
 - [x] Help with apps on phones, tablets and laptops. Ideas for later: a battery drained by an app, and photos in the wrong folder
+- [x] Settings for sound, picture, keys, gamepad and the game (language, speed of the text, pace of the day)
+- [x] Keys that can be changed
+- [x] Music, one song for each kind of place, which can be turned down on its own
+- [x] Watches, with seals and a water test
+- [x] Customers who don't tell the whole truth
+- [x] Paint, rugs, signs and posters for the shop
+- [x] Used parts
+- [x] The whole game with a gamepad, with letters on the screen for writing
+- [x] Swedish as a language, chosen in the settings
+- [x] Phones and tablets for sale stand in the window, and are seen from both the shop and the street. Watches, consoles and laptops lie in a lit display case in the front of the counter
+- [x] A corner with a TV at the bench, where consoles are tested
+- [x] A line in the morning paper when the flea market is open
 - [x] Online bookings: customers book a time and say what's wrong, so parts can be ordered in advance
 
 ## Roadmap (next steps)
@@ -594,6 +623,10 @@ Not everything is locked behind a number of days. Progression mixes story events
 
 ## Decisions
 
+- **English is written in the code, Swedish is looked up.** Every text on the screen goes through one place (`Language`), so no panel has to know about languages. A test fails when a text has no Swedish.
+- **A gamepad moves a pointer at the bench.** The repairs are made for a hand with a tool, so a pointer keeps them the same. Everywhere else the buttons do the work.
+- **A lie is never a trap.** The meter and the bench always show what is wrong. What the player says at the counter is a choice between kindness and money.
+- **Decor earns nothing.** Like the furniture in the flat: it's for the player, not for the numbers.
 - **There is always something left to look forward to.** Everything could be bought within three weeks, and after day 56 nothing was new. Upgrades now come out over 50 days, and stories and goals last until about day 100.
 - **The town is the late goal.** Bigger prices on the shop would only have made the same thing slower. What the jar pays for can be seen by everybody, and the player isn't alone in paying for it.
 - **A year is 56 days.** Long enough for four seasons, short enough to finish. The story of the first year ends there, and the player can keep going.
@@ -638,8 +671,8 @@ Smaller ideas that are not scheduled yet.
 ### Repairs and diagnosis
 
 - [x] Devices with more than one fault
-- [ ] Used parts: cheaper, but sometimes faulty
-- [ ] Customers who lie about what happened ("I never dropped it in water…")
+- [x] Used parts: cheaper, but sometimes faulty
+- [x] Customers who lie about what happened ("I never dropped it in water…")
 - [x] Tablets and laptops (with their own components like keyboard and fan), unlocked later
 - [ ] A hinge that breaks on laptops (waits for the choice between the two ways to repair)
 - [ ] More tools: microscope for motherboard work, better heat gun
@@ -665,5 +698,6 @@ The concept art is AI-generated and used only as reference and mood board. In-ga
 
 ## Credits
 
-- Font: Kenney Pixel by Kenney (kenney.nl), CC0
+- Font: Kenney Pixel by Kenney (kenney.nl), CC0, with Swedish letters added by `tools/make_font.py`
+- Music: made for the game with `tools/make_music.py`
 - Sounds: made for the game with `tools/make_sounds.py`

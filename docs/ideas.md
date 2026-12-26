@@ -110,8 +110,7 @@ Most of it is built (see "Implemented" in `game-design.md`). This is what is lef
 | Staff | A whole system of its own, with wages and moods |
 | An industrial district, hobbies | More places before the ones we have are full |
 | Dad's secret, and Dad visiting | Has to be decided first (section 4) |
-| Used parts, and choosing which services to offer | Small, but they change the balance |
-| Paint, posters and signs for the shop | Needs a lot of pictures |
+| Choosing which services to offer | Small, but it changes the balance |
 | Small personal requests, such as moving photos | Fits the app help. A good next step |
 | A power cut, and more events in town | Fun, and easier when the other events have been tried |
 | More apps on your own phone | It has the to do list, messages and notes. The calendar, the journal and calls from people could move in |
@@ -121,8 +120,7 @@ Most of it is built (see "Implemented" in `game-design.md`). This is what is lef
 
 1. Play what is built and adjust the numbers: rent, upgrade costs and prices for tablets and laptops.
 2. The first clue about the phone in the drawer, once the secret is decided.
-3. Used parts from the flea market: cheaper, but sometimes faulty.
-4. Dad comes by and comments on the shop. What he says depends on the secret.
+3. Dad comes by and comments on the shop. What he says depends on the secret.
 
 ## To decide
 
