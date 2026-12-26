@@ -30,9 +30,7 @@ public partial class PhonePanel : CanvasLayer
         Visible = false;
         ProcessMode = ProcessModeEnum.Always;
 
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.45f) };
-        shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(shade);
+        AddChild(UiFactory.CreateShade(0.45f));
 
         _case = new PhoneCase();
         _case.HomePressed += () => Tap(ShowHome);
@@ -277,8 +275,7 @@ public partial class PhonePanel : CanvasLayer
     {
         var card = new PanelContainer();
         list.AddChild(card);
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 0);
+        var column = UiFactory.CreateColumn(0);
         card.AddChild(column);
         column.AddChild(Skins.CreateText(detail, Skins.Dim, wraps: true));
         var words = Skins.CreateText(text, isUrgent ? Skins.Gold : Skins.Bright, wraps: true);

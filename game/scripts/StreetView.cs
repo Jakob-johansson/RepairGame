@@ -70,7 +70,7 @@ public abstract partial class StreetView : Node2D
     {
         var canWalk = !DialogueBox.Visible && !_panels.Any(p => p.Visible) && !Session.IsTransitioning;
         var direction = canWalk ? Input.GetVector("move_left", "move_right", "move_up", "move_down") : Vector2.Zero;
-        _player.Walk(direction, delta);
+        _player.Walk(direction);
 
         var spot = canWalk ? NearestSpot() : null;
         _prompt.Text = spot is null ? "" : $"[E] {spot.Name}";

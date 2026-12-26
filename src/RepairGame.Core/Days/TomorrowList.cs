@@ -2,7 +2,6 @@ using RepairGame.Core.Devices;
 using RepairGame.Core.Jobs;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
-using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Days;
 

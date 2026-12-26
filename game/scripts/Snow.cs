@@ -1,49 +1,37 @@
 using Godot;
 
 /// <summary>Snow in the winter and leaves in the autumn, falling slowly inside a rectangle. The faster one is <see cref="Rain"/>.</summary>
-public partial class Snow : Node2D
+public partial class Snow : FallingWeather
 {
-    private readonly Rect2 _area;
     private readonly int _amount;
     private readonly bool _isLeaves;
 
     // Godot needs a constructor without arguments to be able to create the node by itself.
-    public Snow() : this(new Rect2(0, 80, 1152, 480), 160)
+    public Snow() : this(Street, 160)
     {
     }
 
-    public Snow(Rect2 area, int amount, bool isLeaves = false)
+    public Snow(Rect2 area, int amount, bool isLeaves = false) : base(area)
     {
-        _area = area;
         _amount = amount;
         _isLeaves = isLeaves;
     }
 
-    public override void _Ready()
+    protected override void Fill(Control sky)
     {
-        // Cut off at the edges, just like the rain.
-        var clip = new Control
-        {
-            Position = _area.Position,
-            Size = _area.Size,
-            ClipContents = true,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        AddChild(clip);
-
         var image = Image.CreateEmpty(2, _isLeaves ? 1 : 2, false, Image.Format.Rgba8);
         image.Fill(Colors.White);
 
         var speed = _isLeaves ? 60f : 50f;
-        var seconds = _area.Size.Y / (speed * 0.7f);
+        var seconds = Area.Size.Y / (speed * 0.7f);
         var things = new CpuParticles2D
         {
-            Position = new Vector2(_area.Size.X / 2, -10),
+            Position = new Vector2(Area.Size.X / 2, -10),
             Amount = _amount,
             Lifetime = seconds,
             Preprocess = seconds,
             EmissionShape = CpuParticles2D.EmissionShapeEnum.Rectangle,
-            EmissionRectExtents = new Vector2(_area.Size.X / 2 + 120, 6),
+            EmissionRectExtents = new Vector2(Area.Size.X / 2 + 120, 6),
             Direction = new Vector2(-0.25f, 1),
             Spread = 16,
             Gravity = Vector2.Zero,
@@ -70,6 +58,6 @@ public partial class Snow : Node2D
             };
         }
 
-        clip.AddChild(things);
+        sky.AddChild(things);
     }
 }

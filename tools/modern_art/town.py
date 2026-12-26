@@ -454,11 +454,6 @@ def things():
     def mailbox(c):
         c.r(7, 18, 4, 18, LINE).b(0, 1, 18, 21, "#d0a04c").r(3, 6, 12, 2, "#5a3f38").b(4, 11, 10, 6, "#3c5488")
 
-    def flower_pot(c):
-        c.b(4, 14, 14, 9, "#7a5a86").b(3, 12, 16, 4, "#7a5a86").leaves(11, 8, 9, 5, amount=1.5)
-        for i in range(5):
-            c.r(4 + i * 3, 3 + (i * 5) % 7, 2, 2, ("#e08a9a", "#f0d090", "#e8e0f0")[i % 3])
-
     def crates(c):
         for x, y, w, h in ((0, 13, 18, 17), (17, 16, 14, 14), (4, 0, 14, 14)):
             c.b(x, y, w, h, "#a87850").r(x + w // 2 - 2, y + 1, 4, h - 2, "#c89868")
@@ -576,7 +571,7 @@ def things():
     make("christmas_tree", 80, 129, christmas_tree)
     make("bus_stop", 96, 65, bus_stop)
     make("lamp", 40, 90, lamp), make("bench", 62, 34, bench), make("bin", 18, 25, bin_), make("mailbox", 18, 37, mailbox)
-    make("flower_pot", 22, 24, flower_pot), make("crates", 32, 31, crates), make("road_block", 22, 106, road_block)
+    make("crates", 32, 31, crates), make("road_block", 22, 106, road_block)
     make("your_stall", 84, 77, stall("#3c5488")), make("empty_stall", 84, 77, stall("#7a7488")), make("flea_table", 66, 43, flea_table)
 
 

@@ -1,4 +1,3 @@
-using System.Linq;
 using Godot;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;

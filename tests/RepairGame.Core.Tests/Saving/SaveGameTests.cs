@@ -3,7 +3,6 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
-using RepairGame.Core.Repairs;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
@@ -209,16 +208,14 @@ public class SaveGameTests
             device.Components.Select(c => (c.Type, c.IsBroken, c.IsDirty, c.IsMeasured, c.IsReplaced)));
     }
 
-    /// <summary>There used to be a tray for new parts. What lay on it goes back to the shelf.</summary>
+    /// <summary>Older versions wrote more, like the day the player was in the middle of. That is skipped.</summary>
     [Fact]
-    public void PartsOnTheTray_InAnOldSave_EndUpOnTheShelf()
+    public void SaveWithThingsThatNoLongerExist_StillLoads()
     {
-        var workshop = CreateWorkshop();
-        var battery = PartKey.For(DeviceCatalog.PomeloX, ComponentType.Battery);
-        var before = workshop.Inventory.GetCount(battery);
-        var save = SaveGameMapper.Capture(workshop, 1, 0) with { Tray = [new SavedPart(battery.ModelId, battery.Component, 1)] };
+        var json = SaveGameSerializer.ToJson(SaveGameMapper.Capture(CreateWorkshop(), 7, 3));
+        var old = json.Insert(json.IndexOf('{') + 1, "\"Day\": { \"CurrentTime\": 700, \"HasOpened\": true }, \"Scene\": \"shop\", \"Tray\": [],");
 
-        Assert.Equal(before + 1, SaveGameMapper.RestoreWorkshop(save, PriceList.Default()).Inventory.GetCount(battery));
+        Assert.Equal(7, SaveGameSerializer.FromJson(old).CompletedDays);
     }
 
     [Fact]

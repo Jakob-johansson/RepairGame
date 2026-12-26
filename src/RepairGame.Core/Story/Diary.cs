@@ -37,6 +37,10 @@ public class Diary
                 : $"{report.CompletedJobs} repairs."
         };
 
+        // On a day off the player never saw what everybody else came in with.
+        if (day is { IsDayOff: false, Event: { } today })
+            sentences.Add(today.Memory);
+
         if (report.CompletedJobs >= 3 && report.CleanJobs == report.CompletedJobs)
             sentences.Add("Not one mistake.");
         if (report.PhonesSold > 0)

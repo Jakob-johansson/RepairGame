@@ -242,18 +242,6 @@ class Canvas(Image):
                 self.r(sx - 1, sy - 1, 2, 1, light)
         return self
 
-    def plant(self, x, floor, size=20, pot="#8a5a4a"):
-        self.b(x - 5, floor - 10, 11, 10, pot).b(x - 6, floor - 12, 13, 4, pot)
-        for i in range(9):
-            a = math.pi * (0.08 + 0.84 * i / 8)
-            length = size * (0.75 + 0.35 * math.sin(a)) * self.rnd.uniform(0.85, 1.1)
-            tip = (x + math.cos(a) * length * 0.75, floor - 12 - math.sin(a) * length)
-            tone = ("#33503f", "#476a47", "#5f8450")[i % 3]
-            half = ((x + tip[0]) / 2 + math.cos(a) * 2, (floor - 12 + tip[1]) / 2 - 2)
-            self.line([(x, floor - 12), half, tip], LINE, 4)
-            self.line([(x, floor - 12), half, tip], tone, 2)
-        return self
-
     # --- Text ---
 
     def text(self, x, y, words, c, size=1, glow=False):

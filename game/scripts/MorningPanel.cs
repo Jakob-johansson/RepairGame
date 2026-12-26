@@ -20,8 +20,7 @@ public partial class MorningPanel : PanelContainer
         var content = UiFactory.CreatePanelContent(this, "Good morning");
         _date = Skins.CreateText("", new Color("#8a7458"));
         content.AddChild(_date);
-        _news = new VBoxContainer();
-        _news.AddThemeConstantOverride("separation", 12);
+        _news = UiFactory.CreateColumn(12);
         content.AddChild(new SnugScroll(_news, 440));
         Visible = false;
     }
@@ -52,19 +51,12 @@ public partial class MorningPanel : PanelContainer
                 _ => ("sun", Skins.PaperInk)
             };
 
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 12);
+            var row = UiFactory.CreateRow(12);
             _news.AddChild(row);
             row.AddChild(UiIcons.Create(UiIcons.Get(icon), color));
 
             if (item.Kind == NewsKind.NewModel && Session.Day.NewModel is { } model)
-            {
-                var picture = new Control { CustomMinimumSize = new Vector2(52, 60) };
-                var canvas = new PixelCanvas();
-                picture.AddChild(canvas);
-                DeviceIcons.AddTo(canvas, model, new Rect2(4, 2, 44, 56));
-                row.AddChild(picture);
-            }
+                row.AddChild(DeviceIcons.Create(model, new Vector2(52, 60), new Rect2(4, 2, 44, 56)));
 
             row.AddChild(Skins.CreateText(item.Text, color, wraps: true));
         }

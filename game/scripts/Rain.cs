@@ -1,46 +1,35 @@
 using Godot;
 
 /// <summary>Falling rain inside a rectangle: the whole street, or the glass of a window.</summary>
-public partial class Rain : Node2D
+public partial class Rain : FallingWeather
 {
     private const float DropSpeed = 520f;
 
-    private readonly Rect2 _area;
     private readonly int _drops;
 
     // Godot needs a constructor without arguments to be able to create the node by itself.
-    public Rain() : this(new Rect2(0, 80, 1152, 480), 240)
+    public Rain() : this(Street, 240)
     {
     }
 
-    public Rain(Rect2 area, int drops)
+    public Rain(Rect2 area, int drops) : base(area)
     {
-        _area = area;
         _drops = drops;
     }
 
-    public override void _Ready()
+    protected override void Fill(Control sky)
     {
-        // Cut off at the edges, so the rain never falls on the wall under a window.
-        var clip = new Control
-        {
-            Position = _area.Position,
-            Size = _area.Size,
-            ClipContents = true,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        AddChild(clip);
-        clip.AddChild(UiFactory.CreateRect(Vector2.Zero, _area.Size, new Color("#2a3458", 0.2f)));
+        sky.AddChild(UiFactory.CreateRect(Vector2.Zero, Area.Size, new Color("#2a3458", 0.2f)));
 
-        var seconds = _area.Size.Y / DropSpeed + 0.1f;
-        clip.AddChild(new CpuParticles2D
+        var seconds = Area.Size.Y / DropSpeed + 0.1f;
+        sky.AddChild(new CpuParticles2D
         {
-            Position = new Vector2(_area.Size.X / 2, -10),
+            Position = new Vector2(Area.Size.X / 2, -10),
             Amount = _drops,
             Lifetime = seconds,
             Preprocess = seconds,
             EmissionShape = CpuParticles2D.EmissionShapeEnum.Rectangle,
-            EmissionRectExtents = new Vector2(_area.Size.X / 2 + 40, 6),
+            EmissionRectExtents = new Vector2(Area.Size.X / 2 + 40, 6),
             Direction = new Vector2(-0.12f, 1),
             Spread = 0,
             Gravity = Vector2.Zero,

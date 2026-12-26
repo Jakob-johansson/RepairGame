@@ -1,4 +1,3 @@
-using RepairGame.Core.Days;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Town;
 
@@ -28,8 +27,6 @@ public static class RadioStory
         dayNumber >= FromDay && seen.Contains("ralf_radio") && !seen.Contains(FirstDialogue);
 
     public static IReadOnlyList<string> Found(IReadOnlySet<string> seen) => Helpers.Where(p => seen.Contains(HelpDialogue(p))).ToList();
-
-    public static bool IsCollecting(IReadOnlySet<string> seen) => seen.Contains(PlanDialogue) && Found(seen).Count < EnoughHelpers;
 
     public static bool NeedsMast(IReadOnlySet<string> seen) => seen.Contains(PlanDialogue) && Found(seen).Count >= EnoughHelpers;
 

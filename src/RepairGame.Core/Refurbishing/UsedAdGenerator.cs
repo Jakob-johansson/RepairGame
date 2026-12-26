@@ -100,7 +100,7 @@ public class UsedAdGenerator(Random random)
         var offers = new PhoneOfferGenerator(random);
         var first = offers.PickFault(model.Components);
         ComponentType? second = random.NextDouble() < TwoFaultsChance ? offers.PickFault(model.Components.Where(c => c != first)) : null;
-        var device = new Device(model, model.Components.Select(c => new Component(c, isBroken: c == first || c == second)));
+        var device = Device.CreateBroken(model, first, second);
 
         var text = Pick(Faults[first]) + (second is { } other ? $" And one more thing: {Pick(Faults[other])}" : $" {Pick(Endings)}");
         var price = UsedPhonePrices.Broken(model) * (0.85 + random.NextDouble() * 0.4) * (second is null ? 1 : 0.75);

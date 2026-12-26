@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -13,8 +12,6 @@ public partial class TownView : StreetView
     private const float WorldWidth = 1800f;
     private const float WorldHeight = 1000f;
     private const float FrontY = 400f;       // where the houses meet the pavement
-    private const float RoadTop = 470f;
-    private const float RoadBottom = 620f;
     private const float FenceY = 730f;
 
     private static readonly Vector2 ShopDoor = new(195, 428);

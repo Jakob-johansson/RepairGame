@@ -5,7 +5,6 @@ using RepairGame.Core.Jobs;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
-using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Tests.Days;
 

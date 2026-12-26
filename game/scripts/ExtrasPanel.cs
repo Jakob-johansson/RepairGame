@@ -42,8 +42,7 @@ public partial class ExtrasPanel : PanelContainer
             var column = new VBoxContainer();
             card.AddChild(column);
 
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 10);
+            var row = UiFactory.CreateRow(10);
             column.AddChild(row);
             var picture = new Control { CustomMinimumSize = new Vector2(64, 64) };
             var canvas = new PixelCanvas();
@@ -51,8 +50,7 @@ public partial class ExtrasPanel : PanelContainer
             AccessoryArt.Draw(canvas, accessory.Type);
             row.AddChild(picture);
 
-            var words = new VBoxContainer();
-            words.AddThemeConstantOverride("separation", 0);
+            var words = UiFactory.CreateColumn(0);
             row.AddChild(words);
             words.AddChild(Skins.CreateText(accessory.Name, Skins.PaperInk));
             words.AddChild(Skins.CreateText($"{accessory.Price} kr", Skins.PaperRed));

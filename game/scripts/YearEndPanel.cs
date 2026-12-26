@@ -21,13 +21,10 @@ public partial class YearEndPanel : PanelContainer
         CustomMinimumSize = new Vector2(600, 0);
         Visible = false;
 
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 28);
+        var margin = UiFactory.CreateMargin(28);
         AddChild(margin);
 
-        var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 16);
+        var content = UiFactory.CreateColumn(16);
         margin.AddChild(content);
 
         _title = UiFactory.CreateLabel();

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Apps;
-using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Refurbishing;
 using RepairGame.Core.Shop;
@@ -36,8 +35,7 @@ public partial class PhonePanel
         foreach (var app in AppShop.All)
         {
             var column = AddEmptyCard(list);
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 12);
+            var row = UiFactory.CreateRow(12);
             column.AddChild(row);
             row.AddChild(new AppIcon(app.Name));
 
@@ -121,13 +119,8 @@ public partial class PhonePanel
 
     private static HBoxContainer CreateAdLine(UsedAd ad)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        var picture = new Control { CustomMinimumSize = new Vector2(48, 56) };
-        var canvas = new PixelCanvas();
-        picture.AddChild(canvas);
-        DeviceIcons.AddTo(canvas, ad.Model, new Rect2(2, 2, 44, 52));
-        row.AddChild(picture);
+        var row = UiFactory.CreateRow(12);
+        row.AddChild(DeviceIcons.Create(ad.Model, new Vector2(48, 56), new Rect2(2, 2, 44, 52)));
 
         var words = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         words.AddThemeConstantOverride("separation", 0);
@@ -148,8 +141,7 @@ public partial class PhonePanel
         column.AddChild(Skins.CreateText(ad.Text, Skins.Bright, wraps: true));
         column.AddChild(Skins.CreateText($"Seller: {ad.Seller}. {ad.SellerInfo}", Skins.Dim, wraps: true));
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 10);
+        var buttons = UiFactory.CreateRow(10);
         list.AddChild(buttons);
         buttons.AddChild(CreateButton("Back", ShowScanner));
         var buy = CreateButton($"Buy it ({ad.Cost} kr)", () =>
@@ -298,8 +290,7 @@ public partial class PhonePanel
     {
         var card = new PanelContainer();
         list.AddChild(card);
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 6);
+        var column = UiFactory.CreateColumn(6);
         card.AddChild(column);
         return column;
     }

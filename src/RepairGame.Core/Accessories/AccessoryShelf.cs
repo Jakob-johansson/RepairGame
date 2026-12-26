@@ -9,7 +9,6 @@ public class AccessoryShelf
     private readonly Dictionary<Accessory, int> _stock = new();
     private readonly Dictionary<Accessory, int> _ordered = new();
 
-    public IReadOnlyDictionary<Accessory, int> Stock => _stock;
     public IReadOnlyDictionary<Accessory, int> Ordered => _ordered;
 
     public static AccessoryShelf StartingStock()

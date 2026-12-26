@@ -45,13 +45,10 @@ public partial class DialogueBox : PanelContainer
         GrowVertical = AtTop ? GrowDirection.End : GrowDirection.Begin;
         Visible = false;
 
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 16);
+        var margin = UiFactory.CreateMargin(16);
         AddChild(margin);
 
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 16);
+        var row = UiFactory.CreateRow(16);
         margin.AddChild(row);
 
         BuildPortrait(row);

@@ -1,6 +1,5 @@
 using Godot;
 using RepairGame.Core.Days;
-using RepairGame.Core.Shop;
 using RepairGame.Core.Town;
 
 public partial class GameHud: CanvasLayer

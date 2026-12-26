@@ -54,8 +54,7 @@ public partial class SavedGames : PanelContainer
     {
         var card = new PanelContainer { CustomMinimumSize = new Vector2(0, 92) };
         card.AddThemeStyleboxOverride("panel", Skins.CreateInset(10));
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 14);
+        var row = UiFactory.CreateRow(14);
         card.AddChild(row);
 
         if (!SaveFile.Exists(slot))

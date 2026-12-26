@@ -7,17 +7,13 @@ public static class UiFactory
 {
     public static VBoxContainer CreatePanelContent(PanelContainer panel, string title, int margin = 16, bool closesWithE = true)
     {
-        var marginBox = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            marginBox.AddThemeConstantOverride(side, margin);
+        var marginBox = CreateMargin(margin);
         panel.AddChild(marginBox);
 
-        var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 10);
+        var content = CreateColumn(10);
         marginBox.AddChild(content);
 
-        var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", 8);
+        var header = CreateRow(8);
         content.AddChild(header);
         var heading = CreateLabel(title.ToUpperInvariant());
         heading.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -38,6 +34,31 @@ public static class UiFactory
         content.AddChild(CreateDivider());
 
         return content;
+    }
+
+    /// <summary>Things under each other, with <paramref name="gap"/> pixels between them.</summary>
+    public static VBoxContainer CreateColumn(int gap)
+    {
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", gap);
+        return column;
+    }
+
+    /// <summary>Things next to each other, with <paramref name="gap"/> pixels between them.</summary>
+    public static HBoxContainer CreateRow(int gap)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", gap);
+        return row;
+    }
+
+    /// <summary>The same empty space on all four sides of what is put inside.</summary>
+    public static MarginContainer CreateMargin(int space)
+    {
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
+            margin.AddThemeConstantOverride(side, space);
+        return margin;
     }
 
     /// <summary>Everything that opens on top of a room is in this group, so texts on the screen can stay out of its way.</summary>
@@ -127,6 +148,14 @@ public static class UiFactory
         Color = color,
         MouseFilter = Control.MouseFilterEnum.Ignore
     };
+
+    /// <summary>Darkens the whole window behind a menu, and takes the clicks that miss it.</summary>
+    public static ColorRect CreateShade(float darkness)
+    {
+        var shade = new ColorRect { Color = new Color(0, 0, 0, darkness) };
+        shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        return shade;
+    }
 
     /// <summary>Removes everything from a list before it's filled again.</summary>
     public static void Clear(Node parent)

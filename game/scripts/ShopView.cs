@@ -3,19 +3,17 @@ using System.Linq;
 using Godot;
 using RepairGame.Core.Days;
 using RepairGame.Core.Dialogues;
-using RepairGame.Core.Devices;
-using RepairGame.Core.Shop;
 using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
-public partial class ShopView : Node2D
+/// <summary>The shop. The player stands behind the counter, and the customers in front of it.</summary>
+public partial class ShopView : RoomView
 {
-    private const float FloorY = 328f;
+    private const float QueueY = 328f;
     private const float BackOfFloorY = 297f;
     private const float BehindCounterY = 274f;
     private const float QueueSpacing = 54f;
     private const float PlayerMinX = 344f;
-    private const float PlayerMaxX = 744f;
     private const float CounterX = 374f;
     private const float ExtrasX = 442f;
     private const float StorageDoorX = 734f;
@@ -24,7 +22,7 @@ public partial class ShopView : Node2D
     private const float DoorX = 52f;
     private const float TableX = 300f;
 
-    private static readonly Vector2 FirstInQueue = new(226, FloorY);
+    private static readonly Vector2 FirstInQueue = new(226, QueueY);
     private const float LastInQueueX = 30f;
     private static readonly Vector2 AtCounter = new(298, 336);
 
@@ -42,50 +40,39 @@ public partial class ShopView : Node2D
     private CustomerNpc? _counterNpc;
     private CustomerNpc? _visitor;
     private Node2D? _youths;
-    private PlayerCharacter _player = null!;
-    private GameHud _hud = null!;
-    private Interaction[] _interactions = null!;
 
     private CounterPanel _counterPanel = null!;
     private PhoneHelpPanel _phoneHelp = null!;
     private ShelfPanel _shelfPanel = null!;
     private ExtrasPanel _extrasPanel = null!;
     private OrderPanel _orderPanel = null!;
-    private DialogueBox _dialogueBox = null!;
 
+    protected override string Hint => BuildHint();
 
-    private static GameSession Session => GameSession.Instance;
+    // While the shop is open the player stays behind the counter.
+    protected override float MinX => TownHours.CanGoOut(Session.Day) ? DoorX : PlayerMinX;
+    protected override float MaxX => 744f;
 
-    private bool IsStationPanelOpen =>
-        _counterPanel.Visible || _phoneHelp.Visible || _shelfPanel.Visible || _extrasPanel.Visible || _orderPanel.Visible;
+    protected override float StartX => Session.ArrivalPoint switch
+    {
+        GameSession.FromStorage => StorageDoorX,
+        GameSession.FromBench => BenchX,
+        GameSession.FromTown => DoorX,
+        _ => CounterX
+    };
 
     public override void _Ready()
     {
-        RoomView.ZoomIn(this);
-        BuildRoom();
-        BuildHud();
-        BuildInteractions();
-
-        var startX = Session.ArrivalPoint switch
-        {
-            GameSession.FromStorage => StorageDoorX,
-            GameSession.FromBench => BenchX,
-            GameSession.FromTown => DoorX,
-            _ => CounterX
-        };
-        _player.Position = new Vector2(startX, FloorAt(startX));
-
+        base._Ready();
         SyncCustomers(placeInstantly: true);
         SyncVisitor(placeInstantly: true);
-        _hud.Refresh(BuildHint());
     }
 
     public override void _Process(double delta)
     {
-        MovePlayer(delta);
+        base._Process(delta);
         SyncCustomers(placeInstantly: false);
         SyncVisitor(placeInstantly: false);
-        _hud.Refresh(BuildHint());
 
         _room.IsNight = _counterNight.Visible = Session.Day.IsOver;
         if (_youths is null && YouthWorkshop.IsEvening(Session.Day, Session.Workshop) && !IsLongTableDay)
@@ -93,57 +80,8 @@ public partial class ShopView : Node2D
         RefreshWindowPhones();
     }
 
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (Session.IsTransitioning)
-            return;
-
-        if (_phoneHelp.Visible && (@event.IsActionPressed("interact") || @event.IsActionPressed("cancel")))
-        {
-            ClosePhoneHelp();
-            GetViewport().SetInputAsHandled();
-        }
-        else if (@event.IsActionPressed("interact"))
-        {
-            if (IsStationPanelOpen)
-                CloseStationPanels();
-            else
-                Interaction.Nearest(_interactions, _player.Position.X)?.Run();
-
-            GetViewport().SetInputAsHandled();
-        }
-        else if (IsStationPanelOpen && @event.IsActionPressed("cancel"))
-        {
-            CloseStationPanels();
-            GetViewport().SetInputAsHandled();
-        }
-    }
-
-    // --- Movement and interaction ---
-
-    private void MovePlayer(double delta)
-    {
-        if (IsStationPanelOpen || _dialogueBox.Visible)
-        {
-            _player.StandStill();
-            _player.SetPrompt("");
-            return;
-        }
-
-        var direction = Input.GetAxis("move_left", "move_right");
-
-        // While the shop is open the player stays behind the counter.
-        var minX = TownHours.CanGoOut(Session.Day) ? DoorX : PlayerMinX;
-        _player.Walk(direction, (float)delta, minX, PlayerMaxX);
-        _player.Position = new Vector2(_player.Position.X, FloorAt(_player.Position.X));
-
-        var nearest = Interaction.Nearest(_interactions, _player.Position.X);
-        _player.SetPrompt(nearest is null ? "" : $"[E] {nearest.Name}");
-        _player.Rest = nearest?.Looks ?? Facing.Down;
-    }
-
     /// <summary>The counter stands out in the room, so the player walks around its corners to get behind it.</summary>
-    private static float FloorAt(float x)
+    protected override float FloorAt(float x)
     {
         // First to the back of the floor, beside the counter. The last bit is on the wall, so there the counter has to hide both feet.
         var beside = Mathf.Clamp(Mathf.Min(x - 236, 508 - x) / 36, 0, 1);
@@ -152,21 +90,38 @@ public partial class ShopView : Node2D
         return Mathf.Lerp(back, BehindCounterY, hidden);
     }
 
-    private void BuildInteractions()
+    protected override void BuildInteractions()
     {
-        _interactions = new[]
-        {
-            new Interaction("Go out", DoorX, GoOut),
-            new Interaction("Counter", CounterX, OpenCounter, Facing.Down),
-            new Interaction("Extras", ExtrasX, () => _extrasPanel.Open(Session.Workshop, Session.Day)),
-            new Interaction("Shelf", 510f, () => _shelfPanel.Open(Session.Workshop)),
-            new Interaction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day)),
-            new Interaction("Bench", BenchX, OpenBench),
-            new Interaction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop))
-        };
+        BuildPanels();
+
+        AddInteraction("Go out", DoorX, GoOut);
+        AddInteraction("Counter", CounterX, OpenCounter, Facing.Down);
+        AddInteraction("Extras", ExtrasX, () => _extrasPanel.Open(Session.Workshop, Session.Day));
+        AddInteraction("Shelf", 510f, () => _shelfPanel.Open(Session.Workshop));
+        AddInteraction("Computer", ComputerX, () => _orderPanel.Open(Session.Workshop, Session.Day));
+        AddInteraction("Bench", BenchX, OpenBench);
+        AddInteraction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop));
 
         if (IsLongTableDay)
-            _interactions = [.. _interactions, new Interaction("Push the counter aside", TableX, SetTable)];
+            AddInteraction("Push the counter aside", TableX, SetTable);
+    }
+
+    private void BuildPanels()
+    {
+        _counterPanel = AddPanel(new CounterPanel { Position = new Vector2(300, 70) });
+        _counterPanel.CustomerServed += OnCustomerServed;
+        _counterPanel.QuickFixFinished += OnQuickFixFinished;
+        _counterPanel.OpenShopPressed += OnOpenShopPressed;
+        _counterPanel.PhoneHelpPressed += OpenPhoneHelp;
+
+        _shelfPanel = AddPanel(new ShelfPanel { Position = new Vector2(300, 70) });
+        _extrasPanel = AddPanel(new ExtrasPanel { Position = new Vector2(190, 100) });
+
+        _orderPanel = AddPanel(new OrderPanel());
+        _orderPanel.OrderPlaced += message => Session.Message = message;
+
+        _phoneHelp = AddPanel(new PhoneHelpPanel());
+        _phoneHelp.Closed += ClosePhoneHelp;
     }
 
     // --- The youth workshop ---
@@ -181,7 +136,7 @@ public partial class ShopView : Node2D
         for (var i = 0; i < YouthWorkshop.Members.Count; i++)
             _youths.AddChild(new CharacterSprite(YouthWorkshop.Members[i], turns: true)
             {
-                Position = new Vector2(left + 40 + i * 72, FloorY - 8),
+                Position = new Vector2(left + 40 + i * 72, QueueY - 8),
                 LooksAround = true
             });
 
@@ -192,7 +147,7 @@ public partial class ShopView : Node2D
             .Box(left + 104, top - 20, 34, 20, "#b8b2b2").Rect(left + 110, top - 22, 22, 4, "#373636")
             .Phone(left + 154, top - 6, 24, 8, "#797979", "#305e8a").Box(left + 190, top - 14, 12, 14, "#e8dcc8");
 
-        _interactions = [.. _interactions, new Interaction("The youth workshop", left + 110, JoinYouthWorkshop, Facing.Down)];
+        AddInteraction("The youth workshop", left + 110, JoinYouthWorkshop, Facing.Down);
     }
 
     private void JoinYouthWorkshop()
@@ -204,7 +159,7 @@ public partial class ShopView : Node2D
         }
 
         if (Session.Dialogues.FindUnlocked(YouthWorkshop.HostName, DialogueMoment.Youth, Session.SeenDialogues, Session.Workshop.YouthEvenings) is { } dialogue)
-            _dialogueBox.Open(dialogue, FinishYouthEvening);
+            Open(dialogue, FinishYouthEvening);
         else
             FinishYouthEvening();
     }
@@ -260,7 +215,7 @@ public partial class ShopView : Node2D
         if (dialogue is null)
             _counterPanel.Open(Session.Day);
         else
-            _dialogueBox.Open(dialogue, () => _counterPanel.Open(Session.Day));
+            Open(dialogue, () => _counterPanel.Open(Session.Day));
     }
 
     // --- Somebody who only wanted to say something ---
@@ -273,17 +228,17 @@ public partial class ShopView : Node2D
             _visitor = SpawnCustomer(visit.Customer!, null, placeInstantly ? VisitorSpot : CustomerNpc.Door);
             _visitor.HidePatience();
             _visitor.MoveTo(VisitorSpot, Facing.Up);
-            _interactions = [.. _interactions, new Interaction(visit.Customer!, VisitorX, () => TalkToVisitor(visit), Facing.Down)];
+            AddInteraction(visit.Customer!, VisitorX, () => TalkToVisitor(visit), Facing.Down);
             if (!placeInstantly)
                 Session.Sounds.Play("shop_door");
         }
-        else if (visit is null && _visitor is not null && !_dialogueBox.Visible)
+        else if (visit is null && _visitor is not null && !IsTalking)
         {
             SendVisitorHome(happy: false);
         }
     }
 
-    private void TalkToVisitor(Dialogue visit) => _dialogueBox.Open(visit, () =>
+    private void TalkToVisitor(Dialogue visit) => Open(visit, () =>
     {
         Session.Day.HasHadVisitor = true;
         SendVisitorHome(happy: true);
@@ -291,9 +246,12 @@ public partial class ShopView : Node2D
 
     private void SendVisitorHome(bool happy)
     {
-        _visitor?.Leave(happy);
+        if (_visitor is null)
+            return;
+
+        RemoveInteraction(_visitor.CustomerName);
+        _visitor.Leave(happy);
         _visitor = null;
-        _interactions = _interactions.Where(i => i.X != VisitorX).ToArray();
     }
 
     private void GoOut()
@@ -309,8 +267,8 @@ public partial class ShopView : Node2D
     {
         Session.OpenShop();
 
-        // Close the panel, so the player sees the first customer walk in.
-        CloseStationPanels();
+        // So the player sees the first customer walk in.
+        ClosePanels();
     }
 
     private void OpenBench()
@@ -324,21 +282,19 @@ public partial class ShopView : Node2D
         Session.ChangeScene(GameSession.BenchScene, GameSession.FromShop);
     }
 
-    private void CloseStationPanels()
+    protected override void ClosePanels()
     {
-        _counterPanel.Visible = false;
-        _phoneHelp.Visible = false;
-        _shelfPanel.Visible = false;
-        _extrasPanel.Visible = false;
-        _orderPanel.Visible = false;
+        if (_phoneHelp.Visible)
+            ClosePhoneHelp();
+        else
+            base.ClosePanels();
     }
 
     // --- Building the scene ---
 
-    private void BuildRoom()
+    protected override void BuildRoom()
     {
-        var stage = Session.Workshop.Upgrades.ShopStage;
-        _room = CreateRoom(stage);
+        _room = CreateRoom(Session.Workshop.Upgrades.ShopStage);
         AddChild(_room);
         _windowPhones = new Node2D();
         AddChild(_windowPhones);
@@ -346,11 +302,12 @@ public partial class ShopView : Node2D
 
         if (LongTable.IsDone(Session.SeenDialogues))
             AddPhotograph();
+    }
 
-        // From the back to the front: the player, the counter, and the customers.
-        _player = new PlayerCharacter { WalkSpeed = RoomView.IndoorSpeed };
-        AddChild(_player);
-
+    // First the counter, and then the customers in front of it.
+    protected override void BuildInFrontOfPlayer()
+    {
+        var stage = Session.Workshop.Upgrades.ShopStage;
         var counter = new Rect2(248, 172, 248, 156);
         ArtStyle.AddPicture(this, $"rooms/counter_{stage}", counter);
         _counterNight = new Node2D { Visible = false };
@@ -359,7 +316,6 @@ public partial class ShopView : Node2D
 
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
-        AddChild(new RoomMood());
     }
 
     /// <summary>The room without the counter.</summary>
@@ -406,39 +362,6 @@ public partial class ShopView : Node2D
         var hasDisplayCase = Session.Workshop.Upgrades.ShopStage >= 2;
         for (var i = 3; hasDisplayCase && i < Mathf.Min(5, phones.Count); i++)
             DeviceIcons.AddTo(canvas, phones[i].Device.Model, new Rect2(292 + (i - 3) * 38, 130, 20, 38));
-    }
-
-    private void BuildHud()
-    {
-        _hud = new GameHud();
-        AddChild(_hud);
-
-        _counterPanel = new CounterPanel { Position = new Vector2(300, 70) };
-        _counterPanel.CustomerServed += OnCustomerServed;
-        _counterPanel.QuickFixFinished += OnQuickFixFinished;
-        _counterPanel.OpenShopPressed += OnOpenShopPressed;
-        _counterPanel.PhoneHelpPressed += OpenPhoneHelp;
-        _hud.AddChild(_counterPanel);
-
-        _shelfPanel = new ShelfPanel { Position = new Vector2(300, 70) };
-        _hud.AddChild(_shelfPanel);
-
-        _extrasPanel = new ExtrasPanel { Position = new Vector2(190, 100) };
-        _hud.AddChild(_extrasPanel);
-
-        _orderPanel = new OrderPanel();
-        _orderPanel.OrderPlaced += OnOrderPlaced;
-        _hud.AddChild(_orderPanel);
-
-        _phoneHelp = new PhoneHelpPanel();
-        _phoneHelp.Closed += ClosePhoneHelp;
-        _hud.AddChild(_phoneHelp);
-
-        foreach (var panel in new Control[] { _counterPanel, _shelfPanel, _extrasPanel, _orderPanel, _phoneHelp })
-            panel.AddToGroup(UiFactory.PanelGroup);
-
-        _dialogueBox = new DialogueBox { AtTop = true };
-        _hud.AddChild(_dialogueBox);
     }
 
     // --- Customers ---
@@ -535,11 +458,6 @@ public partial class ShopView : Node2D
         Session.Announce(message);
         _counterNpc?.Leave(happy);
         _counterNpc = null;
-    }
-
-    private void OnOrderPlaced(string message)
-    {
-        Session.Message = message;
     }
 
     private string BuildHint()

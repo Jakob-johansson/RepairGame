@@ -28,9 +28,8 @@ public partial class OrderPanel : Control
 
     private enum Page { Parts, Accessories, Chips, Used, Cart, Calendar, Bookings, Builders, Home }
 
-    /// <param name="Tab">What the tab in the browser says.</param>
     /// <param name="Accent">The colour of the header and the buttons.</param>
-    private sealed record Site(string Tab, string Address, string Name, string Slogan, string Accent, string Background);
+    private sealed record Site(string Address, string Name, string Slogan, string Accent, string Background);
 
     private const string PartsShop = "sparely.shop";
 
@@ -42,7 +41,7 @@ public partial class OrderPanel : Control
     // Almost the whole window. The notices are at the bottom while it's open.
     private static readonly Rect2 Screen = new(20, 14, 1112, 556);
 
-    private static readonly Site Stall = new("", "", "Nilla's parts", "Use them today. The computer is cheaper.", "#7a5236", "#c9a77c");
+    private static readonly Site Stall = new("", "Nilla's parts", "Use them today. The computer is cheaper.", "#7a5236", "#c9a77c");
 
     private Page _page = Page.Parts;
     private UsedAd? _openAd;
@@ -65,15 +64,15 @@ public partial class OrderPanel : Control
 
     private Site CurrentSite => IsDealer ? Stall : _page switch
     {
-        Page.Parts => new("Parts", $"www.{PartsShop}/{_selectedModel.Id}", "Sparely", $"Here tomorrow. {Workshop.BulkThreshold} are cheaper!", "#2f6fae", "#eef2f8"),
-        Page.Accessories => new("Extras", $"www.{PartsShop}/accessories", "Sparely", "On your hooks tomorrow.", "#2f6fae", "#eef2f8"),
-        Page.Chips => new("Chips", $"www.{PartsShop}/chips", "Sparely", "In your mailbox tomorrow.", "#2f6fae", "#eef2f8"),
-        Page.Cart => new("Parts", $"www.{PartsShop}/your-order", "Sparely", "Change your mind until you go to bed.", "#2f6fae", "#eef2f8"),
-        Page.Used => new("Used", "www.rummage.market" + (_openAd is null ? "/devices" : $"/ad-by-{_openAd.Seller.ToLowerInvariant().Replace(' ', '-')}"), "Rummage", "Everybody sells. Nobody checks.", "#b0522f", "#faf3ec"),
-        Page.Calendar => new("Calendar", "my.calendar/week", "My week", "Nobody is promised anything on a day off.", "#b0483e", "#f8f1ee"),
-        Page.Builders => new("Builders", "www.hammerandson.build/your-shop", "Hammer & Son", "We start at once, and sing while we work.", "#a8642a", "#f8f2e8"),
-        Page.Home => new("Home", "www.nestling.shop", "Nestling", "Things for the flat. None of them earn any money.", "#3f7f52", "#f0f5ec"),
-        _ => new("Bookings", "our-shop.book/requests", "Our shop", $"They say what's wrong first. At most {BookingCalendar.MaxPerDay} a day.", "#6a4fb0", "#f3f0fa")
+        Page.Parts => new($"www.{PartsShop}/{_selectedModel.Id}", "Sparely", $"Here tomorrow. {Workshop.BulkThreshold} are cheaper!", "#2f6fae", "#eef2f8"),
+        Page.Accessories => new($"www.{PartsShop}/accessories", "Sparely", "On your hooks tomorrow.", "#2f6fae", "#eef2f8"),
+        Page.Chips => new($"www.{PartsShop}/chips", "Sparely", "In your mailbox tomorrow.", "#2f6fae", "#eef2f8"),
+        Page.Cart => new($"www.{PartsShop}/your-order", "Sparely", "Change your mind until you go to bed.", "#2f6fae", "#eef2f8"),
+        Page.Used => new("www.rummage.market" + (_openAd is null ? "/devices" : $"/ad-by-{_openAd.Seller.ToLowerInvariant().Replace(' ', '-')}"), "Rummage", "Everybody sells. Nobody checks.", "#b0522f", "#faf3ec"),
+        Page.Calendar => new("my.calendar/week", "My week", "Nobody is promised anything on a day off.", "#b0483e", "#f8f1ee"),
+        Page.Builders => new("www.hammerandson.build/your-shop", "Hammer & Son", "We start at once, and sing while we work.", "#a8642a", "#f8f2e8"),
+        Page.Home => new("www.nestling.shop", "Nestling", "Things for the flat. None of them earn any money.", "#3f7f52", "#f0f5ec"),
+        _ => new("our-shop.book/requests", "Our shop", $"They say what's wrong first. At most {BookingCalendar.MaxPerDay} a day.", "#6a4fb0", "#f3f0fa")
     };
 
     public override void _Ready()
@@ -131,8 +130,7 @@ public partial class OrderPanel : Control
 
         _header = new PanelContainer { Size = new Vector2(area.Size.X, 0) };
         _pageBack.AddChild(_header);
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 18);
+        var line = UiFactory.CreateRow(18);
         _header.AddChild(line);
         _siteName = Skins.CreateText("", Colors.White);
         line.AddChild(_siteName);
@@ -398,263 +396,6 @@ public partial class OrderPanel : Control
         MouseFilter = MouseFilterEnum.Ignore
     };
 
-    // --- Ads for used devices ---
-
-    /// <summary>The list only shows the picture and the price. What is really for sale is in the ad itself.</summary>
-    private void ShowAds()
-    {
-        var day = _day!;
-        if (_openAd is { } open)
-        {
-            ShowAd(open);
-            return;
-        }
-
-        foreach (var arrived in day.ArrivedAds)
-        {
-            var news = new PanelContainer();
-            news.AddThemeStyleboxOverride("panel", Skins.CreateBox(arrived.IsScam ? "#f6dcd2" : "#deeed8", 4, margin: 10));
-            news.AddChild(Skins.CreateText(arrived.Arrival + (arrived.IsScam ? $"\nThe ad did say: \"...{arrived.Sign}...\"" : ""), Skins.Ink, wraps: true));
-            _content.AddChild(news);
-        }
-
-        foreach (var ad in day.Ads)
-        {
-            var row = AddAdCard(ad, new Vector2(64, 64));
-            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            words.AddThemeConstantOverride("separation", 0);
-            words.AddChild(Skins.CreateText(ad.Title, Skins.Ink));
-            words.AddChild(Skins.CreateText($"{ad.Price} kr", new Color("#b0522f")));
-            row.AddChild(words);
-
-            var read = CreateButton("Read the ad", () =>
-            {
-                _openAd = ad;
-                _scroll.ScrollVertical = 0;
-                Refresh();
-            });
-            read.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(read);
-        }
-
-        var onTheWay = _workshop!.BoughtAds.Count;
-        _content.AddChild(Skins.CreateText((onTheWay > 0 ? $"On its way to you: {string.Join(", ", _workshop.BoughtAds.Select(a => a.Model.Name))}. " : "")
-            + "New ads every morning.", Skins.FadedInk, wraps: true));
-    }
-
-    private void ShowAd(UsedAd ad)
-    {
-        var row = AddAdCard(ad, new Vector2(170, 210));
-        var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        words.AddThemeConstantOverride("separation", 10);
-        words.AddChild(Skins.CreateText(ad.Title, Skins.Ink));
-        words.AddChild(Skins.CreateText(ad.Text, Skins.Ink, wraps: true));
-        words.AddChild(Skins.CreateText($"Seller: {ad.Seller}. {ad.SellerInfo}", Skins.FadedInk, wraps: true));
-        words.AddChild(Skins.CreateText($"{ad.Price} kr + {UsedAd.Shipping} kr shipping. No returns.", new Color("#b0522f"), wraps: true));
-        row.AddChild(words);
-
-        _content.AddChild(Skins.CreateText($"A {ad.Model.Name} that works sells for {UsedPhonePrices.Working(ad.Model)} kr in your window.", Skins.FadedInk, wraps: true));
-
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 12);
-        _content.AddChild(buttons);
-        buttons.AddChild(CreateButton("Back to the list", () => GoTo(Page.Used)));
-        var buy = CreateButton($"Buy it ({ad.Cost} kr)", () =>
-        {
-            _day!.BuyAd(ad);
-            OrderPlaced?.Invoke($"Paid {ad.Cost} kr to {ad.Seller} for the {ad.Model.Name}. It should be here tomorrow.");
-            GoTo(Page.Used);
-        });
-        buy.Disabled = !_day!.CanBuyAd(ad);
-        buttons.AddChild(buy);
-    }
-
-    private HBoxContainer AddAdCard(UsedAd ad, Vector2 pictureSize)
-    {
-        var card = new PanelContainer();
-        _content.AddChild(card);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 16);
-        card.AddChild(row);
-
-        // Every ad has the same nice photo. The words are what matters.
-        var frame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        frame.AddThemeStyleboxOverride("panel", Skins.CreateBox("#dcc9b4", 3, margin: 6));
-        var picture = new Control { CustomMinimumSize = pictureSize };
-        frame.AddChild(picture);
-        row.AddChild(frame);
-        var zoom = pictureSize.X > 100 ? 2f : 1f;
-        var canvas = new PixelCanvas { Scale = Vector2.One * zoom };
-        picture.AddChild(canvas);
-        var middle = pictureSize / zoom / 2;
-        DeviceIcons.AddTo(canvas, ad.Model, new Rect2(middle - new Vector2(14, 25), new Vector2(28, 50)));
-        return row;
-    }
-
-    // --- What arrives tomorrow ---
-
-    private void ShowCart()
-    {
-        var workshop = _workshop!;
-        var total = workshop.PendingOrders.Sum(o => o.Cost)
-            + workshop.Accessories.Ordered.Sum(o => o.Value > 0 ? workshop.GetAccessoryCost(o.Key, o.Value) : 0)
-            + Workshop.GetChipCost(workshop.Chips.OrderedCount);
-        _content.AddChild(Skins.CreateText(total > 0
-            ? $"Total: {total} kr, already paid. It arrives tomorrow morning.\nFewer than {Workshop.BulkThreshold} of the same part cost the normal price again."
-            : "Nothing is on its way.", total > 0 ? Skins.Ink : Skins.FadedInk, wraps: true));
-
-        foreach (var part in workshop.PendingOrders.Select(o => o.Part).Distinct().ToList())
-        {
-            var cost = workshop.GetOrderedCost(part);
-            AddCartRow(BenchView.CreatePartIcon(part.Model, part.Component, new Rect2(0, 0, 48, 48)),
-                part.DisplayName, workshop.GetOrdered(part), cost, quantity => _day!.CancelOrderedParts(part, quantity));
-        }
-
-        foreach (var accessory in AccessoryCatalog.All.Where(a => workshop.Accessories.GetOrdered(a.Type) > 0))
-        {
-            var count = workshop.Accessories.GetOrdered(accessory.Type);
-            var cost = workshop.GetAccessoryCost(accessory.Type, count);
-            var picture = new Control();
-            var canvas = new PixelCanvas { Scale = Vector2.One * 0.75f };
-            picture.AddChild(canvas);
-            AccessoryArt.Draw(canvas, accessory.Type);
-            AddCartRow(picture, accessory.Name, count, cost, quantity => _day!.CancelOrderedAccessories(accessory.Type, quantity));
-        }
-
-        foreach (var chip in Enum.GetValues<BoardChip>().Where(c => workshop.Chips.GetOrdered(c) > 0))
-        {
-            var count = workshop.Chips.GetOrdered(chip);
-            AddCartRow(CreateChipPicture(chip, 48), $"{chip} chip", count, Workshop.GetChipCost(count), quantity => _day!.CancelOrderedChips(chip, quantity));
-        }
-
-        var back = CreateButton("Keep shopping", () => GoTo(Page.Parts));
-        back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        _content.AddChild(back);
-    }
-
-    private void AddCartRow(Control picture, string name, int count, int cost, Func<int, int> cancel)
-    {
-        var card = new PanelContainer();
-        _content.AddChild(card);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        card.AddChild(row);
-
-        picture.CustomMinimumSize = new Vector2(48, 48);
-        row.AddChild(picture);
-        var words = Skins.CreateText($"{count} x {name}", Skins.Ink);
-        words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(words);
-        row.AddChild(Skins.CreateText($"{cost} kr", Skins.FadedInk));
-
-        if (count > 1)
-            AddRemoveButton("Remove 1", 1);
-        AddRemoveButton(count > 1 ? "Remove all" : "Remove", count);
-
-        void AddRemoveButton(string text, int quantity)
-        {
-            var button = CreateButton(text, () =>
-            {
-                var refund = cancel(quantity);
-                OrderPlaced?.Invoke($"Took {quantity} x {name} out of your order. {refund} kr back.");
-                Refresh();
-            });
-            button.CustomMinimumSize = new Vector2(130, 0);
-            button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(button);
-        }
-    }
-
-    private void ShowFurniture()
-    {
-        var grid = AddGrid();
-        foreach (var furniture in FurnitureCatalog.All)
-        {
-            var isOwned = _workshop!.Home.Has(furniture.Type);
-            var (card, column) = CreateCard();
-            var picture = new PanelContainer();
-            picture.AddThemeStyleboxOverride("panel", Skins.CreateBox("#cfc4b0", 3, margin: 6));
-            picture.AddChild(HomeFurniture.CreateThumbnail(furniture.Type, new Vector2(220, 84)));
-            column.AddChild(picture);
-            column.AddChild(Skins.CreateText(furniture.Name, Skins.Ink));
-
-            var text = Skins.CreateText(furniture.Description, Skins.FadedInk, wraps: true);
-            text.SizeFlagsVertical = SizeFlags.ExpandFill;
-            column.AddChild(text);
-
-            AddBuyButton(column, isOwned ? "Yours" : $"Buy ({furniture.Cost} kr)", _workshop.CanBuyFurniture(furniture.Type), () =>
-            {
-                _workshop.BuyFurniture(furniture.Type);
-                FurnitureBought?.Invoke(furniture.Type);
-                OrderPlaced?.Invoke($"{furniture.Name}! Two neighbours carry it up the stairs, and stay for coffee.");
-                Refresh();
-            });
-            grid.AddChild(card);
-        }
-    }
-
-    private void ShowUpgrades()
-    {
-        if (_workshop!.RentDebt > 0)
-        {
-            _content.AddChild(Skins.CreateText($"You owe the landlord {_workshop.RentDebt} kr. Nothing can be built until that is paid.", Skins.PaperRed, wraps: true));
-            var pay = CreateButton($"Pay the landlord ({_workshop.RentDebt} kr)", () =>
-            {
-                _workshop.PayRentDebt();
-                OrderPlaced?.Invoke("The landlord counts the money twice, and almost smiles.");
-                Refresh();
-            });
-            pay.Disabled = !_workshop.CanPayRentDebt;
-            pay.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-            _content.AddChild(pay);
-        }
-
-        // What is already there goes last.
-        var offers = UpgradeCatalog.All.Where(u => _workshop.Upgrades.Has(u.Type) || u.FirstDay <= _day!.DayNumber + DaysAhead).ToList();
-        foreach (var upgrade in offers.OrderBy(u => _workshop.Upgrades.Has(u.Type)))
-        {
-            var card = new PanelContainer();
-            _content.AddChild(card);
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 16);
-            card.AddChild(row);
-
-            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            words.AddThemeConstantOverride("separation", 0);
-            words.AddChild(Skins.CreateText(upgrade.Name, Skins.Ink));
-            words.AddChild(Skins.CreateText(upgrade.Description, Skins.FadedInk, wraps: true));
-            row.AddChild(words);
-
-            var button = CreateButton(DescribeUpgradeButton(upgrade), () => BuyUpgrade(upgrade));
-            button.Disabled = !_workshop.CanBuy(upgrade.Type);
-            button.CustomMinimumSize = new Vector2(270, 0);
-            button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(button);
-        }
-
-        if (offers.Count < UpgradeCatalog.All.Count)
-            _content.AddChild(Skins.CreateText("We are drawing something new right now. Look in again later!", Skins.FadedInk, wraps: true));
-    }
-
-    // What comes within a week can be read about before it's for sale. The rest is a surprise.
-    private const int DaysAhead = 7;
-
-    private string DescribeUpgradeButton(Upgrade upgrade) =>
-        _workshop!.Upgrades.Has(upgrade.Type) ? "Yours"
-        : !_workshop.IsUpgradeOut(upgrade) ? $"From day {upgrade.FirstDay}"
-        : upgrade.Requires is { } first && !_workshop.Upgrades.Has(first) ? $"First: {UpgradeCatalog.Get(first).Name}"
-        : _workshop.Reputation.Value < upgrade.RequiredReputation ? $"Needs {upgrade.RequiredReputation} reputation"
-        : $"Buy ({upgrade.Cost} kr)";
-
-    private void BuyUpgrade(Upgrade upgrade)
-    {
-        _workshop!.BuyUpgrade(upgrade.Type);
-        OrderPlaced?.Invoke(upgrade.Type is UpgradeType.Renovation or UpgradeType.Expansion or UpgradeType.GrandShop
-            ? "The builders start hammering at once. Go out for a minute, and come back to a new shop!"
-            : $"{upgrade.Name}: done!");
-        Refresh();
-    }
-
     // --- Cards ---
 
     private GridContainer AddGrid()
@@ -673,8 +414,7 @@ public partial class OrderPanel : Control
             CustomMinimumSize = new Vector2((ContentWidth - (CardsPerRow - 1) * 12) / CardsPerRow, 0),
             SizeFlagsVertical = SizeFlags.Fill
         };
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 6);
+        var column = UiFactory.CreateColumn(6);
         card.AddChild(column);
         return (card, column);
     }
@@ -699,8 +439,7 @@ public partial class OrderPanel : Control
         words.AddChild(Skins.CreateText(ordered > 0 ? $"Ordered: {ordered}" : " ", new Color("#2f7f4f")));
         top.AddChild(words);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 6);
+        var buttons = UiFactory.CreateRow(6);
         column.AddChild(buttons);
         return (card, buttons);
     }
@@ -728,132 +467,6 @@ public partial class OrderPanel : Control
         flow.AddThemeConstantOverride("v_separation", 6);
         return flow;
     }
-
-    // --- Calendar ---
-
-    /// <summary>One column per day. The calendar shows exactly a week.</summary>
-    private void ShowCalendar()
-    {
-        var day = _day!;
-        var week = new HBoxContainer();
-        week.AddThemeConstantOverride("separation", 6);
-        _content.AddChild(week);
-
-        for (var date = day.DayNumber; date <= day.DayNumber + WorkDay.MaxDaysAhead; date++)
-            week.AddChild(CreateDay(date));
-
-        _content.AddChild(Skins.CreateText("If you take a day off, everybody you have promised that day must come another day: -1 reputation each.", Skins.FadedInk, wraps: true));
-    }
-
-    private PanelContainer CreateDay(int date)
-    {
-        var day = _day!;
-        var isOff = _workshop!.DaysOff.Contains(date);
-        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 330) };
-        card.AddThemeStyleboxOverride("panel", Skins.CreateBox(isOff ? "#e2dbe8" : "#ffffff", 4, date == day.DayNumber ? "#b0483e" : "#dccfca", 2, 5));
-
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 4);
-        card.AddChild(column);
-        column.AddChild(Skins.CreateText(date == day.DayNumber ? "Today" : $"{Calendar.WeekdayOf(date)}"[..3], date == day.DayNumber ? new Color("#b0483e") : Skins.Ink));
-        column.AddChild(Skins.CreateText($"Day {date}", Skins.FadedInk));
-
-        var plans = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        plans.AddThemeConstantOverride("separation", 3);
-        column.AddChild(plans);
-
-        if (isOff)
-            plans.AddChild(Skins.CreateText("DAY OFF", new Color("#6a4fb0")));
-        foreach (var pickup in _workshop.RepairShelf.Where(d => d.PickupDay == date))
-            AddPlan(plans, $"{GameTime.Format(pickup.PickupMinute)} pickup\n{ShortName(pickup.Job.CustomerName)}", "#d6e6f6");
-        foreach (var booking in _workshop.Bookings.AcceptedOn(date))
-            AddPlan(plans, $"{GameTime.Format(booking.Minute)} visit\n{ShortName(booking.Job.CustomerName)}", "#e2d8f6");
-        if (Rent.IsRentDay(date))
-            AddPlan(plans, "Rent", "#f6dcc8");
-
-        var button = CreateButton(isOff ? "Open" : "Day off", () =>
-        {
-            if (isOff)
-                day.CancelDayOff(date);
-            else
-                day.TakeOff(date);
-            Refresh();
-        });
-        button.Disabled = isOff ? !day.CanCancelDayOff(date) : !day.CanTakeOff(date);
-        column.AddChild(button);
-        return card;
-    }
-
-    // A day is too narrow for "Grandma".
-    private static string ShortName(string customer) => customer.Split(' ')[^1];
-
-    private static void AddPlan(Container plans, string text, string color)
-    {
-        var plan = new PanelContainer();
-        plan.AddThemeStyleboxOverride("panel", Skins.CreateBox(color, 3, margin: 4));
-        plan.AddChild(Skins.CreateText(text, Skins.Ink, wraps: true));
-        plans.AddChild(plan);
-    }
-
-    // --- Bookings ---
-
-    private void ShowBookings()
-    {
-        var bookings = _workshop!.Bookings;
-        foreach (var booking in bookings.Requests.ToList())
-        {
-            var row = AddBooking(booking);
-            var accept = CreateButton("Accept", () =>
-            {
-                bookings.Accept(booking);
-                OrderPlaced?.Invoke($"{booking.Job.CustomerName} is booked: {DescribeTime(booking)}, {booking.Job.Device.Model.Name}.");
-                Refresh();
-            });
-            accept.Disabled = !bookings.CanAccept(booking);
-            accept.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(accept);
-
-            var decline = CreateButton("No", () =>
-            {
-                bookings.Decline(booking);
-                Refresh();
-            });
-            decline.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(decline);
-        }
-
-        var accepted = bookings.Accepted.ToList();
-        if (accepted.Count > 0)
-        {
-            _content.AddChild(Skins.CreateText("Booked", Skins.FadedInk));
-            foreach (var booking in accepted)
-                AddBooking(booking);
-        }
-        else if (_content.GetChildCount() == 0)
-        {
-            _content.AddChild(Skins.CreateText("Nothing right now. New requests come in every morning.", Skins.FadedInk));
-        }
-    }
-
-    private HBoxContainer AddBooking(Booking booking)
-    {
-        var card = new PanelContainer();
-        _content.AddChild(card);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
-        card.AddChild(row);
-
-        var job = booking.Job;
-        var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        words.AddThemeConstantOverride("separation", 0);
-        words.AddChild(Skins.CreateText($"{DescribeTime(booking)}: {job.CustomerName}, {job.Device.Model.Name}, {job.Price} kr", Skins.Ink));
-        words.AddChild(Skins.CreateText($"\"{job.Complaint}\"", Skins.FadedInk, wraps: true));
-        row.AddChild(words);
-        return row;
-    }
-
-    private string DescribeTime(Booking booking) =>
-        $"{Calendar.Describe(booking.Day, _day!.DayNumber)} {GameTime.Format(booking.Minute)}";
 
     // --- Buying ---
 

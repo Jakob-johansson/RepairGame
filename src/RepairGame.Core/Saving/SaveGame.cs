@@ -11,15 +11,12 @@ using RepairGame.Core.Story;
 namespace RepairGame.Core.Saving;
 
 /// <summary>
-/// Everything that must survive when the game is closed. The workshop is always there.
-/// <see cref="Day"/> is only there when the save was made in the middle of a day, and not while the player slept.
+/// Everything that must survive when the game is closed. It's only written while the player sleeps.
 /// </summary>
 /// <param name="CompletedDays">The last finished day. The player wakes up on the day after.</param>
 /// <param name="SeenDialogues">Optional, so saves from before there were dialogues still load.</param>
 /// <param name="Relationships">Optional for the same reason.</param>
 /// <param name="OwnPhones">Optional for the same reason, like everything after it.</param>
-/// <param name="Day">The day after <paramref name="CompletedDays"/>, if it had already begun.</param>
-/// <param name="Scene">Where the player was, and <paramref name="ArrivalPoint"/> is the door they came in through.</param>
 public record SaveGame(
     int Version,
     int CompletedDays,
@@ -42,14 +39,10 @@ public record SaveGame(
     IReadOnlyList<SavedAccessory>? Accessories = null,
     IReadOnlyList<SavedBooking>? Bookings = null,
     int CatPettedOnDay = 0,
-    SavedDay? Day = null,
-    string? Scene = null,
-    string? ArrivalPoint = null,
     int LongTableDay = 0,
     IReadOnlyList<int>? DaysOff = null,
     IReadOnlyList<SavedPart>? NotedParts = null,
     IReadOnlyList<string>? Notes = null,
-    IReadOnlyList<SavedPart>? Tray = null, // only in saves from when parts were carried on a tray
     int ScrapParts = 0,
     IReadOnlyList<SavedExperience>? Experience = null,
     IReadOnlyList<SavedAppExperience>? AppExperience = null,

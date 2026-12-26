@@ -42,15 +42,12 @@ public partial class TitleView : Node2D
         var panel = new PanelContainer { Position = new Vector2(PanelX, 200), CustomMinimumSize = new Vector2(400, 0) };
         layer.AddChild(panel);
         _menu = panel;
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 24);
+        var margin = UiFactory.CreateMargin(24);
         panel.AddChild(margin);
 
         var content = new VBoxContainer();
         margin.AddChild(content);
-        _buttons = new VBoxContainer();
-        _buttons.AddThemeConstantOverride("separation", 10);
+        _buttons = UiFactory.CreateColumn(10);
         content.AddChild(_buttons);
 
         _settings = new SettingsPanel { Visible = false };

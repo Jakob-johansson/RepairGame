@@ -24,15 +24,12 @@ public partial class ShelfPanel : PanelContainer
         Skins.MakePaper(this);
         var content = UiFactory.CreatePanelContent(this, "Stock list");
 
-        _kinds = new HBoxContainer();
-        _kinds.AddThemeConstantOverride("separation", 8);
+        _kinds = UiFactory.CreateRow(8);
         content.AddChild(_kinds);
-        _stock = new VBoxContainer();
-        _stock.AddThemeConstantOverride("separation", 4);
+        _stock = UiFactory.CreateColumn(4);
         content.AddChild(_stock);
 
-        _phones = new VBoxContainer();
-        _phones.AddThemeConstantOverride("separation", 8);
+        _phones = UiFactory.CreateColumn(8);
         content.AddChild(_phones);
 
         // The tables are of different widths, and always in the middle.
@@ -120,8 +117,7 @@ public partial class ShelfPanel : PanelContainer
 
     private HBoxContainer AddRow(Container? parent = null)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
+        var row = UiFactory.CreateRow(6);
         (parent ?? _stock).AddChild(row);
         return row;
     }
@@ -134,11 +130,7 @@ public partial class ShelfPanel : PanelContainer
         _stock.AddChild(band);
         var row = AddRow(band);
 
-        var picture = new Control { CustomMinimumSize = new Vector2(56, RowHeight) };
-        var canvas = new PixelCanvas();
-        picture.AddChild(canvas);
-        DeviceIcons.AddTo(canvas, model, new Rect2(2, 2, 50, RowHeight - 4));
-        row.AddChild(picture);
+        row.AddChild(DeviceIcons.Create(model, new Vector2(56, RowHeight), new Rect2(2, 2, 50, RowHeight - 4)));
 
         var name = Skins.CreateText(model.Name, Skins.PaperInk);
         name.CustomMinimumSize = new Vector2(NameWidth - 62, 0);
@@ -232,8 +224,7 @@ public partial class ShelfPanel : PanelContainer
         text.AddThemeColorOverride("font_color", Skins.PaperRed);
         _phones.AddChild(text);
 
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 16);
+        var row = UiFactory.CreateRow(16);
         _phones.AddChild(row);
         AddButton(row, $"Give it back to {memory.Owner}", () =>
         {
@@ -260,15 +251,10 @@ public partial class ShelfPanel : PanelContainer
 
     private void AddPhone(OwnPhone phone)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 16);
+        var row = UiFactory.CreateRow(16);
         _phones.AddChild(row);
 
-        var picture = new Control { CustomMinimumSize = new Vector2(56, RowHeight) };
-        var canvas = new PixelCanvas();
-        picture.AddChild(canvas);
-        DeviceIcons.AddTo(canvas, phone.Device.Model, new Rect2(2, 2, 50, RowHeight - 4));
-        row.AddChild(picture);
+        row.AddChild(DeviceIcons.Create(phone.Device.Model, new Vector2(56, RowHeight), new Rect2(2, 2, 50, RowHeight - 4)));
 
         var label = UiFactory.CreateLabel(phone.Device.Model.Name);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;

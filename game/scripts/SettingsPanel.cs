@@ -16,8 +16,7 @@ public partial class SettingsPanel : VBoxContainer
     {
         AddThemeConstantOverride("separation", 10);
 
-        var volume = new HBoxContainer();
-        volume.AddThemeConstantOverride("separation", 10);
+        var volume = UiFactory.CreateRow(10);
         AddChild(volume);
         volume.AddChild(MenuButton("-", () => ChangeVolume(-1), 48));
         _volumeLabel = UiFactory.CreateLabel();
