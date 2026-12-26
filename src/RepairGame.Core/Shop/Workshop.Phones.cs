@@ -15,7 +15,15 @@ public partial class Workshop
 
     /// <summary>How many phones can be for sale at once: in the window, the display case and the market stall.</summary>
     public int WindowSpots =>
-        3 + (Upgrades.Has(UpgradeType.Expansion) ? 2 : 0) + (Upgrades.Has(UpgradeType.MarketStall) ? 3 : 0);
+        SpotsInShop + (Upgrades.Has(UpgradeType.MarketStall) ? 3 : 0);
+
+    /// <summary>What is for sale in the shop itself. The market stall takes what there is no room for.</summary>
+    public IEnumerable<OwnPhone> OnDisplay => _ownPhones.Where(p => p.IsInWindow).Take(SpotsInShop);
+
+    /// <summary>What is for sale at the market stall.</summary>
+    public IEnumerable<OwnPhone> AtStall => _ownPhones.Where(p => p.IsInWindow).Skip(SpotsInShop);
+
+    private int SpotsInShop => 3 + (Upgrades.Has(UpgradeType.Expansion) ? 2 : 0);
 
     // --- Refurbished phones ---
 

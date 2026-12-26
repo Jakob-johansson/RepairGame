@@ -31,7 +31,9 @@ public static class Diagnosis
         [ComponentType.Stick] = new(" kohm", 1, 9.0, 11.0, 2.0, 6.0, 7.2, 8.4),
         [ComponentType.CartridgeSlot] = new("V", 1, 3.2, 3.4, 1.1, 2.4, 2.8, 3.0),
         [ComponentType.DiscDrive] = new(" ohm", 0, 28, 36, 4, 15, 19, 25),
-        [ComponentType.PowerSupply] = new("V", 1, 11.8, 12.2, 4.0, 9.0, 10.3, 11.4)
+        [ComponentType.PowerSupply] = new("V", 1, 11.8, 12.2, 4.0, 9.0, 10.3, 11.4),
+        [ComponentType.Crown] = new(" ohm", 0, 70, 80, 8, 35, 48, 60),
+        [ComponentType.Sensor] = new("V", 1, 2.1, 2.3, 0.5, 1.4, 1.7, 1.9)
     };
 
     /// <summary>Can also be dry paste, and that is the only one the meter can't find.</summary>
@@ -46,14 +48,18 @@ public static class Diagnosis
         ("The camera app crashes.", CustomerWish.Camera, [ComponentType.Camera, ComponentType.Motherboard]),
         ("It gets hot, and then it dies.", CustomerWish.Heat, [ComponentType.Battery, ComponentType.Fan, ComponentType.Motherboard]),
         ("The screen goes dark now and then.", CustomerWish.Screen, [ComponentType.Screen, ComponentType.Battery, ComponentType.Motherboard]),
-        ("It doesn't care what I press.", CustomerWish.Screen, [ComponentType.Screen, ComponentType.Keyboard, ComponentType.Stick, ComponentType.Motherboard]),
+        ("It doesn't care what I press.", CustomerWish.Screen, [ComponentType.Screen, ComponentType.Keyboard, ComponentType.Stick, ComponentType.Crown, ComponentType.Motherboard]),
         ("It only wakes up on the charger.", CustomerWish.Charging, [ComponentType.Battery, ComponentType.ChargingPort]),
 
         // Consoles
         ("It says there is no game in it. There is.", CustomerWish.Game, [ComponentType.CartridgeSlot, ComponentType.Motherboard]),
         ("It just spins and thinks.", CustomerWish.Game, [ComponentType.DiscDrive, ComponentType.Motherboard]),
         ("The light blinks, and then nothing.", CustomerWish.NoPower, [ComponentType.PowerSupply, ComponentType.Motherboard]),
-        (LoudHotQuiet, CustomerWish.Heat, [ComponentType.PowerSupply, ComponentType.Fan, ComponentType.Motherboard])
+        (LoudHotQuiet, CustomerWish.Heat, [ComponentType.PowerSupply, ComponentType.Fan, ComponentType.Motherboard]),
+
+        // Watches
+        ("It thinks I'm asleep. I'm not.", CustomerWish.Pulse, [ComponentType.Sensor, ComponentType.Crown]),
+        ("It gets everything wrong, and then it dies.", CustomerWish.Pulse, [ComponentType.Sensor, ComponentType.Battery])
     ];
 
     /// <summary>The number on the meter. The same part always shows the same number, until it's swapped.</summary>

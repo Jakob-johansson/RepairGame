@@ -76,7 +76,7 @@ public class GrowthTests
         workshop.BuyUpgrade(UpgradeType.LaptopBench);
         workshop.BuyUpgrade(UpgradeType.TabletKit);
 
-        Assert.Equal(DeviceCatalog.All.Where(m => m.FirstDay == 1 && m.Category != DeviceCategory.Console), RepairServices.OfferedModels(workshop));
+        Assert.Equal(DeviceCatalog.All.Where(m => m.FirstDay == 1 && m.Category is not (DeviceCategory.Console or DeviceCategory.Watch)), RepairServices.OfferedModels(workshop));
         Assert.True(RepairServices.IsOffered(ComponentType.Fan, 9, workshop));
         Assert.True(workshop.Inventory.Has(PartKey.For(DeviceCatalog.LumoBook, ComponentType.Battery)));
         Assert.True(workshop.Inventory.Has(PartKey.For(DeviceCatalog.PomeloSlate, ComponentType.ChargingPort)));
@@ -282,6 +282,20 @@ public class GrowthTests
 
         workshop.BuyUpgrade(UpgradeType.TabletKit);
         Assert.Equal("Agneta", Errands.Current(workshop, Saturday)!.Person);
+    }
+
+    [Fact]
+    public void WhatDoesNotFitInTheShop_IsSoldAtTheStall()
+    {
+        var workshop = CreateWorkshop();
+        workshop.BuyUpgrade(UpgradeType.MarketStall);
+        var phones = Enumerable.Range(0, 5).Select(_ => GiveWorking(workshop, DeviceCatalog.Phones[0])).ToList();
+        foreach (var phone in phones.Skip(1))
+            workshop.PutInWindow(phone);
+
+        // The first one isn't for sale at all.
+        Assert.Equal(phones.Skip(1).Take(3), workshop.OnDisplay);
+        Assert.Equal(phones.Skip(4), workshop.AtStall);
     }
 
     [Fact]

@@ -27,7 +27,8 @@ internal static class SeasonalFaults
         new(ComponentType.ChargingPort, FaultType.Dirty, ["There is half a beach in it.", "We built a sandcastle. It was the tower."]),
         new(ComponentType.Battery, FaultType.Broken, ["It lay in the sun. Now it's round, like a pillow.", "It gave up on the beach, before me."]),
         new(ComponentType.Camera, FaultType.Broken, ["Every holiday photo is foggy. It was sunny!"]),
-        new(ComponentType.Fan, FaultType.Broken, ["It's hotter than the balcony. And it rattles."])
+        new(ComponentType.Fan, FaultType.Broken, ["It's hotter than the balcony. And it rattles."]),
+        new(ComponentType.Sensor, FaultType.Leaking, ["I forgot it was on my wrist, and jumped into the lake."])
     ];
 
     private static readonly SeasonalFault[] Autumn =

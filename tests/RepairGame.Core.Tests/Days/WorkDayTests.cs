@@ -259,6 +259,20 @@ public class WorkDayTests
     }
 
     [Fact]
+    public void QuickFix_CanOnlyBeGivenUpUntilItIsFixed()
+    {
+        var (day, _) = CreateDay(quickFixChance: 1);
+        Assert.False(day.CanCancelQuickFix);
+
+        day.AcceptQuickFix();
+        Assert.True(day.CanCancelQuickFix);
+
+        day.OpenBench(day.QuickFixJob!).Clean(ComponentType.ChargingPort);
+        Assert.False(day.CanCancelQuickFix);
+        Assert.Throws<InvalidOperationException>(day.CancelQuickFix);
+    }
+
+    [Fact]
     public void QuickFix_CleanedAndCompleted_PaysAndRaisesReputation()
     {
         var (day, workshop) = CreateDay(quickFixChance: 1);

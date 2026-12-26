@@ -13,7 +13,7 @@
       { "Speaker": "Dad's note", "Text": "Pick up a tool, hold the mouse button and use it like a real one. The line under the mat tells you what's next." },
       { "Speaker": "Dad's note", "Text": "Once it's open, drag the parts out with your hands. The battery first, always. New parts are in the drawer above the mat." },
       { "Speaker": "Dad's note", "Text": "Then close it properly: the shield with its screws, glue around the edge, and the screen on top. No shortcuts." },
-      { "Speaker": "Dad's note", "Text": "The meter only gives you a number. My journal (J) knows what it should be, and after a few repairs you will too." }
+      { "Speaker": "Dad's note", "Text": "The meter only gives you a number. My journal ({journal}) knows what it should be, and after a few repairs you will too." }
     ]
   },
   {

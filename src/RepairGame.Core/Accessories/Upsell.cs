@@ -15,6 +15,7 @@ public static class Upsell
     public static Accessory BestFor(RepairJob job, bool isBuyingPhone = false) =>
         AccessoryCatalog.IsLaptop(job.Device.Model) ? BestForLaptop(job, isBuyingPhone)
         : AccessoryCatalog.NeedsTv(job.Device.Model) ? !isBuyingPhone && job.FirstFault == ComponentType.PowerSupply ? Accessory.Cable : Accessory.Controller
+        : job.Device.Model.IsWatch ? !isBuyingPhone && job.FirstFault == ComponentType.Battery ? Accessory.PowerBank : Accessory.Strap
         : isBuyingPhone ? Accessory.ScreenGuard
         : job.FirstFault switch
         {
@@ -35,6 +36,7 @@ public static class Upsell
 
     public static string HintFor(RepairJob job, bool isBuyingPhone = false) =>
         AccessoryCatalog.NeedsTv(job.Device.Model) ? HintForTvConsole(job, isBuyingPhone)
+        : job.Device.Model.IsWatch && (isBuyingPhone || job.FirstFault != ComponentType.Battery) ? HintForWatch(isBuyingPhone)
         : isBuyingPhone ? "I hope this one stays free from scratches."
         : job.FirstFault switch
         {
@@ -55,6 +57,9 @@ public static class Upsell
         isBuying ? "There are two of us at home. We take turns, and we both hate it."
         : job.FirstFault == ComponentType.PowerSupply ? "The old cable went with a bang too."
         : "My sister wants to play as well. We only have the one.";
+
+    private static string HintForWatch(bool isBuying) =>
+        isBuying ? "Is this the only colour it comes in? The strap, I mean." : "The strap smells like a gym bag. It is a gym bag, nearly.";
 
     public static double ChanceFor(Accessory suggestion, Accessory best) =>
         suggestion == best ? RightChance : WrongChance;

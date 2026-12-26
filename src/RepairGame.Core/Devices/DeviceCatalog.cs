@@ -79,6 +79,20 @@ public static class DeviceCatalog
     public static DeviceModel LumoDash { get; } =
         new("lumo-dash", "Lumo Dash", DeviceCategory.Console, PriceTier.Flagship, HandheldParts) { FirstDay = 22 };
 
+    // Watches. The first two come with the Watchmaker's kit.
+
+    private static readonly ComponentType[] WatchParts =
+        [ComponentType.Battery, ComponentType.Screen, ComponentType.Crown, ComponentType.Sensor];
+
+    public static DeviceModel QelvoDot { get; } =
+        new("qelvo-dot", "Qelvo Dot", DeviceCategory.Watch, PriceTier.Budget, WatchParts);
+
+    public static DeviceModel PomeloWink { get; } =
+        new("pomelo-wink", "Pomelo Wink", DeviceCategory.Watch, PriceTier.Mid, WatchParts);
+
+    public static DeviceModel LumoOrbit { get; } =
+        new("lumo-orbit", "Lumo Orbit", DeviceCategory.Watch, PriceTier.Flagship, WatchParts) { FirstDay = 26 };
+
     /// <summary>The phones that were already around when Dad had the shop.</summary>
     public static IReadOnlyList<DeviceModel> Phones { get; } = [Qelvo3, PomeloX, Qelvo4Pro];
 
@@ -86,8 +100,8 @@ public static class DeviceCatalog
         [.. Phones, PomeloMini, LumoKite, PomeloRoyal,
             PomeloSlate, QelvoTile, LumoSketch, PomeloPetal,
             LumoBook, QelvoBrick, PomeloLeaf, LumoQuill,
-            QelvoPip, PomeloHearth, QelvoBlock, LumoDash, LumoCrest];
+            QelvoPip, PomeloHearth, QelvoBlock, LumoDash, LumoCrest,
+            QelvoDot, PomeloWink, LumoOrbit];
 
     public static DeviceModel Get(string id) => All.Single(m => m.Id == id);
-
 }

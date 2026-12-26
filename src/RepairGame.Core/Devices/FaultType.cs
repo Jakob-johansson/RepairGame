@@ -15,6 +15,12 @@ public enum FaultType
     DryPaste,
 
     /// <summary>Somebody's disc is in there, and doesn't want to come out.</summary>
-    StuckDisc
+    StuckDisc,
+
+    /// <summary>The seal of a watch is worn, or doesn't sit right. Water gets in.</summary>
+    Leaking,
+
+    /// <summary>A watch that has been open. The seal sits right, but nobody has tried it in water yet.</summary>
+    NotDipped
 }
 

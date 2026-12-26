@@ -19,6 +19,12 @@ public class Component
     public bool IsTested { get; private set; }
     public bool IsReplaced { get; private set; }
 
+    /// <summary>A part from another device. Nobody knows if it works before it has been measured.</summary>
+    public bool IsUsed { get; internal set; }
+
+    /// <summary>The part is not the one the customer came with, or it has been mended.</summary>
+    public bool IsChanged => IsReplaced || IsUsed || IsMended;
+
     /// <summary>The same part as before, but with a new chip on it.</summary>
     public bool IsMended { get; private set; }
 
@@ -40,9 +46,9 @@ public class Component
     internal static Component Restore(
         ComponentType type, bool isBroken, bool isDirty, bool isTested, bool isReplaced, bool isMeasured = false,
         bool isCorroded = false, bool isCracked = false, bool isMended = false,
-        FaultType? need = null) =>
+        FaultType? need = null, bool isUsed = false) =>
         new(type, isBroken, isDirty, isCorroded)
-            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked, IsMended = isMended, Need = need };
+            { IsTested = isTested, IsReplaced = isReplaced, IsMeasured = isMeasured, IsCracked = isCracked, IsMended = isMended, Need = need, IsUsed = isUsed };
 
     public bool Test()
     {
@@ -68,6 +74,7 @@ public class Component
         IsMeasured = false;
         IsReplaced = false;
         IsMended = false;
+        IsUsed = false;
     }
 
     /// <summary>A motherboard that works again after a visit to the soldering station.</summary>
@@ -97,9 +104,21 @@ public class Component
         IsTested = true;
         IsMended = false;
         IsReplaced = true;
+        IsUsed = false;
 
         // A new stick doesn't know where its middle is. Paste has nothing to do with the fan itself.
         if (Type == ComponentType.Stick)
             Need = FaultType.OffCentre;
+    }
+
+    internal void ReplaceWithUsed(bool isDead)
+    {
+        IsReplaced = false;
+        Replace();
+        IsReplaced = false;
+        IsUsed = true;
+        IsBroken = isDead;
+        IsTested = false;
+        IsMeasured = false;
     }
 }

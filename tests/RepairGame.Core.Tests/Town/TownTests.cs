@@ -109,4 +109,22 @@ public class TownTests
             Assert.Equal(3, notices.Distinct().Count());
         }
     }
+
+    [Fact]
+    public void NoticeBoard_KnowsWhenTheCatsHaveMovedIn()
+    {
+        for (var day = 1; day <= 56; day++)
+            Assert.DoesNotContain(NoticeBoard.ForDay(day, areCatsHome: true), n => n.Text.Contains("belong to nobody"));
+    }
+
+    [Fact]
+    public void MorningNews_SaysWhenTheFleaMarketIsOpen()
+    {
+        foreach (var number in Enumerable.Range(2, 40))
+        {
+            var day = CreateDay(number);
+            var isInNews = MorningNews.List(day, _workshop, new HashSet<string>()).Any(n => n.Text.Contains("flea market"));
+            Assert.Equal(FleaMarket.IsOpen(day), isInNews);
+        }
+    }
 }

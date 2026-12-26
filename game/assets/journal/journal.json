@@ -5,11 +5,15 @@
   },
   {
     "Title": "Meter",
-    "Text": "What the meter shows when a part is healthy:\n\nBattery: 3.7 to 4.2V\nPort: 4.8 to 5.2V\nScreen: 45 to 55 ohm\nBoard: 1.7 to 1.9V\nCamera: 2.7 to 2.9V\nKeyboard: 90 to 110 ohm\nFan: 18 to 24 ohm\n\nIn consoles:\n\nStick: 9.0 to 11.0 kohm\nGame slot: 3.2 to 3.4V\nDisc drive: 28 to 36 ohm\nPower: 11.8 to 12.2V\n\nFar too low? Swap it. Just below? Look for green contacts, and brush them (6). After three of a kind you'll know it by heart."
+    "Text": "What the meter shows when a part is healthy:\n\nBattery: 3.7 to 4.2V\nPort: 4.8 to 5.2V\nScreen: 45 to 55 ohm\nBoard: 1.7 to 1.9V\nCamera: 2.7 to 2.9V\nKeyboard: 90 to 110 ohm\nFan: 18 to 24 ohm\n\nIn consoles:\n\nStick: 9.0 to 11.0 kohm\nGame slot: 3.2 to 3.4V\nDisc drive: 28 to 36 ohm\nPower: 11.8 to 12.2V\n\nIn watches:\n\nCrown: 70 to 80 ohm\nSensor: 2.1 to 2.3V\n\nFar too low? Swap it. Just below? Look for green contacts, and brush them ({tool_6}). After three of a kind you'll know it by heart."
   },
   {
     "Title": "Water",
-    "Text": "Rain, sweat, a dropped cup of tea. Water leaves a green crust on the metal contacts, and then the power can't get through.\n\nThe part is NOT broken. The meter shows only a little less than it should.\n\nOpen it up, take the shield off, and scrub the green away with the brush (6). Then measure again.\n\nI threw away good batteries for a whole autumn before I knew. Don't tell anyone."
+    "Text": "Rain, sweat, a dropped cup of tea. Water leaves a green crust on the metal contacts, and then the power can't get through.\n\nThe part is NOT broken. The meter shows only a little less than it should.\n\nOpen it up, take the shield off, and scrub the green away with the brush ({tool_6}). Then measure again.\n\nI threw away good batteries for a whole autumn before I knew. Don't tell anyone."
+  },
+  {
+    "Title": "Stories",
+    "Text": "\"It has never been near water.\" And then you open it, and it smells of soup.\n\nPeople don't lie because they're bad. They're embarrassed.\n\nLook at them before you say anything. The ones who study their shoes WANT you to ask. They come back, and next time they tell you at once.\n\nThe ones who stare at you? Hand it over and talk about the weather. They know that you know."
   },
   {
     "Title": "Lint",
@@ -28,7 +32,7 @@
   {
     "Title": "Screen",
     "Component": "Screen",
-    "Text": "Signs: it flickers, or half of it is black.\n\nIt's still attached when you open the phone, so be gentle. Battery first, then the screen.\n\nScreens are expensive. Order the right model, and test before you swap. Sometimes it's not the screen at all."
+    "Text": "Signs: it flickers, or half of it is black.\n\nIt still hangs in its cable when you open the phone. Lights in the cable? Then it has power. Battery first, then the screen.\n\nScreens are expensive. Order the right model, and test before you swap. Sometimes it's not the screen at all."
   },
   {
     "Title": "Board",
@@ -50,7 +54,11 @@
   },
   {
     "Title": "Apps",
-    "Text": "Half of them have nothing broken. Look before you touch.\n\nSlow: check the storage, and what is running. Empty the trash, and remove what nobody has opened for months. Too many photos? Offer to move them to a USB stick. It takes a while.\n\nAds: they tell who sent them. Find the app with the same maker.\n\nNever delete the photos. I did it once. I still get no cake from her."
+    "Text": "Half of them have nothing broken. Look before you touch.\n\nSlow: check the storage, and what is running. Empty the trash, and remove what nobody has opened for months. Too many photos? Move them to a USB stick. It takes an adapter, a stick and a while.\n\nAds: they tell who sent them. Find the app with the same maker.\n\nAsk before you delete any photos, and listen to the answer. I didn't, once. I still get no cake from her."
+  },
+  {
+    "Title": "Used parts",
+    "Text": "Nilla has a box of parts from dead phones. Less than half the price, and one in five is just as dead.\n\nShe tells you so herself, so don't complain.\n\nClick on the sign on the drawer to get to them. And MEASURE before you close it ({tool_4}). Always. I learned that with a queue behind me.\n\nFor a phone in the window they're perfect. But somebody who has paid for a new part sees the scratches."
   },
   {
     "Title": "Tablets",
@@ -71,6 +79,24 @@
     "Text": "Same screws as a laptop, no glue.\n\nThe small ones open at the front, and the screen comes along. The big one opens at the top, and the disc drive hangs below the lid.\n\nThe power goes out first, always.\n\nTry it when you're done. Not for longer than you have to. I have lost whole afternoons."
   },
   {
+    "Title": "Watches",
+    "Text": "They go under the magnifying glass. Four screws, small as sand. Go round and round each one with the small screwdriver ({tool_3}): against the clock to loosen, with the clock to fasten.\n\nThe battery lies on top of the screen, so it's always first out and last in.\n\nSneeze BEFORE you open it. I still look for one of those screws."
+  },
+  {
+    "Title": "Seals",
+    "Text": "Signs: fog on the glass. The meter says that everything is fine.\n\nA seal only works once. Pull the old one out with the pick ({tool_2}), lay a new one in the groove, and press it down all the way around.\n\nThen the glass of water. Bubbles? Open it again. No bubbles? Then you can say \"waterproof\" and mean it."
+  },
+  {
+    "Title": "Crown",
+    "Component": "Crown",
+    "Text": "The little wheel on the side of a watch.\n\nMost of the time it's flour, sand or hand cream. Brush it from the outside, no need to open it.\n\nFar below 70 ohm? Battery out, then swap it."
+  },
+  {
+    "Title": "Sensor",
+    "Component": "Sensor",
+    "Text": "It sits in the back of a watch and feels the pulse. The two of them are one part.\n\nSigns: it says you are asleep, or dead, or running.\n\nFar below 2.1V? Put a new back on it. First ask them if they wear it on top of the sleeve."
+  },
+  {
     "Title": "Stick",
     "Component": "Stick",
     "Text": "Signs: the hero walks by himself.\n\nMost of the time the stick has only forgotten where the middle is. Leave it closed, drag the stick and hold the dot still in the ring.\n\nDoes the dot jump around? Then it's worn out, and shows far below 9 kohm. Battery first, then swap it. A new one has to find its middle too."
@@ -82,12 +108,12 @@
   },
   {
     "Title": "Paste",
-    "Text": "Signs: loud, hot, and then it turns itself off. But the meter says that everything is fine.\n\nThen it's the paste between the chip and the fan. After some years it's as dry as a biscuit.\n\nPower out, fan out. Wipe the chip with the brush (6), and hold the tube (5) until the drop is as big as a pea. Then the fan.\n\nNew paste EVERY time the fan has been out."
+    "Text": "Signs: loud, hot, and then it turns itself off. But the meter says that everything is fine.\n\nThen it's the paste between the chip and the fan. After some years it's as dry as a biscuit.\n\nPower out, fan out. Wipe the chip with the brush ({tool_6}), and hold the tube ({tool_5}) until the drop is as big as a pea. Then the fan.\n\nNew paste EVERY time the fan has been out."
   },
   {
     "Title": "Disc drive",
     "Component": "DiscDrive",
-    "Text": "Signs: it growls, or gives the disc back.\n\nIt should show 28 to 36 ohm. The drive hangs below the lid, so you swap them together.\n\nA disc that is stuck? Don't open anything. Take the pick (2), and pull it out SLOWLY. It slips back if you're in a hurry."
+    "Text": "Signs: it growls, or gives the disc back.\n\nIt should show 28 to 36 ohm. The drive hangs below the lid, so you swap them together.\n\nA disc that is stuck? Don't open anything. Take the pick ({tool_2}), and pull it out SLOWLY. It slips back if you're in a hurry."
   },
   {
     "Title": "Power",

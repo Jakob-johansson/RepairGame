@@ -26,6 +26,15 @@ public static class PartsDealer
     public const string OwnerName = "Nilla";
     public const double Markup = 1.25;
 
+    /// <summary>What she takes for a part from a dead device, compared to a new one.</summary>
+    public const double UsedPriceShare = 0.4;
+
+    /// <summary>How many of them don't work. She says it herself.</summary>
+    public const double DeadShare = 0.2;
+
+    /// <summary>How big the chance is that she has a used one of a certain part today.</summary>
+    public const double UsedChance = 0.4;
+
     /// <summary>What she pays for an old part, whatever it is.</summary>
     public const int ScrapPrice = 15;
 

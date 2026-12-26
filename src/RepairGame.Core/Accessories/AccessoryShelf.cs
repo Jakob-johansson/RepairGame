@@ -6,6 +6,9 @@ public class AccessoryShelf
     /// <summary>Dad left a few of each.</summary>
     public const int StartingCount = 2;
 
+    /// <summary>Comes with the USB adapter.</summary>
+    public const int StarterSticks = 3;
+
     private readonly Dictionary<Accessory, int> _stock = new();
     private readonly Dictionary<Accessory, int> _ordered = new();
 
@@ -14,7 +17,7 @@ public class AccessoryShelf
     public static AccessoryShelf StartingStock()
     {
         var shelf = new AccessoryShelf();
-        foreach (var accessory in AccessoryCatalog.All)
+        foreach (var accessory in AccessoryCatalog.OnTheShelf)
             shelf._stock[accessory.Type] = StartingCount;
 
         return shelf;
@@ -36,6 +39,8 @@ public class AccessoryShelf
     public int GetCount(Accessory type) => _stock.GetValueOrDefault(type);
     public int GetOrdered(Accessory type) => _ordered.GetValueOrDefault(type);
     public bool Has(Accessory type) => GetCount(type) > 0;
+
+    internal void AddStarterSticks() => _stock[Accessory.UsbStick] = GetCount(Accessory.UsbStick) + StarterSticks;
 
     internal void Order(Accessory type, int quantity) => _ordered[type] = GetOrdered(type) + quantity;
 

@@ -1,4 +1,6 @@
+using RepairGame.Core.Accessories;
 using RepairGame.Core.Apps;
+using RepairGame.Core.Shop;
 
 namespace RepairGame.Core.Days;
 
@@ -34,13 +36,18 @@ public partial class WorkDay
         return answer;
     }
 
-    /// <summary>Moves the customer's photos to a USB stick that they get to keep.</summary>
+    /// <summary>Takes the USB adapter, and one stick for every customer.</summary>
+    public bool CanMovePhotos =>
+        AppHelp is { IsApproved: false, HasPhotos: true } && _workshop.Upgrades.Has(UpgradeType.UsbAdapter) && _workshop.Accessories.Has(Accessory.UsbStick);
+
+    /// <summary>Moves the customer's photos to a USB stick. They pay for the stick and take it home.</summary>
     public AppResult MovePhotos()
     {
-        if (AppHelp is not { IsApproved: false } help)
-            throw new InvalidOperationException("Nobody is waiting for help with their phone.");
+        if (!CanMovePhotos)
+            throw new InvalidOperationException("There are no photos to move, or nothing to move them to.");
 
-        var result = help.MovePhotos();
+        var result = AppHelp!.MovePhotos();
+        Report.RecordAccessorySold(_workshop.SellAccessory(Accessory.UsbStick));
         Advance(PhotoMinutes);
         return result;
     }

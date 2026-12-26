@@ -27,10 +27,7 @@ public static class SaveGameMapper
         workshop.Wallet.Balance,
         workshop.Reputation.Value,
         workshop.Upgrades.Owned.ToList(),
-        workshop.Inventory.Stock
-            .Where(entry => entry.Value > 0)
-            .Select(entry => new SavedPart(entry.Key.ModelId, entry.Key.Component, entry.Value))
-            .ToList(),
+        ToSaved(workshop.Inventory.Stock),
         workshop.PendingOrders.Select(ToSaved).ToList(),
         workshop.Storage.Select(ToSaved).ToList(),
         workshop.RepairShelf.Select(ToSaved).ToList(),
@@ -66,6 +63,8 @@ public static class SaveGameMapper
         Experience: workshop.Experience.Select(e => new SavedExperience(e.Key, e.Value)).ToList(),
         AppExperience: workshop.AppExperience.Select(e => new SavedAppExperience(e.Key, e.Value)).ToList(),
         Furniture: workshop.Home.Owned.ToList(),
+        UsedParts: ToSaved(workshop.Inventory.Used),
+        Look: new SavedLook(workshop.Look.Name, workshop.Look.Owned.ToList(), workshop.Look.Used.ToDictionary()),
         ForgottenPhone: workshop.ForgottenJob is { } job ? new SavedForgottenPhone(job.CustomerName, ToSaved(job.Device)) : null,
         Customers: workshop.Customers.Cards.ToList(),
         Diary: workshop.Diary.Entries.ToList(),
@@ -120,12 +119,13 @@ public static class SaveGameMapper
 
             // Nothing on the shelf is a quick fix. Older saves don't know the first fault, so it's read from the device.
             var firstFault = saved.FirstFault
-                ?? device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty || c.IsReplaced)?.Type;
+                ?? device.Components.FirstOrDefault(c => c.IsBroken || c.IsDirty || c.IsReplaced || c.IsUsed)?.Type;
             var job = RepairJob.Restore(
                 saved.CustomerName, saved.Complaint, device, saved.Price, saved.IsRescue, isQuickFix: false, firstFault, saved.IsTricky,
                 saved.StoryId);
             job.WastedParts = saved.WastedParts;
             job.Accidents = saved.Accidents;
+            job.IsLieFound = saved.IsLieFound;
             var droppedOff = workshop.DropOff(job, saved.PickupDay, saved.PickupMinute);
 
             for (var i = 0; i < saved.MissedPickups; i++)
@@ -160,7 +160,7 @@ public static class SaveGameMapper
         if (save.Accessories is { } accessories)
             workshop.Accessories = AccessoryShelf.Restore(
                 AccessoryCatalog.All.ToDictionary(
-                    a => a.Type, a => accessories.FirstOrDefault(s => s.Type == a.Type)?.InStock ?? AccessoryShelf.StartingCount),
+                    a => a.Type, a => accessories.FirstOrDefault(s => s.Type == a.Type)?.InStock ?? (a.IsForPhotos ? 0 : AccessoryShelf.StartingCount)),
                 accessories.ToDictionary(a => a.Type, a => a.Ordered));
 
         foreach (var saved in save.Chips ?? [])
@@ -202,6 +202,19 @@ public static class SaveGameMapper
 
         foreach (var furniture in save.Furniture ?? [])
             workshop.Home.Add(furniture);
+
+        foreach (var part in save.UsedParts ?? [])
+            workshop.Inventory.AddUsed(new PartKey(part.ModelId, part.Component), part.Quantity);
+
+        if (save.Look is { } look)
+        {
+            workshop.Look.Rename(look.Name);
+            foreach (var item in look.Owned.Select(DecorCatalog.Find).OfType<DecorItem>())
+                workshop.Look.Add(item);
+            foreach (var (spot, id) in look.Used)
+                if (DecorCatalog.Find(id) is { } item && workshop.Look.Has(item))
+                    workshop.Look.Use(spot, item);
+        }
         if (save.ForgottenPhone is { } forgotten)
             workshop.ForgottenJob = ForgottenBox.CreateJob(forgotten.Owner, FromSaved(forgotten.Device));
 
@@ -239,6 +252,9 @@ public static class SaveGameMapper
     private static SavedOrder ToSaved(PartOrder order) =>
         new(order.Part.ModelId, order.Part.Component, order.Quantity, order.Cost);
 
+    private static List<SavedPart> ToSaved(IReadOnlyDictionary<PartKey, int> parts) =>
+        parts.Where(p => p.Value > 0).Select(p => new SavedPart(p.Key.ModelId, p.Key.Component, p.Value)).ToList();
+
     private static PartOrder FromSaved(SavedOrder order) =>
         new(new PartKey(order.ModelId, order.Component), order.Quantity, order.Cost);
 
@@ -255,12 +271,13 @@ public static class SaveGameMapper
         droppedOff.Job.WastedParts,
         droppedOff.Job.Accidents,
         droppedOff.Job.IsTricky,
-        droppedOff.Job.StoryId);
+        droppedOff.Job.StoryId,
+        droppedOff.Job.IsLieFound);
 
     internal static SavedDevice ToSaved(Device device) => new(
         device.Model.Id,
         device.Components
-            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended, c.Need))
+            .Select(c => new SavedComponent(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended, c.Need, c.IsUsed))
             .ToList(),
         device.Assembly.IsHeated,
         device.Assembly.IsOpen,
@@ -289,7 +306,7 @@ public static class SaveGameMapper
         var device = new Device(
             DeviceCatalog.Get(saved.ModelId),
             saved.Components.Select(c =>
-                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended, c.Need)));
+                Component.Restore(c.Type, c.IsBroken, c.IsDirty, c.IsTested, c.IsReplaced, c.IsMeasured, c.IsCorroded, c.IsCracked, c.IsMended, c.Need, c.IsUsed)));
 
         // Opening clears the heat, so the order matters here.
         if (saved.IsOpen)

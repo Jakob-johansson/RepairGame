@@ -67,7 +67,7 @@ public class NewModelTests
         foreach (var category in Enum.GetValues<DeviceCategory>())
             Assert.Equal(Enum.GetValues<PriceTier>(), DeviceCatalog.All.Where(m => m.Category == category).Select(m => m.Tier).Distinct().Order());
 
-        Assert.All(Enum.GetValues<DeviceCategory>().Where(c => c != DeviceCategory.Console), c => Assert.Equal(3, DeviceCatalog.All.Count(m => m.Category == c && m.FirstDay > 1)));
+        Assert.All(Enum.GetValues<DeviceCategory>().Where(c => c is not (DeviceCategory.Console or DeviceCategory.Watch)), c => Assert.Equal(3, DeviceCatalog.All.Count(m => m.Category == c && m.FirstDay > 1)));
 
         // Two on the same day would mean that one of them has to wait.
         var days = DeviceCatalog.All.Where(m => m.FirstDay > 1).Select(m => m.FirstDay).ToList();

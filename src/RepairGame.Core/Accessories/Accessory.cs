@@ -11,10 +11,13 @@ public enum Accessory
     PowerBank,
     Sleeve,
     Mouse,
-    Controller
+    Controller,
+    Strap,
+    UsbStick
 }
 
-public record AccessoryInfo(Accessory Type, string Name, int Cost, int Price);
+/// <param name="IsForPhotos">Lies in a drawer until the player moves somebody's photos, and is never suggested at the counter.</param>
+public record AccessoryInfo(Accessory Type, string Name, int Cost, int Price, bool IsForPhotos = false);
 
 public static class AccessoryCatalog
 {
@@ -26,16 +29,24 @@ public static class AccessoryCatalog
         new(Accessory.PowerBank, "Power bank", 110, 249),
         new(Accessory.Sleeve, "Laptop sleeve", 75, 199),
         new(Accessory.Mouse, "Mouse", 60, 149),
-        new(Accessory.Controller, "Controller", 95, 229)
+        new(Accessory.Controller, "Controller", 95, 229),
+        new(Accessory.Strap, "Watch strap", 40, 119),
+        new(Accessory.UsbStick, "USB stick", 30, 79, IsForPhotos: true)
     ];
+
+    /// <summary>What stands on the shelf behind the counter.</summary>
+    public static IReadOnlyList<AccessoryInfo> OnTheShelf { get; } = All.Where(a => !a.IsForPhotos).ToList();
 
     /// <summary>Nobody puts a phone case on a laptop.</summary>
     public static bool Fits(Accessory type, DeviceModel model) => type switch
     {
-        Accessory.Case or Accessory.ScreenGuard => !IsLaptop(model) && !NeedsTv(model),
+        Accessory.Case => !IsLaptop(model) && !NeedsTv(model) && !model.IsWatch,
+        Accessory.ScreenGuard => !IsLaptop(model) && !NeedsTv(model),
         Accessory.Sleeve => IsLaptop(model),
         Accessory.Mouse => IsLaptop(model) || NeedsTv(model),
         Accessory.Controller => NeedsTv(model),
+        Accessory.Strap => model.IsWatch,
+        Accessory.UsbStick => false,
         _ => true
     };
 

@@ -16,7 +16,7 @@ public class RepairJob
     public const string Guess = "I think it's";
 
     /// <summary>For the ticket on the bench, where there is only room for the first problem.</summary>
-    public string ShortComplaint => Complaint.Split($" {OneMoreThing}")[0].Split($" {Guess}")[0];
+    public string ShortComplaint => (Lie is null ? Complaint : Complaint[..^(Lie.Claim.Length + 1)]).Split($" {OneMoreThing}")[0].Split($" {Guess}")[0];
     public bool HasSecondComplaint => Complaint.Contains(OneMoreThing);
 
     public Device Device { get; }
@@ -33,6 +33,9 @@ public class RepairJob
     /// <summary>The right diagnosis and nothing broken on the way.</summary>
     public bool IsCleanJob => WastedParts == 0 && Accidents == 0;
 
+    /// <summary>There are scratches on it from its last life, and the customer notices.</summary>
+    public bool HasUsedParts => Device.Components.Any(c => c.IsUsed);
+
     /// <summary>The customer couldn't say exactly what was wrong, so it took a real diagnosis.</summary>
     public bool IsTricky { get; private init; }
 
@@ -40,7 +43,7 @@ public class RepairJob
     public const double TipShare = 0.1;
 
     /// <summary>What the customer pays on top of the price, in whole tens.</summary>
-    public int Tip => IsTricky && IsCleanJob ? (int)Math.Round(Price * TipShare / 10) * 10 : 0;
+    public int Tip => IsTricky && IsCleanJob && !HasUsedParts ? (int)Math.Round(Price * TipShare / 10) * 10 : 0;
 
     /// <summary>What was wrong when the customer came in, or null if nothing was. Remembered after the repair.</summary>
     public ComponentType? FirstFault { get; private init; }
@@ -50,6 +53,12 @@ public class RepairJob
 
     /// <summary>The visit in <see cref="Story.CustomerStories"/> that this job belongs to, or null for everyday jobs.</summary>
     public string? StoryId { get; internal init; }
+
+    /// <summary>What the customer said that isn't true, or null for all the honest ones.</summary>
+    public WhiteLie? Lie { get; }
+
+    /// <summary>The device has been open, so the player knows better.</summary>
+    public bool IsLieFound { get; internal set; }
 
     /// <summary>What is confusing on the phone, or null when it's the phone itself that needs repairing.</summary>
     public AppHelp? AppHelp { get; }
@@ -63,17 +72,18 @@ public class RepairJob
         IsRescue = isRescue;
         CustomerName = customerName;
         Complaint = complaint;
+        Lie = WhiteLies.In(complaint);
         Device = device;
         Price = price;
         IsQuickFix = appHelp is not null
             || device.Components.Any(c => c.IsDirty || c.Need is FaultType.OffCentre or FaultType.StuckDisc)
-                && device.Components.All(c => !c.IsFaulty && !c.IsReplaced && c.Need != FaultType.DryPaste);
+                && device.Components.All(c => !c.IsFaulty && !c.IsReplaced && !c.IsUsed && c.Need != FaultType.DryPaste);
 
         IsTricky = isRescue || HasSecondComplaint || Diagnosis.VagueWish(this) is not null
-            || device.Components.Any(c => c.IsCorroded || c.Need == FaultType.DryPaste);
+            || device.Components.Any(c => c.IsCorroded || c.Need is FaultType.DryPaste or FaultType.Leaking);
 
         // A job from a save may already be repaired, so replaced parts count too.
-        FirstFault = device.Components.FirstOrDefault(c => c.HasFault || c.IsReplaced || c.IsMended)?.Type;
+        FirstFault = device.Components.FirstOrDefault(c => c.HasFault || c.IsChanged)?.Type;
     }
 
     /// <summary>

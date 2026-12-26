@@ -95,7 +95,8 @@ public class PlayerProfileTests
         var text = File.ReadAllText("dialogue.json");
         var words = Regex.Matches(text, @"\{(\w+)\}").Select(m => m.Groups[1].Value).Distinct();
 
-        Assert.Equal(["child", "name"], words.Order());
+        // The journal is a key on the keyboard, and the game fills it in (Keys.cs).
+        Assert.Equal(["child", "journal", "name"], words.Order());
         Assert.NotEmpty(DialogueLibrary.FromJson(text).All);
     }
 

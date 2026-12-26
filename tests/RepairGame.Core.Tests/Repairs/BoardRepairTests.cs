@@ -56,7 +56,7 @@ public class BoardRepairTests
         TouchAllLegs(repair, chip);
     }
 
-    public static TheoryData<string> Models => new(DeviceCatalog.All.Select(m => m.Id));
+    public static TheoryData<string> Models => new(DeviceCatalog.All.Where(m => !m.IsWatch).Select(m => m.Id));
 
     [Theory]
     [MemberData(nameof(Models))]

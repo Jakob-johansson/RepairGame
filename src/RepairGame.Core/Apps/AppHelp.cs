@@ -31,6 +31,9 @@ public class AppHelp
 
     public const int DamagePerApp = 3;
 
+    /// <summary>More than it costs to send somebody home. Photos can't be downloaded again.</summary>
+    public const int DamageForPhotos = 6;
+
     private readonly List<PhoneApp> _apps;
     private readonly HashSet<PhoneApp> _stopped = new();
     private readonly double _systemGb;
@@ -38,8 +41,17 @@ public class AppHelp
     public AppProblem Problem { get; }
     public IReadOnlyList<PhoneApp> Apps => _apps;
     public double TrashGb { get; private set; }
-    /// <summary>False when they have been moved to a USB stick.</summary>
+
+    /// <summary>False when they have been moved or deleted.</summary>
     public bool HasPhotos { get; private set; } = true;
+
+    public bool ArePhotosOnStick { get; private set; }
+
+    /// <summary>Some want to keep every photo, and others never look at them. What they say about it is <see cref="PhotoOpinion"/>.</summary>
+    public bool LovesPhotos { get; }
+
+    /// <summary>The answer when the player asks if the photos can go.</summary>
+    public string PhotoOpinion { get; }
 
     /// <summary>1 is tiny, <see cref="MaxTextSize"/> is one word at a time.</summary>
     public int TextSize { get; private set; }
@@ -55,7 +67,7 @@ public class AppHelp
 
     internal AppHelp(
         AppProblem problem, IEnumerable<PhoneApp> apps, double freeGb, double trashGb = 1.2,
-        int textSize = 2, int wantedTextSize = 2, int brightness = 4)
+        int textSize = 2, int wantedTextSize = 2, int brightness = 4, bool lovesPhotos = true, string photoOpinion = "")
     {
         Problem = problem;
         _apps = apps.ToList();
@@ -63,6 +75,8 @@ public class AppHelp
         TextSize = textSize;
         WantedTextSize = wantedTextSize;
         Brightness = brightness;
+        LovesPhotos = lovesPhotos;
+        PhotoOpinion = photoOpinion;
         _systemGb = StorageGb - freeGb - trashGb - PhotosGb - _apps.Sum(a => a.SizeGb);
     }
 
@@ -114,11 +128,28 @@ public class AppHelp
     /// <summary>The customer keeps every photo, but it takes a while. See <see cref="Days.WorkDay.MovePhotos"/>.</summary>
     internal AppResult MovePhotos()
     {
+        TakePhotos();
+        ArePhotosOnStick = true;
+        return new AppResult("\"All of them? Even the blurry ones? Oh, thank you!\"");
+    }
+
+    /// <summary>Quick and free. Whether it's a mistake depends on whose photos they are.</summary>
+    public AppResult DeletePhotos()
+    {
+        TakePhotos();
+        if (!LovesPhotos)
+            return new AppResult("\"Oh, that's better. I won't miss a single one.\"");
+
+        Damage += DamageForPhotos;
+        return new AppResult("\"All of them? But I told you what was in there...\"", IsMistake: true);
+    }
+
+    private void TakePhotos()
+    {
         if (!HasPhotos)
-            throw new InvalidOperationException("The photos have already been moved.");
+            throw new InvalidOperationException("The photos are already gone from here.");
 
         HasPhotos = false;
-        return new AppResult("\"All of them? Even the blurry ones? Oh, thank you!\"");
     }
 
     public void SetTextSize(int size) => TextSize = Math.Clamp(size, 1, MaxTextSize);

@@ -72,11 +72,16 @@ public record SaveGame(
     IReadOnlyList<string>? BuiltProjects = null,
     string? BuiltLastNight = null,
     IReadOnlyList<string>? FinishedVisits = null,
-    int LastStoryDay = 0)
+    int LastStoryDay = 0,
+    SavedLook? Look = null,
+    IReadOnlyList<SavedPart>? UsedParts = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
 }
+
+/// <param name="Used">What is where: a <see cref="DecorSpot"/> and the id of a <see cref="DecorItem"/>.</param>
+public record SavedLook(string Name, IReadOnlyList<string> Owned, IReadOnlyDictionary<DecorSpot, string> Used);
 
 public record SavedChips(BoardChip Chip, int InStock, int Ordered);
 
@@ -121,7 +126,8 @@ public record SavedJob(
     int WastedParts = 0,
     int Accidents = 0,
     bool IsTricky = false,
-    string? StoryId = null);
+    string? StoryId = null,
+    bool IsLieFound = false);
 
 public record SavedDevice(
     string ModelId,
@@ -153,4 +159,5 @@ public record SavedComponent(
     bool IsCorroded = false,
     bool IsCracked = false,
     bool IsMended = false,
-    FaultType? Need = null);
+    FaultType? Need = null,
+    bool IsUsed = false);
