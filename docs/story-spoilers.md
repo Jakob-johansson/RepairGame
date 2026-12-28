@@ -34,8 +34,8 @@ Dad rings the flat every Sunday evening, until somebody answers. He brings up th
 
 ## The youth workshop
 
-Yasmin, Axel and Linnea, on Wednesday evenings once `YouthDoors` is bought. Six evenings in order (`youth_1` to `youth_6`), then small ones that repeat:
-the toaster, Linnea's grandfather's phone, the one Axel broke and owned up to, Yasmin's place at the technical school, and the lamp of eleven phones.
+Yasmin, Elliot and Linnea, on Wednesday evenings once `YouthDoors` is bought. Six evenings in order (`youth_1` to `youth_6`), then small ones that repeat:
+the toaster, Linnea's grandfather's phone, the one Elliot broke and owned up to, Yasmin's place at the technical school, and the lamp of eleven phones.
 
 ## Memories on old phones
 
