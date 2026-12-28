@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using RepairGame.Core.Dialogues;
 using RepairGame.Core.Economy;
@@ -53,7 +54,7 @@ public class PlayerProfileTests
     public void Save_RemembersThePlayer()
     {
         var workshop = CreateWorkshop();
-        workshop.Player = Wardrobe.Surprise(new PlayerProfile("Kim", Gender.Woman), new Random(4));
+        workshop.Player = Wardrobe.Surprise(new PlayerProfile("Kim", Gender.Woman, Figure: 2), new Random(4));
 
         var save = SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(SaveGameMapper.Capture(workshop, 6, 0)));
 
@@ -70,6 +71,25 @@ public class PlayerProfileTests
         Assert.Equal(new PlayerProfile(), SaveSummary.Of(save).Player);
     }
 
+    [Theory]
+    [InlineData(Gender.Neither, HairStyle.Messy, FacialHair.None, Clothes.Hoodie, 1)]
+    [InlineData(Gender.Man, HairStyle.Short, FacialHair.Beard, Clothes.Sweater, 2)]
+    [InlineData(Gender.Woman, HairStyle.Bun, FacialHair.None, Clothes.Hoodie, 3)]
+    [InlineData(Gender.Woman, HairStyle.Long, FacialHair.None, Clothes.Dress, 4)]
+    [InlineData(Gender.Woman, HairStyle.Short, FacialHair.None, Clothes.Dungarees, 4)]
+    public void Load_ASaveFromBeforeTheFigures_GetsTheClosestOne(Gender gender, HairStyle hair, FacialHair face, Clothes clothes, int figure)
+    {
+        var workshop = CreateWorkshop();
+        workshop.Player = new PlayerProfile("Kim", gender, hair, FacialHair: face, Clothes: clothes);
+        var json = JsonNode.Parse(SaveGameSerializer.ToJson(SaveGameMapper.Capture(workshop, 6, 0)))!;
+        Assert.True(json["Player"]!.AsObject().Remove("Figure"));
+
+        var player = SaveGameMapper.RestoreWorkshop(SaveGameSerializer.FromJson(json.ToJsonString()), PriceList.Default()).Player;
+
+        Assert.Equal(figure, player.FigureOrClosest());
+        Assert.Equal(1, (player with { Figure = 1 }).FigureOrClosest());
+    }
+
     [Fact]
     public void Save_CanBeMadeBeforeTheFirstDay()
     {
@@ -78,10 +98,12 @@ public class PlayerProfileTests
         Assert.Equal(1, SaveSummary.Of(SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(save))).Day);
     }
 
-    [Fact]
-    public void Load_TheUsualFigureFromBefore_GetsItsNewColors()
+    [Theory]
+    [InlineData("#54362f", "#e6a578", "#33323f", "#38498a", "#bcb8c2")]
+    [InlineData("#6b423d", "#f8bd9b", "#3f384a", "#41425b", "#ebe1d7")]
+    public void Load_TheUsualFigureFromBefore_GetsItsNewColors(string hair, string skin, string top, string pants, string shoes)
     {
-        var before = new PlayerProfile("Robin", HairColor: "#54362f", SkinColor: "#e6a578", TopColor: "#33323f", PantsColor: "#38498a", ShoeColor: "#bcb8c2");
+        var before = new PlayerProfile("Robin", HairColor: hair, SkinColor: skin, TopColor: top, PantsColor: pants, ShoeColor: shoes);
         var chosen = before with { TopColor = "#4c7454" };
 
         Assert.Equal(new PlayerProfile("Robin"), Wardrobe.Renew(before));

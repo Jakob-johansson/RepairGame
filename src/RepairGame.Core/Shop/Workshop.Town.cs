@@ -99,6 +99,40 @@ public partial class Workshop
         _completedErrands.UnionWith(completed);
     }
 
+    // --- Small jobs out in town ---
+
+    private readonly List<TownJob> _townJobs = new();
+    private readonly HashSet<string> _completedRequests = new();
+    private readonly HashSet<string> _readNotes = new();
+
+    /// <summary>What the player has promised people in town, see <see cref="TownRequests"/>.</summary>
+    public IReadOnlyList<TownJob> TownJobs => _townJobs;
+    public IReadOnlySet<string> CompletedRequests => _completedRequests;
+
+    /// <summary>The last day a small note was torn off the board, or 0.</summary>
+    public int LastNoteDay { get; internal set; }
+
+    /// <summary>What the player has already read on the board, see <see cref="BoardNews"/>.</summary>
+    public IReadOnlySet<string> ReadNotes => _readNotes;
+
+    internal void AddTownJob(TownJob job) => _townJobs.Add(job);
+    internal void DropTownJob(TownJob job) => _townJobs.Remove(job);
+
+    internal void FinishTownJob(TownJob job)
+    {
+        _townJobs.Remove(job);
+        _completedRequests.Add(job.Request.Id);
+    }
+
+    internal void RestoreCompletedRequests(IEnumerable<string> ids) => _completedRequests.UnionWith(ids);
+
+    /// <summary>Notes that are gone are forgotten, so the list never grows.</summary>
+    internal void SetReadNotes(IEnumerable<string> keys)
+    {
+        _readNotes.Clear();
+        _readNotes.UnionWith(keys);
+    }
+
     // --- Coffee from the cafe ---
 
     /// <summary>A thermos from the cafe, for the customers on the next day the shop opens.</summary>

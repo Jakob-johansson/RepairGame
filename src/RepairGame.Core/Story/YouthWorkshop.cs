@@ -14,7 +14,7 @@ public static class YouthWorkshop
     public const string HostName = "Yasmin";
 
     /// <summary>The ones who come every week.</summary>
-    public static IReadOnlyList<string> Members { get; } = ["Yasmin", "Axel", "Linnea"];
+    public static IReadOnlyList<string> Members { get; } = ["Yasmin", "Elliot", "Linnea"];
 
     public static bool IsOpen(Workshop workshop) => workshop.Upgrades.Has(UpgradeType.YouthDoors);
 

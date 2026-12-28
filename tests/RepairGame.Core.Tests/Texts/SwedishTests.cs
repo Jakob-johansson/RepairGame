@@ -88,6 +88,10 @@ public partial class SwedishTests
         AssertKnown(Enum.GetValues<ComponentType>().SelectMany(c => new[] { c.Name(), "the " + c.Name() }));
         AssertKnown(Enum.GetValues<DeviceCategory>().SelectMany(c => new[] { c.ToString(), c.Plural() }));
         AssertKnown(AppShop.All.Select(a => a.Description));
+        AssertKnown(TownRequests.All.SelectMany(r => new[] { r.Title, r.Text, r.Thanks }).Where(t => t != ""));
+        AssertKnown(StreetTalk.All);
+        AssertKnown(CatLife.All);
+        AssertKnown(Enum.GetValues<MeetingPlace>().SelectMany(p => new[] { p.Describe(), p.DescribeSearch() }));
     }
 
     private static void AssertKnown(IEnumerable<string> texts) =>

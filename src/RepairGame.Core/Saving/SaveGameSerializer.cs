@@ -29,6 +29,6 @@ public static class SaveGameSerializer
         if (save.Version != SaveGame.CurrentVersion)
             throw new NotSupportedException($"Save version {save.Version} is not supported.");
 
-        return save;
+        return SavedNames.Renew(save);
     }
 }

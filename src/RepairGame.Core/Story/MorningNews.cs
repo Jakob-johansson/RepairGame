@@ -22,6 +22,12 @@ public enum NewsKind
     Upgrade,
     Radio,
 
+    /// <summary>What the cats did in the night.</summary>
+    Cats,
+
+    /// <summary>A new note on the notice board.</summary>
+    Board,
+
     /// <summary>Nothing has happened, and that is all there is to say.</summary>
     Quiet
 }
@@ -56,8 +62,10 @@ public static class MorningNews
         var built = workshop.BuiltLastNight is { } id ? TownProjects.Get(id).News : null;
         var town = day.IsDayOff ? null : day.Event?.News;
         var upgrades = DescribeUpgrades(day.DayNumber, workshop);
+        var board = BoardNews.Announce(day, workshop, seen);
+        var cats = CatLife.LastNight(workshop, day.DayNumber);
         var isQuiet = headline is null && surprise is null && release is null && built is null && town is null && upgrades is null
-            && day.LateOrder is null && day.ArrivedAds.Count == 0 && day.DoneByApprentice.Count == 0;
+            && day.LateOrder is null && day.LateTownJobs.Count == 0 && board is null && day.ArrivedAds.Count == 0 && day.DoneByApprentice.Count == 0 && cats is null;
         var news = new List<NewsItem>();
         Add(NewsKind.Headline, headline);
         Add(NewsKind.Town, built);
@@ -67,6 +75,9 @@ public static class MorningNews
         Add(NewsKind.Upgrade, upgrades);
         Add(NewsKind.Surprise, surprise);
         Add(NewsKind.Order, day.LateOrder);
+        foreach (var late in day.LateTownJobs)
+            Add(NewsKind.Order, late);
+        Add(NewsKind.Board, board);
         foreach (var text in DescribeMail(day.ArrivedAds))
             Add(NewsKind.Mail, text);
         Add(NewsKind.Delivery, DescribeApprentice(day));
@@ -76,6 +87,7 @@ public static class MorningNews
             Add(NewsKind.Quiet, "No deliveries today.");
         Add(NewsKind.Scanner, DescribeFinds(day.ScannerFinds.Count));
         Add(NewsKind.Booking, DescribeRequests(workshop));
+        Add(NewsKind.Cats, cats);
         Add(NewsKind.Radio, RadioStory.Program(day.DayNumber, workshop, seen));
         return news;
 

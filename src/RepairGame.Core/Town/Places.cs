@@ -1,4 +1,5 @@
 using RepairGame.Core.Days;
+using RepairGame.Core.Story;
 
 namespace RepairGame.Core.Town;
 
@@ -12,7 +13,7 @@ public static class Cafe
     /// <summary>How much longer customers wait on a day with coffee on the counter.</summary>
     public const double PatienceMultiplier = 1.25;
 
-    public static bool IsOpen(WorkDay day) => day.DayNumber >= OpensOnDay && TownHours.CanGoOut(day);
+    public static bool IsOpen(WorkDay day) => day.DayNumber >= OpensOnDay && TownHours.CanGoOut(day) && !YearEnd.IsLastEvening(day);
 
     /// <summary>The regular who sits by the window right now, or null.</summary>
     public static string? Guest(WorkDay day) =>
@@ -27,7 +28,7 @@ public static class Bar
     /// <summary>The first Friday, so the first visit is a quiz night.</summary>
     public const int OpensOnDay = 5;
 
-    public static bool IsOpen(WorkDay day) => day.DayNumber >= OpensOnDay && TownHours.IsEvening(day);
+    public static bool IsOpen(WorkDay day) => day.DayNumber >= OpensOnDay && TownHours.IsEvening(day) && !YearEnd.IsLastEvening(day);
 
     public const string PhoneDialogue = "bar_phone";
     private const int PhoneRingsFromDay = 9;

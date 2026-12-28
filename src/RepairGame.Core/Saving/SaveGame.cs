@@ -74,7 +74,11 @@ public record SaveGame(
     IReadOnlyList<string>? FinishedVisits = null,
     int LastStoryDay = 0,
     SavedLook? Look = null,
-    IReadOnlyList<SavedPart>? UsedParts = null)
+    IReadOnlyList<SavedPart>? UsedParts = null,
+    IReadOnlyList<SavedTownJob>? TownJobs = null,
+    IReadOnlyList<string>? CompletedRequests = null,
+    int LastNoteDay = 0,
+    IReadOnlyList<string>? ReadNotes = null)
 {
     /// <summary>Raise this when the format changes in a way old saves can't be read.</summary>
     public const int CurrentVersion = 1;
@@ -86,6 +90,9 @@ public record SavedLook(string Name, IReadOnlyList<string> Owned, IReadOnlyDicti
 public record SavedChips(BoardChip Chip, int InStock, int Ordered);
 
 public record SavedActiveOrder(string Id, int DueDay, int PricePerDevice, IReadOnlyList<SavedDevice> Devices);
+
+public record SavedTownJob(
+    string Id, string Person, int DueDay, int Pay, bool IsPickedUp, SavedDevice Device, int WastedParts = 0, int Accidents = 0);
 
 public record SavedForgottenPhone(string Owner, SavedDevice Device);
 

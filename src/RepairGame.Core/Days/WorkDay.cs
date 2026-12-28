@@ -79,6 +79,7 @@ public partial class WorkDay
         (QuickFixJob is { AppHelp: null } quickFix ? new[] { quickFix } : Array.Empty<RepairJob>())
             .Concat(_workshop.RepairShelf.Select(d => d.Job))
             .Concat(_workshop.ActiveOrder?.Jobs ?? [])
+            .Concat(_workshop.TownJobs.Where(j => j.IsOnBench).Select(j => j.Job))
             .Concat(_workshop.ForgottenJob is { } forgotten ? [forgotten] : [])
             .Concat(_workshop.OwnPhones.Where(p => !p.IsInWindow).Select(p => p.Job))
             .ToList();
@@ -98,6 +99,7 @@ public partial class WorkDay
         workshop.DaysOff.RemoveBefore(dayNumber);
         NewModel = workshop.ReleaseNewModel(dayNumber);
         CollectLateOrder();
+        CollectLateTownJobs();
         CollectBoughtAds();
         DoneByApprentice = Apprentice.Work(workshop, dayNumber);
 
@@ -677,6 +679,7 @@ public partial class WorkDay
         var names = _queue.Select(c => c.Job.CustomerName)
             .Concat(_workshop.RepairShelf.Select(d => d.Job.CustomerName))
             .Concat(_workshop.Bookings.All.Select(b => b.Job.CustomerName))
+            .Concat(BusyInTown())
             .ToHashSet();
         if (QuickFixJob is { } quickFix)
             names.Add(quickFix.CustomerName);
