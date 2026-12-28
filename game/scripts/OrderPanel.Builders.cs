@@ -22,10 +22,10 @@ public partial class OrderPanel
             _content.AddChild(pay);
         }
 
-        // What is already there goes last.
-        var offers = UpgradeCatalog.All.Where(u => _workshop.Upgrades.Has(u.Type) || u.FirstDay <= _day!.DayNumber + DaysAhead).ToList();
-        foreach (var upgrade in offers.OrderBy(u => _workshop.Upgrades.Has(u.Type)))
+        // What can be bought goes first, then what nobody has seen yet, and last what is already there.
+        foreach (var upgrade in UpgradeCatalog.All.OrderBy(u => _workshop.Upgrades.Has(u.Type) ? 2 : _workshop.IsUpgradeKnown(u) ? 0 : 1))
         {
+            var isKnown = _workshop.IsUpgradeKnown(upgrade);
             var card = new PanelContainer();
             _content.AddChild(card);
             var row = UiFactory.CreateRow(16);
@@ -33,8 +33,9 @@ public partial class OrderPanel
 
             var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             words.AddThemeConstantOverride("separation", 0);
-            words.AddChild(Skins.CreateText(upgrade.Name, Skins.Ink));
-            words.AddChild(Skins.CreateText(upgrade.Description, Skins.FadedInk, wraps: true));
+            words.AddChild(Skins.CreateText(isKnown ? upgrade.Name : Unknown, isKnown ? Skins.Ink : Skins.FadedInk));
+            if (isKnown)
+                words.AddChild(Skins.CreateText(upgrade.Description, Skins.FadedInk, wraps: true));
             row.AddChild(words);
 
             var button = CreateButton(DescribeUpgradeButton(upgrade), () => BuyUpgrade(upgrade));
@@ -43,18 +44,18 @@ public partial class OrderPanel
             button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(button);
         }
-
-        if (offers.Count < UpgradeCatalog.All.Count)
-            _content.AddChild(Skins.CreateText("We are drawing something new right now. Look in again later!", Skins.FadedInk, wraps: true));
     }
 
-    // What comes within a week can be read about before it's for sale. The rest is a surprise.
+    private const string Unknown = "????";
+
+    // For what comes within a week the player can see when. The rest is a surprise.
     private const int DaysAhead = 7;
 
     private string DescribeUpgradeButton(Upgrade upgrade) =>
         _workshop!.Upgrades.Has(upgrade.Type) ? "Yours"
-        : !_workshop.IsUpgradeOut(upgrade) ? $"From day {upgrade.FirstDay}"
-        : upgrade.Requires is { } first && !_workshop.Upgrades.Has(first) ? $"First: {UpgradeCatalog.Get(first).Name}"
+        : !_workshop.IsUpgradeOut(upgrade) ? upgrade.FirstDay <= _day!.DayNumber + DaysAhead ? $"From day {upgrade.FirstDay}" : Unknown
+        : upgrade.Requires is { } first && !_workshop.Upgrades.Has(first)
+            ? $"First: {(_workshop.IsUpgradeKnown(UpgradeCatalog.Get(first)) ? UpgradeCatalog.Get(first).Name : Unknown)}"
         : _workshop.Reputation.Value < upgrade.RequiredReputation ? $"Needs {upgrade.RequiredReputation} reputation"
         : $"Buy ({upgrade.Cost} kr)";
 

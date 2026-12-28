@@ -11,9 +11,10 @@ public partial class CafeView : TableRoomView
 
     protected override string Hint => "It smells of coffee and cardamom.";
     protected override TownPlace Place => TownPlace.Cafe;
+    protected override MeetingPlace Meeting => MeetingPlace.Cafe;
     protected override string? Guest => Cafe.Guest(Session.Day);
     protected override string GuestActivity => "busy with a bun";
-    protected override IEnumerable<string> Others => Passersby.InCafe(Session.DayNumber, IsEvening);
+    protected override IEnumerable<string> Others => Passersby.InCafe(Session.DayNumber, IsEvening, Session.Day.BusyInTown());
     protected override string Host => Cafe.OwnerName;
     protected override float HostX => 600f;
     protected override string CounterPicture => IsEvening ? "rooms/cafe_counter_evening" : "rooms/cafe_counter";

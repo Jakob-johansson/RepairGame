@@ -40,9 +40,9 @@ public partial class LongTableView : PlaceView
         BuildTable();
 
         if (Session.Workshop.Golfen.HasMovedIn)
-            AddChild(ParkView.CreateCat(Session.Workshop.Golfen, "sitting", new Vector2(84, 318)));
+            AddChild(new CatSprite(Session.Workshop.Golfen) { Position = new Vector2(84, 318), IsAlert = true });
         if (Session.Workshop.Balder.HasMovedIn)
-            AddChild(ParkView.CreateCat(Session.Workshop.Balder, "sitting", new Vector2(36, 326)));
+            AddChild(new CatSprite(Session.Workshop.Balder) { Position = new Vector2(36, 326), IsAlert = true });
     }
 
     protected override void BuildInteractions()

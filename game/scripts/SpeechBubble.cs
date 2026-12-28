@@ -53,11 +53,17 @@ public partial class SpeechBubble : Node2D
     private static readonly string[] SadFace =
         [".........", "..#...#..", "..#...#..", ".........", "...rrr...", "..r...r..", ".r.....r.", ".........", "........."];
 
+    // Something new to read.
+    private static readonly string[] News =
+        ["...rrr...", "...rrr...", "...rrr...", "...rrr...", "...rrr...", "...rrr...", ".........", "...rrr...", "...rrr..."];
+
     private string[] _symbol = HappyFace;
 
     public void Show(CustomerWish wish) => Show(Symbols[wish]);
 
     public void ShowMood(bool happy) => Show(happy ? HappyFace : SadFace);
+
+    public void ShowNews() => Show(News);
 
     private void Show(string[] symbol)
     {

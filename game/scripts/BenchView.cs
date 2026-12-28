@@ -8,6 +8,7 @@ using RepairGame.Core.Jobs;
 using RepairGame.Core.Repairs;
 using RepairGame.Core.Stock;
 using RepairGame.Core.Story;
+using RepairGame.Core.Town;
 
 public partial class BenchView : Node2D
 {
@@ -494,8 +495,8 @@ public partial class BenchView : Node2D
 
         _portrait = new TextureRect
         {
-            Position = new Vector2(2, 2),
-            Size = PortraitSize - new Vector2(4, 4),
+            Position = ((PortraitSize - new Vector2(40, 40)) / 2).Round(), // the size of the picture
+            Size = new Vector2(40, 40),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
@@ -744,6 +745,7 @@ public partial class BenchView : Node2D
             IsOwnPhone(job)
                 ? $"Your own {job.Device.Model.Name}. Find out what's wrong with the meter ({{tool_4}})."
                 : IsOrder(job) ? $"A {job.Device.Model.Name} from the big order. Take them one at a time."
+                : TownJobOf(job) is not null ? $"{job.CustomerName}'s {job.Device.Model.Name}, from out in town. Pick up a tool and use it."
                 : $"{job.CustomerName}'s {job.Device.Model.Name}. Pick up a tool and use it."));
 
         if (_meterDisplay is not null)
@@ -796,6 +798,7 @@ public partial class BenchView : Node2D
         // Above all the parts, no matter in which order they are drawn.
         _badges = new Node2D { ZIndex = 1 };
         _deviceLayer.AddChild(_badges);
+        _tagsOnParts.Clear();
 
         if (Device.Model.Category == DeviceCategory.Phone)
             DrawPhone();
@@ -978,7 +981,12 @@ public partial class BenchView : Node2D
         if (!assembly.IsShieldOn)
         {
             if (installed || type == ComponentType.Screen)
-                AddMark(component, rect.Position + MarkOffset, isOut: !installed);
+            {
+                // A small phone has a small screen, in the middle of the place for it.
+                var corner = type == ComponentType.Screen && hasSprite
+                    ? GetUsedRect(spritePath!, GD.Load<Texture2D>(spritePath!)).Position * PixelScale : Vector2.Zero;
+                AddMark(component, rect.Position + corner + MarkOffset, isOut: !installed);
+            }
         }
     }
 
@@ -1087,9 +1095,11 @@ public partial class BenchView : Node2D
         var price = IsOwnPhone(job) ? $"Sells for {job.Price} kr" : IsForgotten(job) ? "On the house" : $"Pays {job.Price} kr";
         var more = job.HasSecondComplaint ? " +1 more" : "";
         var otherLines = Device.Components.Count + 1 + CountTicketLines(price);
-        var complaint = $"\"{job.ShortComplaint}\"{more}";
-        for (var letters = job.ShortComplaint.Length; letters > 20 && CountTicketLines(complaint) + otherLines > MostTicketLines; letters -= 4)
-            complaint = $"\"{Shorten(job.ShortComplaint, letters)}\"{more}";
+        // Translated before it's cut, because half a sentence can't be looked up.
+        var words = Language.Of(job.ShortComplaint);
+        var complaint = $"\"{words}\"{more}";
+        for (var letters = words.Length; letters > 20 && CountTicketLines(complaint) + otherLines > MostTicketLines; letters -= 4)
+            complaint = $"\"{Shorten(words, letters)}\"{more}";
 
         // Many lines are closer together.
         _ticketBody.TooltipText = job.Complaint;
@@ -1144,7 +1154,7 @@ public partial class BenchView : Node2D
 
     private void RefreshPortrait(string customerName)
     {
-        _portrait.Texture = Portraits.FindFace(customerName);
+        _portrait.Texture = Portraits.FindFace(customerName, isClose: true);
         _portraitPlaceholder.Visible = _portrait.Texture is null;
         _portraitInitial.Text = customerName.Length > 0 ? customerName[..1] : "?";
     }
@@ -1162,6 +1172,9 @@ public partial class BenchView : Node2D
 
         if (IsOrder(job))
             return $"By {Calendar.Describe(Session.Workshop.ActiveOrder!.DueDay, Session.DayNumber)}";
+
+        if (TownJobOf(job) is { } townJob)
+            return $"By {Calendar.Describe(townJob.DueDay, Session.DayNumber)}";
 
         var droppedOff = Session.Workshop.RepairShelf.First(d => d.Job == job);
         var time = GameTime.Format(droppedOff.PickupMinute);
@@ -1184,12 +1197,16 @@ public partial class BenchView : Node2D
     /// <summary>One of the devices in the big order from the notice board.</summary>
     private static bool IsOrder(RepairJob job) => Session.Workshop.ActiveOrder is { } active && active.Jobs.Contains(job);
 
+    /// <summary>Something the player has brought home from town, or null.</summary>
+    private static TownJob? TownJobOf(RepairJob job) => Session.Workshop.TownJobs.FirstOrDefault(j => j.Job == job);
+
     private static string DescribeNextStop(RepairJob job) =>
         job.IsQuickFix && !IsOwnPhone(job) ? "Done! The customer is waiting at the counter."
         : IsOrder(job) ? Session.Workshop.ActiveOrder!.IsDone ? "That was the last one! Hand them over at the notice board in town."
             : $"Done! {Session.Workshop.ActiveOrder.DoneCount} of {Session.Workshop.ActiveOrder.Jobs.Count} in the order work now."
         : Session.Workshop.OwnPhones.Any(p => p.Job == job && p.MemoryId is not null) ? "It starts! And somebody has left something on it. Look at it at the shelf in the shop."
         : IsOwnPhone(job) ? "Done! Put it up for sale at the shelf in the shop."
+        : TownJobOf(job) is { } townJob ? $"Done! Give it back to {job.CustomerName} in town. {townJob.WhereIs(Session.DayNumber).Describe()}."
         : IsForgotten(job) ? $"Done! {ForgottenBox.DescribeOwner(job.CustomerName, Session.Day)}"
         : "Done! It's ready for pickup.";
 }

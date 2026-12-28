@@ -1,6 +1,7 @@
+using System;
 using Godot;
 
-/// <summary>Two people who stand and talk. The bubble goes back and forth between them. The player can't hear what it's about.</summary>
+/// <summary>Two people who stand and talk. The bubble goes back and forth between them. The player can interrupt them.</summary>
 public partial class Chat : Node2D
 {
     private const float Distance = 56f;
@@ -10,6 +11,8 @@ public partial class Chat : Node2D
     private readonly string _left, _right;
     private double _time;
     private int _shown = -1;
+    private float _listening;
+    private readonly CharacterSprite[] _people = new CharacterSprite[2];
 
     // Godot needs a constructor without parameters.
     public Chat() : this("stranger", "stranger") { }
@@ -18,13 +21,41 @@ public partial class Chat : Node2D
 
     public override void _Ready()
     {
-        AddPerson(_left, -Distance / 2, Vector2.Right);
-        AddPerson(_right, Distance / 2, Vector2.Left);
+        _people[0] = AddPerson(_left, -Distance / 2);
+        _people[1] = AddPerson(_right, Distance / 2);
+        FaceEachOther();
         AddChild(_bubble);
+    }
+
+    /// <summary>Where one of them stands in the street: 0 is the left one, 1 the right one.</summary>
+    public Vector2 PlaceOf(int who) => Position + new Vector2(who == 0 ? -Distance / 2 : Distance / 2, 0);
+
+    /// <summary>One of them turns to the player for a while, and the other one waits.</summary>
+    public void Listen(int who, Func<Vector2> findSpeaker)
+    {
+        FaceEachOther();
+        _listening = Passerby.SecondsToTalk;
+        _people[who].LookTowards(findSpeaker() - PlaceOf(who));
+        _bubble.Clear();
+        _shown = -1;
+    }
+
+    private void FaceEachOther()
+    {
+        _people[0].LookTowards(Vector2.Right);
+        _people[1].LookTowards(Vector2.Left);
     }
 
     public override void _Process(double delta)
     {
+        if (_listening > 0)
+        {
+            _listening -= (float)delta;
+            if (_listening <= 0)
+                FaceEachOther();
+            return;
+        }
+
         _time += delta;
         // One dot at a time, and then a little silence.
         var step = (int)(_time / SecondsPerTurn * 6) % 12;
@@ -44,10 +75,10 @@ public partial class Chat : Node2D
             _bubble.Rect(x + 6 + i * 8, -148, 4, 4, "#2b2440");
     }
 
-    private void AddPerson(string name, float x, Vector2 direction)
+    private CharacterSprite AddPerson(string name, float x)
     {
         var person = new CharacterSprite(name, turns: true) { Position = new Vector2(x, 0) };
         AddChild(person);
-        person.LookTowards(direction);
+        return person;
     }
 }

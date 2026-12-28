@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using RepairGame.Core.Dialogues;
+using RepairGame.Core.Story;
 
 /// <summary>
 /// A room seen from the side: walk with A/D, press E at the nearest thing, E or Esc closes panels.
@@ -25,6 +26,8 @@ public abstract partial class RoomView : Node2D, IWalkable
     private PlayerCharacter _player = null!;
     private GameHud _hud = null!;
     private DialogueBox _dialogueBox = null!;
+    private readonly Node2D _behindPlayer = new();
+    private readonly Node2D _inFrontOfPlayer = new();
 
     protected static GameSession Session => GameSession.Instance;
 
@@ -72,12 +75,14 @@ public abstract partial class RoomView : Node2D, IWalkable
         if (IsIndoors)
             ZoomIn(this);
         BuildRoom();
+        AddChild(_behindPlayer);
 
         _player = new PlayerCharacter { Position = new Vector2(StartX, FloorAt(StartX)), Ground = Ground };
         if (IsIndoors)
             _player.WalkSpeed = IndoorSpeed;
         AddChild(_player);
         BuildInFrontOfPlayer();
+        AddChild(_inFrontOfPlayer);
         BuildMood();
 
         _hud = new GameHud();
@@ -155,6 +160,25 @@ public abstract partial class RoomView : Node2D, IWalkable
         _interactions.Add(new Interaction(name, x, run, looks));
 
     protected void RemoveInteraction(string name) => _interactions.RemoveAll(i => i.Name == name);
+
+    /// <summary>Lets Golfen and Balder come and go here. The Y of the door is the part of the floor where they walk.</summary>
+    /// <param name="front">A layer of its own for cats on the floor, for rooms that need something in front of them.</param>
+    /// <param name="back">The same for cats on things.</param>
+    protected void AddCats(CatPlace place, Vector2 door, IReadOnlyList<CatSpot> spots, float? runsTo = null, bool sayHello = false,
+        Action<Cat>? pet = null, Node2D? front = null, Node2D? back = null)
+    {
+        var cats = new RoomCats
+        {
+            Place = place, Door = door, Spots = spots, RunsTo = runsTo, SayHello = sayHello,
+            Front = front ?? _inFrontOfPlayer, Back = back ?? _behindPlayer,
+            PlayerX = () => _player.Position.X,
+            Offer = _interactions.Add,
+            Withdraw = i => _interactions.Remove(i)
+        };
+        if (pet is not null)
+            cats.Pet = pet;
+        AddChild(cats);
+    }
 
     protected T AddPanel<T>(T panel) where T : Control
     {

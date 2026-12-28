@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
 /// <summary>
@@ -12,8 +13,16 @@ public abstract partial class StreetView : Node2D, IWalkable
 {
     private const float SpotRange = 56f;
 
-    /// <summary>A place where the player can press E.</summary>
-    private sealed record Spot(string Name, Vector2 Position, Action Run);
+    // Somebody who stops for the player keeps a little distance, see Passerby.
+    private const float TalkRange = 74f;
+
+    /// <summary>A place where the player can press E, or somebody who walks around.</summary>
+    /// <param name="Find">Where it is right now.</param>
+    /// <param name="IsPasserby">Doors and everything else come first, so nobody can walk in between.</param>
+    private sealed record Spot(string Name, Func<Vector2> Find, Action Run, bool IsPasserby = false)
+    {
+        public Vector2 Position => Find();
+    }
 
     private readonly List<Spot> _spots = new();
     private readonly List<Control> _panels = new();
@@ -78,6 +87,7 @@ public abstract partial class StreetView : Node2D, IWalkable
         _prompt.Text = spot is null ? "" : $"[{Keys.NameOf("interact")}] {spot.Name}";
         _prompt.Position = _player.Position + new Vector2(-150, -150);
         Hud.Refresh(Hint);
+        CallOut();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -100,12 +110,14 @@ public abstract partial class StreetView : Node2D, IWalkable
     }
 
     private Spot? NearestSpot() => _spots
-        .Where(s => s.Position.DistanceTo(_player.Position) <= SpotRange)
-        .MinBy(s => s.Position.DistanceTo(_player.Position));
+        .Where(s => s.Position.DistanceTo(_player.Position) <= (s.IsPasserby ? TalkRange : SpotRange))
+        .OrderBy(s => s.IsPasserby)
+        .ThenBy(s => s.Position.DistanceTo(_player.Position))
+        .FirstOrDefault();
 
     // --- For the districts ---
 
-    protected void AddSpot(string name, Vector2 position, Action run) => _spots.Add(new Spot(name, position, run));
+    protected void AddSpot(string name, Vector2 position, Action run) => _spots.Add(new Spot(name, () => position, run));
 
     /// <summary>A place that only has something to say.</summary>
     protected void AddClosedPlace(string name, Vector2 position, string message) =>
@@ -180,16 +192,38 @@ public abstract partial class StreetView : Node2D, IWalkable
     // --- Life in the street ---
 
     /// <summary>People on their way somewhere. The first two of them stand and talk instead, unless it rains.</summary>
-    protected void AddPassersby(Vector2 chat, params WayPoint[][] ways)
+    protected void AddPassersby(IReadOnlyList<string> people, Vector2 chat, params WayPoint[][] ways)
     {
-        var people = Passersby.Outside(Session.DayNumber, IsEvening);
-        var walkers = Weather.IsRainy(Session.DayNumber) ? people : people.Skip(2);
+        var isTalking = people.Count > 1 && !Weather.IsRainy(Session.DayNumber);
+        var walkers = isTalking ? people.Skip(2) : people;
         foreach (var (name, way) in walkers.Zip(ways))
-            Sorted.AddChild(new Passerby(name, way, FindPlayer, seed: name.GetHashCode()));
+        {
+            var walker = new Passerby(name, way, FindPlayer, seed: name.GetHashCode());
+            Sorted.AddChild(walker);
+            AddTalk(name, () => walker.Visible ? walker.Position : Vector2.Inf, () => walker.Listen(FindPlayer));
+        }
 
-        if (!Weather.IsRainy(Session.DayNumber))
-            Sorted.AddChild(new Chat(people[0], people[1]) { Position = chat });
+        if (!isTalking)
+            return;
+
+        var pair = new Chat(people[0], people[1]) { Position = chat };
+        Sorted.AddChild(pair);
+        for (var i = 0; i < 2; i++)
+        {
+            var who = i;
+            AddTalk(people[who], () => pair.PlaceOf(who), () => pair.Listen(who, FindPlayer));
+        }
     }
+
+    // They stop what they are doing, turn to the player and say something.
+    private void AddTalk(string name, Func<Vector2> find, Action listen) => _spots.Add(new Spot(name, find, () =>
+    {
+        listen();
+        SmallTalk(name);
+    }, IsPasserby: true));
+
+    private static void SmallTalk(string person) => Session.Say(
+        Session.Day.ChatWith(person) is { } words ? $"{person}: \"{words}\"" : $"{person} nods. You have already talked today.");
 
     /// <summary>Birds are asleep in the evening, and don't like rain.</summary>
     protected void AddSparrows(params Vector2[] places)
@@ -226,7 +260,8 @@ public abstract partial class StreetView : Node2D, IWalkable
     /// <summary>Whoever is here today according to their habits, with somebody to talk to if there is one.</summary>
     protected void AddTownsperson(TownPlace place, Vector2 position)
     {
-        if (Townspeople.FindAt(place, Session.DayNumber, IsEvening) is not { } person)
+        // The last evening of the year they are all in the main street.
+        if (YearEnd.IsLastEvening(Session.Day) || Townspeople.FindAt(place, Session.DayNumber, IsEvening) is not { } person)
             return;
 
         AddPerson(person, position);
@@ -235,8 +270,67 @@ public abstract partial class StreetView : Node2D, IWalkable
             if (Session.FindTownDialogue(person, place) is { } dialogue)
                 DialogueBox.Open(dialogue);
             else
-                Session.Say($"{person} nods. You have already talked today.");
+                SmallTalk(person);
         });
+    }
+
+    // --- People who need the player ---
+
+    private const float CallDistance = 230f;
+
+    private TownJobPanel? _jobPanel;
+    private TownJobPerson? _caller;
+
+    private TownJobPanel JobPanel => _jobPanel ??= AddPanel(new TownJobPanel());
+
+    /// <summary>Everybody who waits for the player here, and what has been lost here.</summary>
+    protected void AddTownJobs(MeetingPlace place, Vector2[] people, Vector2[] lost)
+    {
+        foreach (var (job, position) in Session.Day.WaitingAt(place).Zip(people))
+            AddJobPerson(new TownJobPerson(job, CreateWaiting(job.Person)), position);
+
+        foreach (var job in Session.Day.LostAt(place))
+        {
+            // Always the same place for the same promise, so it doesn't move when the player comes back.
+            var position = lost[job.DueDay % lost.Length];
+            var phone = new LostPhone(job.Model.Id) { Position = position };
+            Sorted.AddChild(phone);
+            AddSpot("Something glitters", position, () =>
+            {
+                TownJobPanel.Find(job);
+                phone.QueueFree();
+                _spots.RemoveAll(s => s.Position == position);
+            });
+        }
+    }
+
+    /// <summary>Somebody with a phone in their hand who has been waiting for the player to come out.</summary>
+    protected void AddStreetOffer(Vector2 position)
+    {
+        if (Session.Day.StreetOffer is not { } offer)
+            return;
+
+        _caller = new TownJobPerson(offer, CreateWaiting(offer.Person));
+        AddJobPerson(_caller, position);
+    }
+
+    private CharacterSprite CreateWaiting(string name) => new(name, turns: true) { LooksAround = true, Notices = FindPlayer };
+
+    private void AddJobPerson(TownJobPerson person, Vector2 position)
+    {
+        person.Position = position;
+        Sorted.AddChild(person);
+        AddSpot(person.PersonName, position + new Vector2(0, 14), () => JobPanel.TalkTo(person));
+    }
+
+    // Once each time the player comes out, as soon as they are close enough to hear it.
+    private void CallOut()
+    {
+        if (_caller is not { Offer: not null } caller || !CanWalk || caller.Position.DistanceTo(_player.Position) > CallDistance)
+            return;
+
+        _caller = null;
+        Session.Say($"\"Excuse me! Are you the one with the repair shop?\" {caller.PersonName} waves at you.");
     }
 
     // --- The same everywhere ---

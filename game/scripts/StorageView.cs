@@ -7,11 +7,14 @@ public partial class StorageView : RoomView
     private const float DoorX = 52f;
     private const float ShelfX = 184f;
     private const float BoxX = 316f;
+    private const float CatBoxX = 250f;
+    private const float CatFloorY = 342f;
     private const float DeliveriesX = 480f;
     private const float StairsX = 624f;
     private const int MaxVisibleBoxes = 12;
 
     private StoragePanel _storagePanel = null!;
+    private readonly Node2D _cats = new();
     private Node2D _boxLayer = null!;
     private int _shownBoxes = -1;
 
@@ -45,6 +48,8 @@ public partial class StorageView : RoomView
 
         if (HasForgottenBox)
             AddInteraction("Old wooden box", BoxX, OpenForgottenBox);
+
+        AddCats(CatPlace.Storage, new Vector2(StairsX, CatFloorY), [new CatSpot(new Vector2(CatBoxX, CatFloorY - 9), CatBoxX, IsSoft: true)], front: _cats);
     }
 
     public override void _Process(double delta)
@@ -97,6 +102,19 @@ public partial class StorageView : RoomView
 
         _boxLayer = new Node2D();
         AddChild(_boxLayer);
+    }
+
+    // Somebody has claimed an empty box. The cat is behind the front of it.
+    protected override void BuildInFrontOfPlayer()
+    {
+        var hasCats = Session.Workshop.Golfen.HasMovedIn || Session.Workshop.Balder.HasMovedIn;
+        var box = new PixelCanvas { Position = new Vector2(CatBoxX, CatFloorY), Visible = hasCats };
+        AddChild(box);
+        box.Box(-30, -26, 60, 24, "#7a4e2c").Rect(-26, -22, 52, 18, "#4a2e1c");
+        AddChild(_cats);
+        box = new PixelCanvas { Position = box.Position, Visible = hasCats };
+        AddChild(box);
+        box.Box(-30, -14, 60, 18, "#bb8350").Rect(-20, -8, 12, 6, "#e8dcc8");
     }
 
     // On top of the second rack.

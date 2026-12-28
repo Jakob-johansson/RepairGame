@@ -8,8 +8,6 @@ using RepairGame.Core.Town;
 public partial class ParkView : PlaceView
 {
     private const float BenchX = 540f;
-    private const float GolfenX = 720f;
-    private const float BalderX = 384f;
     private const float WalkerX = 884f;
     private const float BoatX = 634f;
 
@@ -22,12 +20,18 @@ public partial class ParkView : PlaceView
     private const float DogX = 996f;
     private const float DogOwnerX = 1048f;
     private const float DogY = 520f;
+    private const float CatY = 544f;
 
-    private readonly List<Cat> _cats = [];
+    // On the free grass between the gate and the first cat, and where somebody could drop a phone.
+    private static readonly float[] WaitingAt = [250, 180, 316];
+    private static readonly float[] LostAt = [460, 846, 944];
+
+    private readonly List<TownJobPerson> _waiting = [];
+    private readonly Dictionary<TownJob, Node2D> _lost = [];
     private Node2D _sitting = null!;
 
     private static string Picture => SeasonLook.PictureName(TownHours.IsEvening(Session.Day) ? "town/park_evening" : "town/park_day");
-    protected override string Hint => _cats.Count switch
+    protected override string Hint => new[] { Session.Workshop.Golfen, Session.Workshop.Balder }.Count(c => c.IsInPark(Session.Day)) switch
     {
         0 => "The path along the lake. Take your time.",
         1 => "Somebody small is sitting by the bench.",
@@ -42,10 +46,10 @@ public partial class ParkView : PlaceView
     protected override string Ground => SeasonLook.Ground("stone");
 
     // Somebody out for a walk, on the days they do that.
-    private static string? Walker =>
+    private static string? Walker => YearEnd.IsLastEvening(Session.Day) ? null :
         Townspeople.FindAt(TownPlace.Park, Session.DayNumber, TownHours.IsEvening(Session.Day));
 
-    private static string? DogOwner => Passersby.WithDog(Session.DayNumber, TownHours.IsEvening(Session.Day));
+    private static string? DogOwner => Passersby.WithDog(Session.DayNumber, TownHours.IsEvening(Session.Day), Session.Day.BusyInTown());
 
     protected override Node2D Pose => _sitting;
 
@@ -66,10 +70,12 @@ public partial class ParkView : PlaceView
             AddChild(TownArt.Create("park_dog", new Vector2(DogX, DogY)));
         }
 
-        foreach (var cat in new[] { Session.Workshop.Golfen, Session.Workshop.Balder }.Where(c => c.IsInPark(Session.Day)))
+        foreach (var (job, x) in Session.Day.WaitingAt(MeetingPlace.Park).Zip(WaitingAt))
+            _waiting.Add(AddJobPerson(job, new Vector2(x, DogY), isSitting: false, facesLeft: false));
+        foreach (var job in Session.Day.LostAt(MeetingPlace.Park))
         {
-            _cats.Add(cat);
-            AddChild(CreateCat(cat, "sitting", new Vector2(XOf(cat), FloorY + 6)));
+            _lost[job] = new LostPhone(job.Model.Id) { Position = new Vector2(LostAt[job.DueDay % LostAt.Length], FloorY + 8) };
+            AddChild(_lost[job]);
         }
     }
 
@@ -85,15 +91,33 @@ public partial class ParkView : PlaceView
             AddInteraction(walker, WalkerX - 30, () => TalkOr(walker, $"{walker} is looking at the water. You look too."));
 
         if (DogOwner is { } owner)
+        {
+            AddInteraction(owner, DogOwnerX, () => SmallTalk(owner, $"{owner} is looking at the water. You look too."));
             AddInteraction("The dog", DogX - 20, () => Session.Say(Session.DayNumber % 2 == 0
                 ? $"It leans on your leg with all its weight. {owner} says it does that to everybody. The dog says it doesn't."
                 : $"A tail that could sweep the whole path. {owner} had other plans for the walk, but you can see who decides."));
+        }
 
-        foreach (var cat in _cats)
-            AddInteraction(cat.Visits == 0 ? "The cat" : cat.Name, XOf(cat), () => PetCat(cat));
+        foreach (var person in _waiting)
+            AddJobTalk(person);
+        foreach (var (job, phone) in _lost)
+            AddInteraction("Something glitters", phone.Position.X, () => Find(job, phone));
+
+        AddCats(CatPlace.Park, new Vector2(DoorX, CatY),
+        [
+            CatSpotAt(720, Session.Workshop.Golfen), CatSpotAt(660, Session.Workshop.Golfen), CatSpotAt(600, Session.Workshop.Golfen),
+            CatSpotAt(384, Session.Workshop.Balder), CatSpotAt(420, Session.Workshop.Balder)
+        ], sayHello: true, pet: PetCat);
     }
 
-    private static float XOf(Cat cat) => cat == Session.Workshop.Golfen ? GolfenX : BalderX;
+    private static CatSpot CatSpotAt(float x, Cat cat) => new(new Vector2(x, CatY), x, Only: cat);
+
+    private void Find(TownJob job, Node2D phone)
+    {
+        TownJobPanel.Find(job);
+        phone.QueueFree();
+        RemoveInteraction("Something glitters");
+    }
 
     private void RowOut()
     {
@@ -126,25 +150,6 @@ public partial class ParkView : PlaceView
         foreach (var part in BenchParts)
             _sitting.AddChild(ArtStyle.CreatePicture(
                 new AtlasTexture { Atlas = picture, Region = part }, part.Position * PixelCanvas.Pixel + new Vector2(0, 80)));
-    }
-
-    /// <summary>A cat with its paws at <paramref name="position"/>. The pose is sitting or sleeping.</summary>
-    public static Node2D CreateCat(Cat who, string pose, Vector2 position)
-    {
-        var cat = new Node2D { Position = position };
-        cat.AddChild(new PixelCanvas().Ellipse(0, -1, 18, 4, new Color(0, 0, 0, 0.28f)));
-
-        if (ArtStyle.Find($"characters/{who.Name.ToLowerInvariant()}_{pose}") is { } texture)
-        {
-            var corner = new Vector2(-texture.GetWidth(), -texture.GetHeight() * PixelCanvas.Pixel);
-            cat.AddChild(ArtStyle.CreatePicture(texture, corner));
-        }
-        else
-        {
-            cat.AddChild(new PixelCanvas().Box(-14, -20, 28, 20, "#8a7a6c").Box(6, -32, 16, 16, "#8a7a6c"));
-        }
-
-        return cat;
     }
 
     private static void PetCat(Cat cat)

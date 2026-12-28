@@ -22,6 +22,9 @@ public partial class GameSession : Node
     private readonly System.Random _random = new();
     private readonly PriceList _priceList = PriceList.Default();
     private RepairJobGenerator _generator = null!;
+    // Hands are slower than a real repairer's, so a few screws would eat half the morning.
+    private const float ClockSpeedAtBench = 0.4f;
+
     private float _minuteAccumulator;
     private readonly PauseMenu _menu = new();
     private int _lastBalance;
@@ -293,6 +296,9 @@ public partial class GameSession : Node
         var speed = OS.IsDebugBuild() && Input.IsActionPressed("fast_forward")
             ? GameMinutesPerSecond * 20
             : GameMinutesPerSecond;
+
+        if (GetTree().CurrentScene is BenchView)
+            speed *= ClockSpeedAtBench;
 
         _minuteAccumulator += (float)delta * speed * GameSettings.DayFactor;
         var minutes = (int)_minuteAccumulator;

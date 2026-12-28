@@ -46,6 +46,8 @@ public partial class MorningPanel : PanelContainer
                 NewsKind.Booking => ("clock", Skins.PaperInk),
                 NewsKind.Town => ("sun", new Color("#2f6f9f")),
                 NewsKind.Upgrade => ("wrench", new Color("#a8691c")),
+                NewsKind.Board => ("mail", new Color("#a8691c")),
+                NewsKind.Cats => ("paw", new Color("#a8691c")),
                 NewsKind.Radio => ("radio", new Color("#2f6f9f")),
                 NewsKind.Scanner => ("scan", new Color("#a8691c")),
                 _ => ("sun", Skins.PaperInk)

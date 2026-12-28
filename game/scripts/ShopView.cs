@@ -30,8 +30,19 @@ public partial class ShopView : RoomView
     private static readonly Vector2 VisitorSpot = new(500, 346);
     private const float VisitorX = 562f;
 
+    // They are only down here while the shop is open, and then the player can't come out from behind the counter.
+    private static readonly CatSpot[] CatSpots =
+    [
+        new(new Vector2(338, 240), 346),                      // on the counter
+        new(new Vector2(629, 279), 622, IsSoft: true),        // on the player's stool
+        new(new Vector2(133, 262), null, IsSoft: true),       // on the first chair
+        new(new Vector2(400, 350), null),
+        new(new Vector2(204, 194), null, IsSoft: true, IsFree: () => !Session.Workshop.OnDisplay.Any(p => p.Device.Model.StandsInWindow))
+    ];
+
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
+    private readonly Node2D _catsOnThings = new();
     private Node2D _customerLayer = null!;
     private ShopPicture _room = null!;
     private Node2D _counterNight = null!;
@@ -103,6 +114,8 @@ public partial class ShopView : RoomView
         AddInteraction("Bench", BenchX, OpenBench);
         AddInteraction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop));
 
+        AddCats(CatPlace.Shop, new Vector2(StorageDoorX, 348), CatSpots, back: _catsOnThings);
+
         if (IsLongTableDay)
             AddInteraction("Push the counter aside", TableX, SetTable);
     }
@@ -156,7 +169,7 @@ public partial class ShopView : RoomView
     {
         if (!YouthWorkshop.IsWaiting(Session.Day, Session.Workshop))
         {
-            Session.Say("\"We're fine!\" says Axel, and holds up something that is not fine at all.");
+            Session.Say("\"We're fine!\" says Elliot, and holds up something that is not fine at all.");
             return;
         }
 
@@ -317,6 +330,7 @@ public partial class ShopView : RoomView
         _displayCase = new Node2D();
         AddChild(_displayCase);
 
+        AddChild(_catsOnThings);
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
     }
@@ -496,6 +510,7 @@ public partial class ShopView : RoomView
         var foundPhone = Session.Workshop.OwnPhones.FirstOrDefault(Session.Workshop.CanGiveBack);
         var order = Session.Workshop.ActiveOrder;
         var readyPhone = Session.Workshop.OwnPhones.FirstOrDefault(Session.Workshop.CanPutInWindow);
+        var ready = Session.Workshop.TownJobs.FirstOrDefault(j => j.IsReady && j.WhereIs(day.DayNumber).IsAnybodyThere(day));
         var unfinished = Session.Workshop.RepairShelf.Count(d => !d.Job.Device.IsWorking);
 
         return day.QuickFixJob is { } quickFix
@@ -513,6 +528,8 @@ public partial class ShopView : RoomView
             : day.IsDayOff && !day.IsClosed ? "Your day off! Work in peace at the bench, or go out. Rest in bed until the evening."
             : YouthWorkshop.IsWaiting(day, Session.Workshop) ? $"{YouthWorkshop.HostName} and the others are here with their tools. Go and say hello."
             : !day.HasOpened && FleaMarket.IsOpen(day) ? MorningNews.FleaMarketNews
+            : TownHours.CanGoOut(day) && ready is not null ? $"{ready.Person} is waiting for the {ready.Model.Name}. {ready.WhereIs(day.DayNumber).Describe()}."
+            : TownHours.CanGoOut(day) && BoardNews.HasUnread(day, Session.Workshop, Session.SeenDialogues) ? "There is a new note on the notice board outside."
             : unfinished > 0 ? $"{unfinished} device(s) on the repair shelf. Work on them at the bench."
             : foundPhone is not null ? $"Somebody left something on the {foundPhone.Device.Model.Name}. Look at it at the shelf."
             : order is { IsDone: true } ? "The big order is ready. Hand it over at the notice board in town."

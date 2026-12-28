@@ -261,7 +261,7 @@ public partial class DialogueBox : PanelContainer
         _textLabel.VisibleCharacters = 0;
         _lettersShown = 0;
 
-        _portrait.Texture = Portraits.Find(line.Speaker);
+        _portrait.Texture = Portraits.FindTalking(line.Speaker);
         _portraitPlaceholder.Visible = _portrait.Texture is null;
         _portraitInitial.Text = line.Speaker.Length > 0 ? line.Speaker[..1] : "?";
     }

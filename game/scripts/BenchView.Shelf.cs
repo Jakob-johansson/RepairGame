@@ -23,6 +23,7 @@ public partial class BenchView
 
     private Node2D _shelfContent = null!;
     private Node2D _badges = null!;
+    private readonly List<Rect2> _tagsOnParts = [];
     private Tween? _slide;
     private enum Place { Shelf, Bench, Station }
 
@@ -134,7 +135,8 @@ public partial class BenchView
         return Session.Day.BenchJobs
             .OrderByDescending(job => job == Session.Day.QuickFixJob)
             .ThenBy(job => shelf.TryGetValue(job, out var time) ? time
-                : IsOrder(job) ? (Day: Session.Workshop.ActiveOrder!.DueDay, Minute: 23 * 60) : (Day: int.MaxValue, Minute: 0))
+                : IsOrder(job) ? (Day: Session.Workshop.ActiveOrder!.DueDay, Minute: 23 * 60)
+                : TownJobOf(job) is { } townJob ? (Day: townJob.DueDay, Minute: 23 * 60) : (Day: int.MaxValue, Minute: 0))
             .ToList();
     }
 
@@ -212,6 +214,7 @@ public partial class BenchView
         : Session.Workshop.RepairShelf.FirstOrDefault(d => d.Job == job) is { } droppedOff
             ? Calendar.Describe(droppedOff.PickupDay, Session.DayNumber)
             : IsOrder(job) ? Calendar.Describe(Session.Workshop.ActiveOrder!.DueDay, Session.DayNumber)
+            : TownJobOf(job) is { } townJob ? Calendar.Describe(townJob.DueDay, Session.DayNumber)
             : "No hurry";
 
     private static (string Text, string Color) DescribeProgress(RepairJob job)
@@ -303,7 +306,25 @@ public partial class BenchView
         if (component.IsCorroded)
             AddCrust(component.Type, corner - MarkOffset);
         if (text != "")
-            AddTag(_badges, text, corner, color);
+            AddTag(_badges, text, FindRoomForTag(component.Type, corner, new Vector2(TagWidth(text), TagHeight)), color);
+    }
+
+    /// <summary>A board can go around the camera, and then its corner is on top of the camera. The tag has to be on its own part, and never on another tag.</summary>
+    private Vector2 FindRoomForTag(ComponentType type, Vector2 corner, Vector2 size)
+    {
+        var part = PartRect(type).Size;
+        var right = 0f;
+        while (right < part.X && !IsBelowTag(right))
+            right += PixelCanvas.Pixel;
+
+        var tag = new Rect2(corner + new Vector2(right < part.X ? right : 0, 0), size);
+        while (_tagsOnParts.Any(other => other.Intersects(tag)))
+            tag.Position += new Vector2(0, TagHeight);
+
+        _tagsOnParts.Add(tag);
+        return tag.Position;
+
+        bool IsBelowTag(float x) => new[] { 6f, 12f, 18f }.Any(y => IsDrawnAt(type, new Vector2(x + 8, y)));
     }
 
     /// <summary>Water leaves a green crust on the contacts. Whoever looks closely sees it before the meter does.</summary>
@@ -331,12 +352,16 @@ public partial class BenchView
         var label = UiFactory.CreateLabel(text);
         label.MouseFilter = Control.MouseFilterEnum.Ignore;
         label.AddThemeColorOverride("font_color", Colors.White);
-        var width = label.GetThemeFont("font").GetStringSize(Language.Of(text), fontSize: UiFactory.ToPixelFontSize(16)).X;
         label.Position = new Vector2(5, -5);
 
         var tag = new PixelCanvas { Position = corner };
-        tag.Box(0, 0, width + 10, 20, color);
+        tag.Box(0, 0, TagWidth(text), TagHeight, color);
         tag.AddChild(label);
         parent.AddChild(tag);
     }
+
+    private const float TagHeight = 20;
+
+    private static float TagWidth(string text) =>
+        ThemeDB.GetProjectTheme().DefaultFont.GetStringSize(Language.Of(text), fontSize: UiFactory.ToPixelFontSize(16)).X + 10;
 }

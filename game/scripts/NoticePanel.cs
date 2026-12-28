@@ -74,6 +74,13 @@ public partial class NoticePanel : PanelContainer
             notices.RemoveRange(0, Mathf.Min(2, notices.Count));
         }
 
+        if (GameSession.Instance.Day.BoardNote is { } request)
+        {
+            Pin(CreateRequest(request, dayNumber));
+            if (notices.Count > 0)
+                notices.RemoveAt(notices.Count - 1);
+        }
+
         if (Errands.Current(GameSession.Instance.Workshop, dayNumber) is { } errand)
         {
             Pin(CreateErrand(errand, dayNumber));
@@ -100,6 +107,7 @@ public partial class NoticePanel : PanelContainer
         foreach (var notice in notices)
             Pin(CreateNote(notice));
 
+        BoardNews.MarkRead(GameSession.Instance.Day, GameSession.Instance.Workshop, GameSession.Instance.SeenDialogues);
         Visible = true;
     }
 
@@ -128,6 +136,23 @@ public partial class NoticePanel : PanelContainer
             Open(dayNumber);
         });
         return offer;
+    }
+
+    /// <summary>A small job somewhere in town. The player tears the note off and takes it along.</summary>
+    private PanelContainer CreateRequest(TownOffer offer, int dayNumber)
+    {
+        var session = GameSession.Instance;
+        var note = CreateNote(new Notice($"{offer.Request.Title} ({offer.Pay} kr)", $"{offer.Request.Text} - {offer.Person}"));
+        AddButton(note, session.Day.CanTakeTownJob ? "Tear off the note" : "You have promised enough", () =>
+        {
+            var job = session.Day.TakeBoardNote();
+            session.Sounds.Play("page");
+            session.Announce(job.IsLost
+                ? $"The note is in your pocket. {job.Request.MeetAt.DescribeSearch()}. Keep your eyes on the ground."
+                : $"The note is in your pocket. {job.Person} is waiting for you. {job.WhereIs(dayNumber).Describe()}.");
+            Open(dayNumber);
+        }, isDisabled: !session.Day.CanTakeTownJob);
+        return note;
     }
 
     private void DeliverOrder(int dayNumber)

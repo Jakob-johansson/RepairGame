@@ -15,14 +15,23 @@ public partial class ApartmentView : RoomView
     private const float NotebookX = 432f;
     private const float ComputerX = 366f;
     private const float BedX = 696f;
-    private const float GolfenX = 590f;
-    private const float BalderX = 664f; // on the bed
-    private const float BedTop = 250f;
+    private const float CatFloorY = 342f;
     private const float EnvelopeX = 482f;
     private const float PhoneX = 296f;
     private const float MirrorX = 122f;
     private const string RingingPhone = "Ringing phone";
     private const float SecondsBetweenRings = 4f;
+
+    // Always where you need to be.
+    private static readonly CatSpot[] CatSpots =
+    [
+        new(new Vector2(664, 250), BedX - 56, IsSoft: true),
+        new(new Vector2(352, 240), 340),                      // on the keyboard
+        new(new Vector2(345, 169), 318),                      // by the window
+        new(new Vector2(250, CatFloorY), 250, IsSoft: true),  // on the rug
+        new(new Vector2(400, CatFloorY), 400),
+        new(new Vector2(590, CatFloorY), 590, IsSoft: true)
+    ];
 
     // Dad's notes. One new page unlocks each day.
     private static readonly string[] NotebookPages =
@@ -123,10 +132,7 @@ public partial class ApartmentView : RoomView
 
         if (Session.SeenDialogues.Contains(LongTable.TinDialogue))
             AddInteraction("The envelope", EnvelopeX, LookAtEnvelope);
-        if (Session.Workshop.Golfen.HasMovedIn)
-            AddInteraction("Golfen", GolfenX, () => PetCat(Session.Workshop.Golfen));
-        if (Session.Workshop.Balder.HasMovedIn)
-            AddInteraction("Balder", BedX - 56, () => PetCat(Session.Workshop.Balder));
+        AddCats(CatPlace.Flat, new Vector2(DoorX, CatFloorY), CatSpots, runsTo: 730, sayHello: Session.ArrivalPoint is GameSession.FromStorage or GameSession.FromShop);
         foreach (var type in Session.Workshop.Home.Owned)
             AddFurnitureSpot(type);
     }
@@ -184,21 +190,6 @@ public partial class ApartmentView : RoomView
         if (player != Session.Workshop.Player)
             Session.Say("There. The same person, only better dressed.");
         Session.Workshop.Player = player;
-    }
-
-    private static void PetCat(Cat cat)
-    {
-        if (!cat.CanPet(Session.DayNumber))
-        {
-            Session.Say($"{cat.Name} opens one eye. That was enough for today.");
-            return;
-        }
-
-        cat.Pet(Session.DayNumber);
-        Session.Sounds.Play("purr");
-        Session.Say(cat == Session.Workshop.Golfen
-            ? "Golfen purrs like a broken fan. For once it doesn't need cleaning."
-            : "Balder purrs so the whole bed hums. You are allowed to use what is left of it.");
     }
 
     private static void LookAtEnvelope() => Session.Say(LongTable.IsDone(Session.SeenDialogues)
@@ -306,11 +297,6 @@ public partial class ApartmentView : RoomView
             .Box(-12, -18, 24, 36, "#a34a3a").Inset(-7, -2, 14, 14, "#e8dcc8").Rect(-2, 3, 4, 4, "#a34a3a")
             .Box(-16, -22, 32, 10, "#7c3228"));
         AddChild(_phone);
-
-        if (Session.Workshop.Golfen.HasMovedIn)
-            AddChild(ParkView.CreateCat(Session.Workshop.Golfen, "sleeping", new Vector2(GolfenX, FloorY - 6)));
-        if (Session.Workshop.Balder.HasMovedIn)
-            AddChild(ParkView.CreateCat(Session.Workshop.Balder, "sleeping", new Vector2(BalderX, BedTop)));
     }
 
     private void BuildNotebookPanel()
