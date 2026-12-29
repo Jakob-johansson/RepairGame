@@ -19,21 +19,21 @@ public static class UpgradeCatalog
         new(UpgradeType.MarketStall, "Market stall", "3 more phones for sale, and more buyers. Rent +400 kr.", 8000, 60, FirstDay: 13),
         new(UpgradeType.Renovation, "Renovation", "New walls and floor. Customers pay 10% more.", 8000, 60, FirstDay: 17),
         new(UpgradeType.Expansion, "The shop next door", "Room for 2 more devices for sale, and 5% more customers. Rent +1000 kr.",
-            20000, 70, UpgradeType.Renovation, FirstDay: 23),
+            20000, 70, UpgradeType.Renovation, FirstDay: 19),
         new(UpgradeType.GrandShop, "Grand reopening", "Customers pay 10% more and wait 20% longer. Rent +2000 kr.",
-            40000, 75, UpgradeType.Expansion, FirstDay: 32),
+            40000, 75, UpgradeType.Expansion, FirstDay: 24),
 
         // The long goal. It gives nothing back in money.
         new(UpgradeType.YouthRoom, "Youth workshop 1: a room", "Clear out the room behind the shop. For young people who want to learn.",
-            30000, 60, UpgradeType.Renovation, FirstDay: 29),
+            30000, 60, UpgradeType.Renovation, FirstDay: 21),
         new(UpgradeType.YouthTools, "Youth workshop 2: tools", "Six small benches, good lamps, and tools that aren't yours.",
-            50000, 60, UpgradeType.YouthRoom, FirstDay: 36),
+            50000, 60, UpgradeType.YouthRoom, FirstDay: 27),
         new(UpgradeType.YouthDoors, "Youth workshop 3: open the doors", "Heating, tea and free parts, for years. Every Wednesday after closing.",
-            70000, 60, UpgradeType.YouthTools, FirstDay: 43),
+            70000, 60, UpgradeType.YouthTools, FirstDay: 32),
 
         // The youth workshop does give something back in the end.
         new(UpgradeType.SecondBench, "A second bench", "For Linnea, on weekdays before school. She does up to 2 simple phone repairs, for 120 kr each.",
-            25000, 60, UpgradeType.YouthDoors, FirstDay: 50)
+            25000, 60, UpgradeType.YouthDoors, FirstDay: 37)
     ];
 
     public static Upgrade Get(UpgradeType type) => All.Single(u => u.Type == type);

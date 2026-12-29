@@ -35,7 +35,7 @@ public partial class BenchView
         if (type != CoverPart)
             return new Cable(new Vector2(body.GetCenter().X, body.Position.Y + 8), new Vector2(body.GetCenter().X, part.End.Y - 6), true);
 
-        var left = IsPhone && TryGetSprite(type, out var path) ? part.Position.X + GetUsedRect(path, GD.Load<Texture2D>(path)).Position.X * PixelScale : part.Position.X;
+        var left = IsPhone && TryGetSprite(type, out var path) ? part.Position.X + GetUsedRect(path, Files.Load<Texture2D>(path)).Position.X * PixelScale : part.Position.X;
         var height = Device.Model.Category switch
         {
             DeviceCategory.Phone => 0.2f,

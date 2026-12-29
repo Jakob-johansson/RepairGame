@@ -6,11 +6,12 @@ using RepairGame.Core.Story;
 
 /// <summary>A place where a cat likes to be.</summary>
 /// <param name="At">Where its paws are.</param>
-/// <param name="PetFrom">Where the player stands to pet it, or null if they can't reach.</param>
+/// <param name="PetFrom">Where the player stands to pet it, or null if they can't reach. Beside it, if it's low enough for the player to hide it.</param>
 /// <param name="IsSoft">Good for a nap.</param>
 /// <param name="IsFree">False while something else is in the way.</param>
 /// <param name="Only">The cat that has chosen it, or null when anybody can have it.</param>
-public sealed record CatSpot(Vector2 At, float? PetFrom, bool IsSoft = false, Func<bool>? IsFree = null, Cat? Only = null);
+/// <param name="IsOnCounter">On something that the player stands behind.</param>
+public sealed record CatSpot(Vector2 At, float? PetFrom, bool IsSoft = false, Func<bool>? IsFree = null, Cat? Only = null, bool IsOnCounter = false);
 
 /// <summary>
 /// The cats in one room. They come and go through the door when Core says that they are somewhere else, change places now and then,
@@ -29,6 +30,7 @@ public partial class RoomCats : Node
         public CatSpot? Spot;
         public float StaysFor;
         public bool IsLeaving;
+        public bool HasPurred;
         public Interaction? Petting;
     }
 
@@ -45,6 +47,9 @@ public partial class RoomCats : Node
     public required Node2D Front { get; init; }
     public required Node2D Back { get; init; }
 
+    /// <summary>For cats on the counter, in rooms that have one: in front of the player, but behind the customers.</summary>
+    public Node2D? Counter { get; init; }
+
     /// <summary>How far to the right they run when they run for no reason, or null when there is no room for it.</summary>
     public float? RunsTo { get; init; }
 
@@ -55,8 +60,8 @@ public partial class RoomCats : Node
     public required Action<Interaction> Offer { get; init; }
     public required Action<Interaction> Withdraw { get; init; }
 
-    /// <summary>What is said about it. The way it is at home, if nothing else is chosen.</summary>
-    public Action<Cat> Pet { get; set; } = PetAtHome;
+    /// <summary>What happens when it's petted in a place of its own, like the park. At home nothing has to be chosen.</summary>
+    public Action<Cat>? Pet { get; set; }
 
     private static GameSession Session => GameSession.Instance;
 
@@ -96,7 +101,7 @@ public partial class RoomCats : Node
         }
         else if (FindSpot(guest) is { } spot)
         {
-            (IsOnFloor(spot) ? Front : Back).AddChild(guest.Sprite);
+            LayerOf(spot).AddChild(guest.Sprite);
             guest.Sprite.Position = spot.At;
             guest.Sprite.IsComfortable = spot.IsSoft;
             guest.Spot = spot;
@@ -128,7 +133,7 @@ public partial class RoomCats : Node
         // It can only be petted where it has settled down.
         if (guest.Spot is { } spot)
         {
-            MoveTo(sprite, IsOnFloor(spot) ? Front : Back);
+            MoveTo(sprite, LayerOf(spot));
             if (guest.Petting is null && spot.PetFrom is { } x)
                 Offer(guest.Petting = new Interaction(NameOf(sprite.Who), x, () => PetNow(guest), IsOnFloor(spot) ? Facing.Down : Facing.Up));
         }
@@ -141,15 +146,23 @@ public partial class RoomCats : Node
 
     private void PetNow(Guest guest)
     {
+        // It only counts once a day, but at home a cat purrs again every time they meet.
         var cat = guest.Sprite.Who;
-        if (cat.CanPet(Session.DayNumber))
+        var purrs = cat.CanPet(Session.DayNumber) || Pet is null && !guest.HasPurred;
+        if (purrs)
         {
+            guest.HasPurred = true;
             guest.Sprite.LookAt(PlayerX());
             guest.Sprite.Purr();
             guest.StaysFor = Mathf.Max(guest.StaysFor, 8);
         }
 
-        Pet(cat);
+        if (Pet is not null)
+            Pet(cat);
+        else if (purrs)
+            PurrAtHome(cat);
+        else
+            Session.Say(CatLife.HasHadEnough(cat, Session.DayNumber));
 
         // Asked again right away, because the player learns its name the first time.
         StopPetting(guest);
@@ -162,22 +175,20 @@ public partial class RoomCats : Node
         guest.Petting = null;
     }
 
-    private static void PetAtHome(Cat cat)
+    private static void PurrAtHome(Cat cat)
     {
-        if (!cat.CanPet(Session.DayNumber))
-        {
-            Session.Say(CatLife.HasHadEnough(cat, Session.DayNumber));
-            return;
-        }
+        if (cat.CanPet(Session.DayNumber))
+            cat.Pet(Session.DayNumber);
 
-        cat.Pet(Session.DayNumber);
-        Session.Sounds.Play("purr");
-        Session.Say(CatLife.Purr(cat, Session.DayNumber));
+        Session.Sounds.PlayPurr();
+        Session.Say(CatLife.Purr(cat, Session.Day));
     }
 
     // --- Where to ---
 
     private bool IsOnFloor(CatSpot spot) => spot.At.Y >= Door.Y - 12;
+
+    private Node2D LayerOf(CatSpot spot) => IsOnFloor(spot) ? Front : spot.IsOnCounter && Counter is not null ? Counter : Back;
 
     private CatSpot? FindSpot(Guest guest)
     {

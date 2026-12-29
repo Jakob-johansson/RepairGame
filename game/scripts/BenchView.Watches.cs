@@ -407,7 +407,7 @@ public partial class BenchView
 
     private void DrawDipping()
     {
-        _smallWatch ??= FindDevicePicture(Device.Model, "watch_small") is { } path ? GD.Load<Texture2D>(path) : null;
+        _smallWatch ??= FindDevicePicture(Device.Model, "watch_small") is { } path ? Files.Load<Texture2D>(path) : null;
         var size = new Vector2(44, 100) * 1.1f;
         var sway = IsInWater ? Mathf.Sin(Seconds * 5) * 2 : 0;
         if (_smallWatch is not null)
@@ -416,7 +416,7 @@ public partial class BenchView
             return;
 
         // The water is in front of everything that is in it.
-        _waterPicture ??= FindDevicePicture(Device.Model, "watch_water") is { } water ? GD.Load<Texture2D>(water) : null;
+        _waterPicture ??= FindDevicePicture(Device.Model, "watch_water") is { } water ? Files.Load<Texture2D>(water) : null;
         if (_waterPicture is not null)
             _hands.DrawTextureRect(_waterPicture, FromMat(WatchWater), false, new Color(1, 1, 1, 0.8f));
         if (!IsInWater || Device.GetComponent(ComponentType.Sensor).Need != FaultType.Leaking)

@@ -163,14 +163,14 @@ public abstract partial class RoomView : Node2D, IWalkable
 
     /// <summary>Lets Golfen and Balder come and go here. The Y of the door is the part of the floor where they walk.</summary>
     /// <param name="front">A layer of its own for cats on the floor, for rooms that need something in front of them.</param>
-    /// <param name="back">The same for cats on things.</param>
+    /// <param name="counter">The same for cats on the counter.</param>
     protected void AddCats(CatPlace place, Vector2 door, IReadOnlyList<CatSpot> spots, float? runsTo = null, bool sayHello = false,
-        Action<Cat>? pet = null, Node2D? front = null, Node2D? back = null)
+        Action<Cat>? pet = null, Node2D? front = null, Node2D? counter = null)
     {
         var cats = new RoomCats
         {
             Place = place, Door = door, Spots = spots, RunsTo = runsTo, SayHello = sayHello,
-            Front = front ?? _inFrontOfPlayer, Back = back ?? _behindPlayer,
+            Front = front ?? _inFrontOfPlayer, Back = _behindPlayer, Counter = counter,
             PlayerX = () => _player.Position.X,
             Offer = _interactions.Add,
             Withdraw = i => _interactions.Remove(i)

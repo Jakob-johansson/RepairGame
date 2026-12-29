@@ -244,7 +244,7 @@ public partial class BenchView
 
         if (FindPartPicture(model, type) is { } path)
         {
-            var texture = GD.Load<Texture2D>(path);
+            var texture = Files.Load<Texture2D>(path);
             var used = GetUsedRect(path, texture);
             var scale = FitScale(used.Size, box.Size);
             holder.AddChild(new TextureRect

@@ -102,10 +102,12 @@ public partial class BenchView
     private int _oldChips;
     private bool _isChipTurned;
     private BoardChip? _tugged;
+    private bool _hasWarned;
     private float _shake;
 
     /// <summary>How far a chip that still sits has to be pulled before it comes off, with copper and all.</summary>
-    private const float TearDistance = 80f;
+    private const float TearDistance = 170f;
+    private const float WarnDistance = 40f;
 
     private static bool HasStation => Session.Workshop.Upgrades.Has(UpgradeType.MicroSolderingStation);
     private Vector2 StationPointer => _pointer - new Vector2(ScreenWidth, 0);
@@ -427,14 +429,14 @@ public partial class BenchView
         var spot = _board!.Board.Get(found);
         if (spot is { IsLoose: true, IsNew: false })
             GrabChip(found, fromDrawer: false);
-        else if (spot is { IsLoose: true, IsNew: true } && !HoldsProbe)
+        else if (spot.CanTurn && !HoldsProbe)
             FinishAtStation(_board.Turn(found), "tap");
         else if (HoldsProbe)
             (_probed, _probedFor) = (found, 0);
         else if (HoldsIron && !spot.IsEmpty)
             Say("Not on the chip itself. Hold the iron on its legs.");
         else
-            (_tugged, _chipPressedAt) = (found, at); // it sits, but nobody stops a strong hand
+            (_tugged, _chipPressedAt, _hasWarned) = (found, at, false); // it sits, but nobody stops a strong hand
     }
 
     private void GrabChip(BoardChip chip, bool fromDrawer)
@@ -451,7 +453,7 @@ public partial class BenchView
         if (_heatedLeg is not null)
             LiftIron();
 
-        if (_tugged is { } stuck)
+        if (_tugged is { } stuck && !_hasWarned)
             FinishAtStation(_board!.LiftOff(stuck), "pick_up"); // says why it can't be moved
 
         if (_movedChip is { } chip)
@@ -532,7 +534,17 @@ public partial class BenchView
 
     private void TugAtChip()
     {
-        if (_tugged is not { } chip || StationPointer.DistanceTo(_chipPressedAt) < TearDistance)
+        if (_tugged is not { } chip)
+            return;
+
+        var distance = StationPointer.DistanceTo(_chipPressedAt);
+        if (!_hasWarned && distance > WarnDistance)
+        {
+            _hasWarned = true;
+            FinishAtStation(_board!.LiftOff(chip), "pick_up"); // says that it's stuck, while there's still time to let go
+        }
+
+        if (distance < TearDistance)
             return;
 
         _tugged = null;
@@ -563,8 +575,7 @@ public partial class BenchView
             return;
         }
 
-        var spot = _board!.Board.Get(leg.Chip);
-        if (spot.IsEmpty || (spot.IsNew && spot.IsSoldered(leg.Leg)))
+        if (_board!.WhyNotSolder(leg.Chip, leg.Leg) is not null)
         {
             LiftIron(); // nothing to melt, and the answer says why
             return;

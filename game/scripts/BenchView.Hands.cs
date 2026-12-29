@@ -269,7 +269,7 @@ public partial class BenchView
             : spot.Tool == Tool.Screwdriver && IsWatch ? TinyScrewdriverPath : spot.SpritePath;
         if (!ResourceLoader.Exists(path))
             path = spot.SpritePath;
-        return ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+        return Files.Find<Texture2D>(path);
     }
 
     private void PutDownTool()
@@ -843,7 +843,7 @@ public partial class BenchView
         if (!IsPhone || type == ComponentType.Screen || FindPartPicture(Device.Model, type) is not { } path)
             return true;
 
-        var texture = GD.Load<Texture2D>(path);
+        var texture = Files.Load<Texture2D>(path);
         var used = GetUsedRect(path, texture);
         var pixel = (Vector2I)(pointOnPart / PartRect(type).Size * used.Size + used.Position);
         var mask = GetHitMask(path);
@@ -932,7 +932,7 @@ public partial class BenchView
             return holder;
         }
 
-        var texture = GD.Load<Texture2D>(path);
+        var texture = Files.Load<Texture2D>(path);
         return new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,

@@ -161,7 +161,7 @@ public partial class ParkView : PlaceView
         }
 
         cat.Pet(Session.DayNumber);
-        Session.Sounds.Play("purr");
+        Session.Sounds.PlayPurr();
         var isGolfen = cat == Session.Workshop.Golfen;
         var hasOther = (isGolfen ? Session.Workshop.Balder : Session.Workshop.Golfen).HasMovedIn;
         Session.Say(cat.Visits switch

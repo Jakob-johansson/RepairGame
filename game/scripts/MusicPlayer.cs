@@ -86,7 +86,7 @@ public partial class MusicPlayer : Node
         if (!ResourceLoader.Exists(path))
             return;
 
-        _player.Stream = GD.Load<AudioStream>(path);
+        _player.Stream = Files.Load<AudioStream>(path);
         _player.Play(_places.GetValueOrDefault(song));
     }
 

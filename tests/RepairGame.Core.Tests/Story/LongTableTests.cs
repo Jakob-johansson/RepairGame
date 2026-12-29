@@ -91,6 +91,36 @@ public class LongTableTests
     }
 
     [Fact]
+    public void Everybody_ComesEvenIfNobodyAskedThem()
+    {
+        Invite(4);
+
+        Assert.Equal(LongTable.Neighbours, LongTable.Guests(FixItFast.OpensOnDay));
+        Assert.Equal(LongTable.Neighbours.Except([ViggoStory.Name]), LongTable.Guests(FixItFast.OpensOnDay - 1));
+
+        // Inga waits until the player has said hello to all of them, also the ones who came by themselves.
+        _seen.UnionWith(LongTable.SaidYes(_seen).Select(LongTable.EveningDialogue));
+        Assert.False(LongTable.HasGreetedEverybody(_seen, 10));
+        Assert.Equal(4, LongTable.WhoCame(_seen).Count);
+
+        foreach (var person in LongTable.Guests(10))
+            _seen.Add(_library.FindUnlocked(person, DialogueMoment.LongTable, _seen)?.Id ?? LongTable.EveningDialogue(person));
+
+        Assert.True(LongTable.HasGreetedEverybody(_seen, 10));
+        Assert.Equal(LongTable.Neighbours, LongTable.WhoCame(_seen));
+    }
+
+    [Fact]
+    public void Nobody_WondersAboutTheInvitationAfterwards()
+    {
+        Assert.Equal("table_agneta", _library.FindSpecial("Agneta", _seen)!.Id);
+
+        _seen.Add(LongTable.CallDialogue);
+
+        Assert.All(LongTable.Neighbours, p => Assert.NotEqual(LongTable.InviteDialogue(p), _library.FindUnlocked(p, DialogueMoment.Special, _seen)?.Id));
+    }
+
+    [Fact]
     public void Date_IsSaved()
     {
         _workshop.LongTableDay = 12;
@@ -101,10 +131,11 @@ public class LongTableTests
     }
 
     [Fact]
-    public void Finish_GivesMoreWithMoreGuests_AndFriendsBringSomething()
+    public void Finish_ThanksForEverybodyWhoCame_AndFriendsBringSomething()
     {
-        Invite(9);
+        Invite(4);
         LongTable.Plan(_workshop, CreateDay(), _seen);
+        _seen.UnionWith(LongTable.Guests(10).Select(LongTable.EveningDialogue));
         _workshop.Relationships.ChangeFriendship("Emelie", Relationships.FriendAt);
         _seen.Add(LongTable.CallDialogue);
         var reputation = _workshop.Reputation.Value;

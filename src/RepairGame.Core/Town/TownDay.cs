@@ -34,7 +34,6 @@ public record TownDay(
 public static class TownDays
 {
     public const int FromDay = 11;
-    public const int PerWeek = 2;
 
     /// <summary>How many of the customers have to do with it. The others have ordinary lives.</summary>
     public const double FocusChance = 0.6;
@@ -102,7 +101,7 @@ public static class TownDays
     }
 
     private static bool IsEventDay(int dayNumber) =>
-        dayNumber >= FromDay && DaysOf(WeekOf(dayNumber)).Contains(dayNumber) && !HasItsOwnNews(dayNumber);
+        dayNumber >= FromDay && DaysOf(WeekOf(dayNumber)).Contains(dayNumber);
 
     private static bool FitsDay(TownDay town, int dayNumber) =>
         (town.Season is null || town.Season == Seasons.Of(dayNumber))
@@ -111,12 +110,16 @@ public static class TownDays
 
     private static int WeekOf(int dayNumber) => (dayNumber - 1) / 7;
 
+    // One day from Monday to Wednesday and one from Thursday to Saturday, so there is never a whole week without anything.
     // Never on a Sunday, when the rent is enough to think about.
-    private static int[] DaysOf(int week)
+    private static IEnumerable<int> DaysOf(int week)
     {
-        var days = Enumerable.Range(week * 7 + 1, 6).ToArray();
-        new Random(week * 7717 + 3).Shuffle(days);
-        return days[..PerWeek];
+        var random = new Random(week * 7717 + 3);
+        foreach (var firstDay in new[] { week * 7 + 1, week * 7 + 4 })
+        {
+            var days = Enumerable.Range(firstDay, 3).Where(d => !HasItsOwnNews(d)).ToArray();
+            yield return days[random.Next(days.Length)];
+        }
     }
 
     private static bool HasItsOwnNews(int dayNumber) =>

@@ -2,6 +2,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Story;
 
@@ -34,16 +35,26 @@ public static class LongTable
 
     /// <summary>The player must have heard about the tin before it means anything to find it.</summary>
     public static bool CanFindTin(IReadOnlySet<string> seen) =>
-        seen.Contains(Town.SuneShop.MeetingDialogue) && !seen.Contains(TinDialogue);
+        seen.Contains(SuneShop.MeetingDialogue) && !seen.Contains(TinDialogue);
 
-    public static IReadOnlyList<string> Guests(IReadOnlySet<string> seen) =>
+    /// <summary>The ones the player has asked. It takes a few of them before the note can go up.</summary>
+    public static IReadOnlyList<string> SaidYes(IReadOnlySet<string> seen) =>
         Neighbours.Where(p => seen.Contains(InviteDialogue(p))).ToList();
+
+    /// <summary>Everybody comes, asked or not: the note hangs where the whole street can read it.
+    /// Only Viggo can't, before he has moved to town.</summary>
+    public static IReadOnlyList<string> Guests(int dayNumber) =>
+        Neighbours.Where(p => p != ViggoStory.Name || FixItFast.IsOpen(dayNumber)).ToList();
+
+    /// <summary>The ones who were there, for afterwards.</summary>
+    public static IReadOnlyList<string> WhoCame(IReadOnlySet<string> seen) =>
+        Neighbours.Where(p => seen.Contains(EveningDialogue(p))).ToList();
 
     public static bool IsAskingAround(Workshop workshop, IReadOnlySet<string> seen) =>
         seen.Contains(PlanDialogue) && workshop.LongTableDay == 0 && !IsDone(seen);
 
     public static bool CanPlan(Workshop workshop, IReadOnlySet<string> seen) =>
-        IsAskingAround(workshop, seen) && Guests(seen).Count >= EnoughGuests;
+        IsAskingAround(workshop, seen) && SaidYes(seen).Count >= EnoughGuests;
 
     /// <summary>Puts up the note. In the morning it's for the same evening, otherwise for the next.</summary>
     public static void Plan(Workshop workshop, WorkDay day, IReadOnlySet<string> seen)
@@ -60,8 +71,8 @@ public static class LongTable
 
     public static bool IsDone(IReadOnlySet<string> seen) => seen.Contains(CallDialogue);
 
-    public static bool HasGreetedEverybody(IReadOnlySet<string> seen) =>
-        Guests(seen).All(p => seen.Contains(EveningDialogue(p)));
+    public static bool HasGreetedEverybody(IReadOnlySet<string> seen, int dayNumber) =>
+        Guests(dayNumber).All(p => seen.Contains(EveningDialogue(p)));
 
     /// <summary>The morning after is a little easier. Friends leave something behind.</summary>
     public static LongTableThanks Finish(Workshop workshop, IReadOnlySet<string> seen)
@@ -71,7 +82,7 @@ public static class LongTable
 
         workshop.LongTableDay = 0;
 
-        var guests = Guests(seen);
+        var guests = WhoCame(seen);
         bool IsFriendHere(string person) =>
             guests.Contains(person) && workshop.Relationships.GetFriendship(person) >= Relationships.FriendAt;
 

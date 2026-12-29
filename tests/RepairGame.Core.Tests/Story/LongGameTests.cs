@@ -83,6 +83,27 @@ public class LongGameTests
     }
 
     [Fact]
+    public void TownDays_NeverLeaveAWholeWeekEmpty_InTheFirstMonth()
+    {
+        var workshop = CreateWorkshop();
+        foreach (var type in new[] { UpgradeType.TabletKit, UpgradeType.LaptopBench, UpgradeType.ConsoleCorner })
+            workshop.Upgrades.Add(type);
+
+        var days = Enumerable.Range(TownDays.FromDay, 28).Where(d => TownDays.On(d, workshop) is not null).ToList();
+        Assert.All(days.Zip(days.Skip(1)), pair => Assert.InRange(pair.Second - pair.First, 1, 6));
+    }
+
+    [Fact]
+    public void ThereIsAlwaysSomethingNewToSaveFor_UntilTheEndOfTheYear()
+    {
+        // From the renovation on. It was slow when nothing new came for eleven days.
+        var days = UpgradeCatalog.All.Select(u => u.FirstDay).Concat(TownProjects.All.Select(p => p.FromDay))
+            .Where(d => d >= UpgradeCatalog.Get(UpgradeType.Renovation).FirstDay).Distinct().Order().ToList();
+
+        Assert.All(days.Zip(days.Skip(1)), pair => Assert.InRange(pair.Second - pair.First, 1, 8));
+    }
+
+    [Fact]
     public void TownDay_WithoutTheToolsForIt_IsAnOrdinaryDay()
     {
         var workshop = CreateWorkshop();

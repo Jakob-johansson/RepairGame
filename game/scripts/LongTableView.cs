@@ -13,7 +13,7 @@ public partial class LongTableView : PlaceView
     private const float TableTop = 268f;
 
     protected override string Hint => LongTable.IsDone(Session.SeenDialogues) ? "Nobody wants to go home. Stay as long as you like."
-        : LongTable.HasGreetedEverybody(Session.SeenDialogues) ? "Inga is waving at you."
+        : LongTable.HasGreetedEverybody(Session.SeenDialogues, Session.DayNumber) ? "Inga is waving at you."
         : "They came. Go around and say hello.";
     protected override TownPlace Place => TownPlace.Home;
     protected override float DoorX => 52f;
@@ -32,7 +32,7 @@ public partial class LongTableView : PlaceView
     protected override void BuildPlace()
     {
         // Everybody stands behind the table, turned towards each other in pairs.
-        var guests = LongTable.Guests(Session.SeenDialogues);
+        var guests = LongTable.Guests(Session.DayNumber);
         for (var i = 0; i < guests.Count; i++)
             AddPerson(guests[i], FirstGuestX + i * GuestSpacing, 304, facesLeft: i % 2 == 1);
 
@@ -50,7 +50,7 @@ public partial class LongTableView : PlaceView
         AddInteraction("Go home", DoorX, GoHome);
         AddInteraction(IngaStory.CustomerName, IngaX - 20, TalkToInga);
 
-        var guests = LongTable.Guests(Session.SeenDialogues);
+        var guests = LongTable.Guests(Session.DayNumber);
         for (var i = 0; i < guests.Count; i++)
         {
             var guest = guests[i];
@@ -68,7 +68,7 @@ public partial class LongTableView : PlaceView
     {
         var seen = Session.SeenDialogues;
 
-        if (!LongTable.HasGreetedEverybody(seen))
+        if (!LongTable.HasGreetedEverybody(seen, Session.DayNumber))
             Session.Say("\"Say hello to everybody first, dear. They came for you.\"");
         else if (Session.Dialogues.FindById(LongTable.ToastDialogue, seen) is { } toast)
             Open(toast, AnswerPhone);
@@ -89,7 +89,7 @@ public partial class LongTableView : PlaceView
     {
         Session.RememberTalkingToDad();
         var thanks = LongTable.Finish(Session.Workshop, Session.SeenDialogues);
-        Session.Sounds.Play("purr");
+        Session.Sounds.PlayPurr();
         Session.Announce($"The phone lies on the table all evening. Somebody has left a jar with {thanks.Tips} kr in it."
             + (thanks.Coffee ? " Emelie leaves a thermos for tomorrow." : "")
             + (thanks.Parts ? " Nilla forgets three batteries. On purpose." : ""));

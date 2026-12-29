@@ -14,7 +14,7 @@ public class Board
     public BoardChip? Faulty { get; private set; }
 
     /// <summary>The broken chip has black marks around it, so nobody has to measure to find it.</summary>
-    public bool LooksBurnt { get; private set; }
+    public bool LooksBurnt { get; }
 
     /// <summary>Burnt pads, blisters and torn copper so far.</summary>
     public int Damage { get; internal set; }
@@ -47,14 +47,6 @@ public class Board
         if (Faulty == chip)
             Faulty = null;
     }
-
-    /// <summary>A new chip got power the wrong way, so it's the bad one now.</summary>
-    internal void FryChip(BoardChip chip)
-    {
-        _spots[chip].Fry();
-        Faulty = chip;
-        LooksBurnt = true;
-    }
 }
 
 /// <summary>The place of one chip, and which of its legs are soldered to the board.</summary>
@@ -66,8 +58,10 @@ public class ChipSpot
     public bool IsEmpty { get; private set; }
     public bool IsNew { get; private set; }
 
-    /// <summary>Its mark is in the wrong corner. It fits like that too, but it won't survive it.</summary>
+    /// <summary>Its mark is in the wrong corner. It fits like that too, but it has to be turned.</summary>
     public bool IsTurned { get; private set; }
+
+    public bool CanTurn => IsNew && (IsLoose || IsTurned);
 
     /// <summary>How hot the board is around the chip. At 1 it blisters. It cools down by itself, so it isn't saved.</summary>
     public float Heat { get; internal set; }
@@ -115,7 +109,9 @@ public class ChipSpot
         IsTurned = isTurned;
     }
 
-    internal void Turn() => IsTurned = !IsTurned;
-
-    internal void Fry() => IsNew = false;
+    internal void Turn()
+    {
+        IsTurned = !IsTurned;
+        Array.Clear(_isSoldered); // only in older saves some legs may sit already
+    }
 }

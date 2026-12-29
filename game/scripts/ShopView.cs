@@ -33,8 +33,8 @@ public partial class ShopView : RoomView
     // They are only down here while the shop is open, and then the player can't come out from behind the counter.
     private static readonly CatSpot[] CatSpots =
     [
-        new(new Vector2(338, 240), 346),                      // on the counter
-        new(new Vector2(629, 279), 622, IsSoft: true),        // on the player's stool
+        new(new Vector2(338, 240), 346, IsOnCounter: true),   // on the counter
+        new(new Vector2(629, 279), 692, IsSoft: true),        // on the player's stool
         new(new Vector2(133, 262), null, IsSoft: true),       // on the first chair
         new(new Vector2(400, 350), null),
         new(new Vector2(204, 194), null, IsSoft: true, IsFree: () => !Session.Workshop.OnDisplay.Any(p => p.Device.Model.StandsInWindow))
@@ -42,7 +42,7 @@ public partial class ShopView : RoomView
 
     private readonly Dictionary<WaitingCustomer, CustomerNpc> _waiting = new();
 
-    private readonly Node2D _catsOnThings = new();
+    private readonly Node2D _catsOnCounter = new();
     private Node2D _customerLayer = null!;
     private ShopPicture _room = null!;
     private Node2D _counterNight = null!;
@@ -114,7 +114,7 @@ public partial class ShopView : RoomView
         AddInteraction("Bench", BenchX, OpenBench);
         AddInteraction("Storage", StorageDoorX, () => Session.ChangeScene(GameSession.StorageScene, GameSession.FromShop));
 
-        AddCats(CatPlace.Shop, new Vector2(StorageDoorX, 348), CatSpots, back: _catsOnThings);
+        AddCats(CatPlace.Shop, new Vector2(StorageDoorX, 348), CatSpots, counter: _catsOnCounter);
 
         if (IsLongTableDay)
             AddInteraction("Push the counter aside", TableX, SetTable);
@@ -330,7 +330,7 @@ public partial class ShopView : RoomView
         _displayCase = new Node2D();
         AddChild(_displayCase);
 
-        AddChild(_catsOnThings);
+        AddChild(_catsOnCounter);
         _customerLayer = new Node2D();
         AddChild(_customerLayer);
     }
@@ -344,7 +344,7 @@ public partial class ShopView : RoomView
     // Somebody took a picture that evening. There is one head for everybody who came.
     private void AddPhotograph()
     {
-        var guests = LongTable.Guests(Session.SeenDialogues);
+        var guests = LongTable.WhoCame(Session.SeenDialogues);
         var photo = new PixelCanvas { Position = new Vector2(-414, -210), Modulate = new Color("#d8c0c4") }; // above the front door
         AddChild(photo);
         photo.Wood(424, 268, 84, 50, "#bb8350").Rect(432, 276, 68, 34, "#e0a458").Rect(432, 276, 68, 12, "#c07a4a");

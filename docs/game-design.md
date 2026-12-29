@@ -178,7 +178,7 @@ At most three a day can be accepted, and they pay 10% more. Saying no is free.
 Melt its six legs loose, lift it off, and solder a new one in its place. Let go of the iron when the solder shines: too short does nothing.
 The thick leg takes longer, and the dot on the new chip has to be by the white mark. **A board can take two mistakes, and the third one kills it.**
 Then only a new board helps. The mistakes are: holding on until it smokes, soldering while the board glows (it needs a few seconds of rest),
-tearing off a chip that is still stuck, and soldering a chip on the wrong way around. The window grows a little with every board that is mended. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
+and tearing off a chip that is still stuck. A chip that lies the wrong way around can't be soldered until it's turned. There is 0.8 seconds between shiny and smoke, and the window grows a little with every board that is mended. A chip costs 150 kr, and a new board 630-1 440 kr or more, so the station pays for itself.
 Two of each chip are included. More are ordered on the Chips page and arrive the next morning. Swapping the whole board still works.
 A broken board that was swapped out isn't thrown away: it waits at the station, and when it's mended it's a spare part in the drawer. That can be done
 any evening, also with nothing on the bench. Every model has a board of its own, with the same shape and colour as the one in the device.
@@ -225,7 +225,7 @@ A **market stall** (8 000 kr, 60 reputation) has room for 3 more phones and brin
 
 The **youth workshop** is the long goal once the shop is finished. It earns nothing: a room behind the shop (30 000 kr, needs the Renovation),
 tools (50 000 kr) and open doors (70 000 kr), all at 60 reputation. After that it's open on Wednesday evenings, and gives 2 reputation each time.
-In a simulation somebody who also works evenings has it on day 43, the first day it's for sale, and somebody who never does around day 55.
+Somebody who has finished the shop by day 18 and earns about 8 000 kr a day can have all of it around day 36. It takes longer without evening work.
 
 **Upgrades are offered over time**, on top of what they cost. What isn't out yet is only "????" in the builders' list, with the day when it's less than a week away, and the paper says when it's out:
 
@@ -234,17 +234,17 @@ In a simulation somebody who also works evenings has it on day 43, the first day
 | 1 | Waiting chairs, USB adapter, sign, smart meter |
 | 4-7 | Booking page, app scanner, tablet kit, bulk supplier |
 | 9-17 | Soldering station (9), watchmaker's kit (10), console corner (12), market stall (13), laptop bench (15), renovation (17) |
-| 23-32 | The shop next door (23), youth workshop 1 (29), grand reopening (32) |
-| 36-50 | Youth workshop 2 (36) and 3 (43), a second bench (50) |
+| 19-24 | The shop next door (19), youth workshop 1 (21), grand reopening (24) |
+| 27-37 | Youth workshop 2 (27) and 3 (32), a second bench (37) |
 
 The **second bench** (25 000 kr, needs the youth workshop) is for Linnea. On weekdays she does up to two simple phone repairs before the shop opens,
 if the parts are in the drawer, for 120 kr each.
 
-**The jar on the notice board** is what the money is for when the shop is finished. One thing for the whole town at a time, from day 20
+**The jar on the notice board** is what the money is for when the shop is finished. One thing for the whole town at a time, from day 18
 (15 000 to 180 000 kr). The neighbours put in 1% every night, so it gets there in the end even without the player. When it's full it is built during the night,
 stays in the street for good, and gives 6 reputation. In a simulation the last one is ready around day 60 with evening work, and around day 90 to 100 without.
 
-**Days in town:** about twice a week from day 11 something happens (photo day at the school, a power cut, a big match...). The paper says what,
+**Days in town:** twice a week from day 11, once before Thursday and once after, something happens (photo day at the school, a power cut, a big match...). The paper says what,
 and it changes who comes in and what is broken. `TownDays` has them all. They follow from the day number, never come twice in a year,
 and a day that needs tools the shop doesn't have is an ordinary day. They never punish anybody.
 

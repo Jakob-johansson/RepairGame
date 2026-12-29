@@ -15,6 +15,7 @@ public partial class RoomPicture : Node2D
     private readonly Rect2 _glass;
 
     private Node2D _behind = null!;
+    private Node2D _weather = null!;
     private Node2D _inFront = null!;
     private bool _isNight;
 
@@ -51,8 +52,7 @@ public partial class RoomPicture : Node2D
     public override void _Ready()
     {
         AddChild(_behind = new Node2D());
-        if (SeasonLook.CreateWeather(_glass, 0.13f) is { } weather)
-            AddChild(weather);
+        AddChild(_weather = new Node2D());
         AddChild(_inFront = new Node2D());
         Refresh();
     }
@@ -60,12 +60,18 @@ public partial class RoomPicture : Node2D
     protected void Refresh()
     {
         UiFactory.Clear(_behind);
+        UiFactory.Clear(_weather);
         UiFactory.Clear(_inFront);
 
         DrawRoom(_behind);
         var view = $"rooms/{_window}_window{Time}";
         if (ArtStyle.Find(SeasonLook.PictureName(view)) is { } season)
             _behind.AddChild(ArtStyle.CreatePicture(season, _glass.Position));
+
+        // Made again every time, because the player wakes up in the same room to another kind of weather.
+        if (SeasonLook.CreateWeatherOutside(_glass, _isNight) is { } weather)
+            _weather.AddChild(weather);
+
         if (ArtStyle.Find($"rooms/{_window}_front{Time}") is { } front)
             _inFront.AddChild(ArtStyle.CreatePicture(front, _glass.Position));
     }

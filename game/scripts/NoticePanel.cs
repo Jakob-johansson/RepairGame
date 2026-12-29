@@ -175,7 +175,7 @@ public partial class NoticePanel : PanelContainer
     private PanelContainer CreateLongTableNote(int dayNumber)
     {
         var session = GameSession.Instance;
-        var guests = LongTable.Guests(session.SeenDialogues);
+        var guests = LongTable.SaidYes(session.SeenDialogues);
         var note = CreateNote(new Notice("The long table", guests.Count == 0
             ? $"An empty spot on the board. It needs {LongTable.EnoughGuests} people who say yes first."
             : $"Coming: {string.Join(", ", guests)}, and Inga with the chairs."));
@@ -193,7 +193,7 @@ public partial class NoticePanel : PanelContainer
         {
             LongTable.Plan(session.Workshop, session.Day, session.SeenDialogues);
             session.Sounds.Play("right");
-            session.Announce("\"The long table. After closing. Bring something broken.\" There. Now it's real.");
+            session.Announce("\"The long table. After closing. Bring something broken.\" There. Now the whole street will know.");
             Open(dayNumber);
         };
         note.GetChild<VBoxContainer>(0).AddChild(button);

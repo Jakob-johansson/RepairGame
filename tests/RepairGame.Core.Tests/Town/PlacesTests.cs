@@ -240,6 +240,18 @@ public class PlacesTests
     }
 
     [Fact]
+    public void Cats_PurrAboutSomethingElseLaterTheSameDay()
+    {
+        var workshop = CreateShopWithCats();
+        var day = CreateDay(8, workshop);
+        var first = CatLife.Purr(workshop.Golfen, day);
+        day.OpenShop();
+        day.Advance(CatLife.MinutesInOnePlace);
+
+        Assert.NotEqual(first, CatLife.Purr(workshop.Golfen, day));
+    }
+
+    [Fact]
     public void Cats_AreAtHomeWhileTheShopIsClosed()
     {
         var workshop = CreateShopWithCats();

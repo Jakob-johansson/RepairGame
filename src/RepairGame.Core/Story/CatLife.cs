@@ -79,22 +79,22 @@ public static class CatLife
 
     private static readonly string[] GolfenIsDone =
     [
-        "Golfen has had enough for today, and has things to chase.",
+        "Golfen has had enough for now, and has things to chase.",
         "Golfen looks at your hand, and then at your shoelaces. The shoelaces win.",
-        "Golfen gives you a very soft bite. It means \"tomorrow\"."
+        "Golfen gives you a very soft bite. It means \"later\"."
     ];
 
     private static readonly string[] BalderIsDone =
     [
-        "Balder opens one eye. That was enough for today.",
+        "Balder opens one eye. That was enough for now.",
         "Balder looks at you until you take your hand back.",
         "Balder turns away. You can still look, if you're quiet."
     ];
 
-    /// <summary>The first time each day.</summary>
-    public static string Purr(Cat cat, int dayNumber) => Pick(cat, GolfenPurrs, BalderPurrs, dayNumber);
+    /// <summary>When it's petted. Something else is said later the same day.</summary>
+    public static string Purr(Cat cat, WorkDay day) => Pick(cat, GolfenPurrs, BalderPurrs, day.DayNumber + day.CurrentTime / MinutesInOnePlace);
 
-    /// <summary>When the player tries again the same day.</summary>
+    /// <summary>When the player tries again right away.</summary>
     public static string HasHadEnough(Cat cat, int dayNumber) => Pick(cat, GolfenIsDone, BalderIsDone, dayNumber);
 
     private static string Pick(Cat cat, string[] golfen, string[] balder, int dayNumber) =>

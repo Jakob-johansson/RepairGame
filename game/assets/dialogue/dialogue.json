@@ -1125,6 +1125,7 @@
     "Customer": "Sune",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       {
         "Speaker": "Sune",
@@ -1142,6 +1143,7 @@
     "Customer": "Nilla",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Nilla", "Text": "So THAT'S what he was measuring! With his feet! He was seeing if a table would fit!" },
       {
@@ -1159,6 +1161,7 @@
     "Customer": "Emelie",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Emelie", "Text": "'If E's mother is baking.' That's me! No, that's my mother. I'm the E!" },
       {
@@ -1176,6 +1179,7 @@
     "Customer": "Ralf",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Ralf", "Text": "The radio? No." },
       {
@@ -1193,6 +1197,7 @@
     "Customer": "Agneta",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Agneta", "Text": "I saw your light last night, and thought: something is going on. I'm always right about lights." },
       {
@@ -1210,6 +1215,7 @@
     "Customer": "Lisa",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Lisa", "Text": "Free, after closing, and somebody else is baking? What's the catch?" },
       {
@@ -1227,6 +1233,7 @@
     "Customer": "Mehmet",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Mehmet", "Text": "She had a lamp. By the piano. I haven't turned it on since. I think it's the cable. I think." },
       {
@@ -1244,6 +1251,7 @@
     "Customer": "Kevin",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Kevin", "Text": "Wait, so everybody brings something broken? I've trained my whole LIFE for this." },
       {
@@ -1261,6 +1269,7 @@
     "Customer": "Viggo",
     "When": "Special",
     "Requires": "inga_tin",
+    "Until": "evening_call",
     "Lines": [
       { "Speaker": "Viggo", "Text": "Mending things together? For free? With no clock?" },
       {
@@ -1277,7 +1286,7 @@
     "Id": "evening_emelie",
     "Customer": "Emelie",
     "When": "LongTable",
-    "Requires": "table_emelie",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Emelie", "Text": "Forty buns, and there are nine left. I've only been here ten minutes! My mother is on the phone and she's NOT crying, she says." }
     ]
@@ -1286,7 +1295,7 @@
     "Id": "evening_ralf",
     "Customer": "Ralf",
     "When": "LongTable",
-    "Requires": "table_ralf",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Ralf", "Text": "Carried it the whole way. It didn't skip a note. And listen, it sounds better in here. Don't tell the bar." }
     ]
@@ -1295,7 +1304,7 @@
     "Id": "evening_nilla",
     "Customer": "Nilla",
     "When": "LongTable",
-    "Requires": "table_nilla",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Nilla", "Text": "Somebody opened the box in the middle. Somebody small. He's sorted all the springs by 'bounciness'. I'm going to hire him." }
     ]
@@ -1304,7 +1313,7 @@
     "Id": "evening_sune",
     "Customer": "Sune",
     "When": "LongTable",
-    "Requires": "table_sune",
+    "Requires": "inga_tin",
     "Lines": [
       {
         "Speaker": "Sune",
@@ -1320,7 +1329,7 @@
     "Id": "evening_agneta",
     "Customer": "Agneta",
     "When": "LongTable",
-    "Requires": "table_agneta",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Agneta", "Text": "I've held a screwdriver, dear! I tightened a pair of glasses! Birgit won't believe me. Take a picture. Take two." }
     ]
@@ -1329,7 +1338,7 @@
     "Id": "evening_lisa",
     "Customer": "Lisa",
     "When": "LongTable",
-    "Requires": "table_lisa",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Lisa", "Text": "Look at him. He's been sitting still for twenty minutes. The robot has THREE arms now. Nobody knows where the last one came from." }
     ]
@@ -1338,7 +1347,7 @@
     "Id": "evening_mehmet",
     "Customer": "Mehmet",
     "When": "LongTable",
-    "Requires": "table_mehmet",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Mehmet", "Text": "It was the cable." },
       {
@@ -1355,7 +1364,7 @@
     "Id": "evening_kevin",
     "Customer": "Kevin",
     "When": "LongTable",
-    "Requires": "table_kevin",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Kevin", "Text": "I fixed a toaster! A TOASTER! I've only ever gone the other way with those!" }
     ]
@@ -1364,7 +1373,7 @@
     "Id": "evening_viggo",
     "Customer": "Viggo",
     "When": "LongTable",
-    "Requires": "table_viggo",
+    "Requires": "inga_tin",
     "Lines": [
       { "Speaker": "Viggo", "Text": "A lamp took us forty minutes. Forty! And nobody blew a trumpet. We just sat there and talked, and then it was light." }
     ]

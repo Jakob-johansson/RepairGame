@@ -9,7 +9,10 @@ public static class Portraits
 {
     // Where the face is in a portrait of 60x78 pixels. Show them at 1x or 2x, so every pixel stays the same size.
     private static readonly Rect2 Face = new(0, 2, 60, 60);
-    private static readonly Rect2 CloseFace = new(10, 6, 40, 40);
+    private static readonly Rect2 CloseFace = new(8, 6, 44, 52);
+
+    /// <summary>The size of a close face. It has room for the ears and the chin of everybody.</summary>
+    public static Vector2 CloseFaceSize => CloseFace.Size;
 
     /// <summary>The portrait, or null if it hasn't been drawn yet.</summary>
     public static Texture2D? Find(string name) =>

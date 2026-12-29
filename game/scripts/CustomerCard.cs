@@ -5,7 +5,6 @@ using RepairGame.Core.Devices;
 public partial class CustomerCard : VBoxContainer
 {
     private static readonly Vector2 BigPortrait = new(120, 120);
-    private static readonly Vector2 SmallPortrait = new(40, 40);
 
     private readonly TextureRect _portrait;
     private readonly Label _name;
@@ -66,7 +65,7 @@ public partial class CustomerCard : VBoxContainer
             _portrait.Texture = Portraits.FindFace(name, isSmall);
         }
 
-        _portrait.CustomMinimumSize = isSmall ? SmallPortrait : BigPortrait;
+        _portrait.CustomMinimumSize = isSmall ? Portraits.CloseFaceSize : BigPortrait;
         _deviceIcon.Texture = UiIcons.For(model);
         _device.Text = model.Name;
         _signBelow.Visible = !isSmall && sign != "";

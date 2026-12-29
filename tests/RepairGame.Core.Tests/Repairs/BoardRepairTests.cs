@@ -213,7 +213,7 @@ public class BoardRepairTests
     }
 
     [Fact]
-    public void AChipTheWrongWayAround_IsFriedByTheLastLeg()
+    public void AChipTheWrongWayAround_HasToBeTurnedFirst()
     {
         var job = CreateJob();
         var repair = Open(job);
@@ -221,18 +221,43 @@ public class BoardRepairTests
         TouchAllLegs(repair, bad);
         repair.LiftOff(bad);
         repair.Place(bad, bad, isTurned: true);
+
+        Assert.Contains("dot", repair.Solder(bad, 0, JustRight(0)).Message);
+        Assert.False(repair.Board.Get(bad).IsSoldered(0));
+
+        repair.Turn(bad);
+        TouchAllLegs(repair, bad);
+        Assert.True(repair.Board.IsWorking);
+        Assert.Equal(0, repair.Board.Damage);
+        Assert.Equal(0, job.WastedParts);
+    }
+
+    [Fact]
+    public void LooseLegs_OfTheBadChip_StayLoose()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
+        repair.Solder(bad, 0, JustRight(0));
+
+        Assert.Equal(RepairOutcome.NotPossible, repair.Solder(bad, 0, JustRight(0)).Outcome);
+        Assert.False(repair.Board.Get(bad).IsSoldered(0));
+    }
+
+    [Fact]
+    public void AWholeChip_CanBeSolderedAtANormalPace_WithoutARest()
+    {
+        var repair = Open(CreateJob());
+        var bad = repair.Board.Faulty!.Value;
         for (var leg = 0; leg < Board.LegsPerChip; leg++)
         {
-            repair.Cool(3);
-            Assert.Equal(leg == 5 ? RepairOutcome.Damaged : RepairOutcome.Done, repair.Solder(bad, leg, JustRight(leg)).Outcome);
+            // In the middle of the green part, and then half a second to get to the next one.
+            var seconds = (BoardRepair.SecondsToMelt(leg) + repair.SecondsToSmoke(leg)) / 2;
+            Assert.Equal(RepairOutcome.Done, repair.Solder(bad, leg, seconds).Outcome);
+            repair.Cool(0.5f);
         }
 
-        Assert.Equal(bad, repair.Board.Faulty);
-        Assert.Equal(1, job.WastedParts);
-        Assert.True(job.Device.GetComponent(ComponentType.Motherboard).IsBroken);
-
-        SwapChip(repair, bad); // a second try, with the last chip
-        Assert.True(repair.Board.IsWorking);
+        Assert.True(repair.Board.Get(bad).IsLoose);
+        Assert.Equal(0, repair.Board.Damage);
     }
 
     [Fact]
@@ -475,7 +500,7 @@ public class BoardRepairTests
         var bad = repair.Board.Faulty!.Value;
         TouchAllLegs(repair, bad);
         repair.LiftOff(bad);
-        repair.Place(bad, bad, isTurned: true);
+        repair.Place(bad, bad);
         repair.Solder(bad, 2, JustRight(2));
         repair.Solder(bad, 3, repair.SecondsToSmoke(3));
         _workshop.DropOff(job, 3, 600);
@@ -486,7 +511,7 @@ public class BoardRepairTests
         var spot = device.Board!.Get(bad);
 
         Assert.True(spot.IsNew);
-        Assert.True(spot.IsTurned);
+        Assert.False(spot.IsTurned);
         Assert.True(spot.IsBurnt(3));
         Assert.Equal(1, device.Board.Damage);
         Assert.Equal([false, false, true, false, false, false], Enumerable.Range(0, Board.LegsPerChip).Select(spot.IsSoldered));
@@ -494,6 +519,20 @@ public class BoardRepairTests
         Assert.True(device.GetComponent(ComponentType.Motherboard).IsBroken);
         Assert.Equal(ChipDrawer.StartingCount - 1, loaded.Chips.GetCount(bad));
         Assert.Equal(2, loaded.Chips.GetOrdered(BoardChip.Sound));
+    }
+
+    [Fact]
+    public void AChipTheWrongWayAround_IsSaved()
+    {
+        var job = CreateJob();
+        var repair = Open(job);
+        var bad = repair.Board.Faulty!.Value;
+        TouchAllLegs(repair, bad);
+        repair.LiftOff(bad);
+        repair.Place(bad, bad, isTurned: true);
+        _workshop.DropOff(job, 3, 600);
+
+        Assert.True(SaveAndLoad().RepairShelf[0].Job.Device.Board!.Get(bad).IsTurned);
     }
 
     [Fact]

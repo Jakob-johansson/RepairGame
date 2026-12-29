@@ -7,9 +7,9 @@ What happens in the story events, and where the pieces are. Don't read this befo
 1. **The tin.** Once the player has met Sune, something falls down in the storage room. Behind the shelf is Inga's cake tin,
    with Dad's drawing of "the long table" and a sealed envelope marked "Thursday".
 2. **Inga** (in town) gets her tin back, and tells the player to ask around. Sune finds out that he was innocent all along.
-3. **Asking around.** Nine people can say yes, four are enough. Everybody has to have introduced themselves first.
+3. **Asking around.** Nine people can say yes, and four of them are enough for the note. Everybody has to have introduced themselves first.
 4. **The note** goes up on the notice board: for the same evening if the shop hasn't opened yet, otherwise for the next.
-5. **The evening.** After closing, push the counter aside in the shop. Greet everybody, then talk to Inga. The phone rings: it's Dad.
+5. **The evening.** Everybody comes, asked or not (Viggo only once FixItFast is open). After closing, push the counter aside in the shop. Greet everybody, then talk to Inga. The phone rings: it's Dad.
 6. **Afterwards.** +2 reputation and 60 kr per guest, coffee for tomorrow if Emelie is a friend, three batteries if Nilla is.
    A photograph on the shop wall has one head per guest. The envelope lies in the flat.
 
@@ -53,7 +53,7 @@ Nothing about Dad's Thursday is said. When the secret is decided, this evening i
 In 1994 he was nineteen and started a station. The first night he pressed the button and couldn't say a word for four minutes. Then he put on a tape,
 went downstairs and opened a bar. The tape is still going.
 
-1. From day 25, after `ralf_radio`: listen to the radio in the bar (`radio_same`), then talk to Ralf (`radio_ralf`).
+1. From day 22, after `ralf_radio`: listen to the radio in the bar (`radio_same`), then talk to Ralf (`radio_ralf`).
 2. Four of six neighbours have something for the station (`radio_nilla`, `_sune`, `_mehmet`, `_emelie`, `_kevin`, `_agneta`).
 3. The jar on the notice board changes to a mast (45 000 kr). What was in the other jar stays there.
 4. The evening after it's built: up to the attic (`radio_first`). Ralf says good evening.
@@ -63,7 +63,7 @@ Dad was there in 1994, in the audience. Nothing about his Thursday.
 
 ## The jar
 
-`TownProjects`: lights across the street (day 20), the fountain on the square (30), the boat on the lake (44), the town clock (58, three minutes slow).
+`TownProjects`: lights across the street (day 18), the fountain on the square (23), the boat on the lake (35), the town clock (45, three minutes slow).
 The first visit to each is a short dialogue (`project_*`) with Lisa, Kevin, Sonja and Inga. All five give a brass sign for the shelf.
 
 ## The customers' own stories

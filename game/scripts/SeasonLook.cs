@@ -32,4 +32,9 @@ public static class SeasonLook
             : Now == Season.Autumn ? new Snow(where, Mathf.Max(3, (int)(26 * amount)), isLeaves: true)
             : null;
     }
+
+    /// <summary>The same, but seen through a window. The view there is painted in sunshine, so rain needs a grey sky to show.</summary>
+    public static Node2D? CreateWeatherOutside(Rect2 glass, bool isNight) => Weather.IsRainy(Today)
+        ? new Rain(glass, 80) { Gloom = isNight ? new Color("#2a3458", 0.35f) : new Color("#5c6880", 0.6f), Drops = new Color("#d4e0f8", 0.7f) }
+        : CreateWeather(glass, Weather.IsSnowy(Today) ? 0.5f : 0.13f);
 }

@@ -7,6 +7,10 @@ public partial class Rain : FallingWeather
 
     private readonly int _drops;
 
+    /// <summary>Lies over everything behind the rain.</summary>
+    public Color Gloom { get; init; } = new("#2a3458", 0.2f);
+    public Color Drops { get; init; } = new("#b8c8f0", 0.45f);
+
     // Godot needs a constructor without arguments to be able to create the node by itself.
     public Rain() : this(Street, 240)
     {
@@ -19,7 +23,7 @@ public partial class Rain : FallingWeather
 
     protected override void Fill(Control sky)
     {
-        sky.AddChild(UiFactory.CreateRect(Vector2.Zero, Area.Size, new Color("#2a3458", 0.2f)));
+        sky.AddChild(UiFactory.CreateRect(Vector2.Zero, Area.Size, Gloom));
 
         var seconds = Area.Size.Y / DropSpeed + 0.1f;
         sky.AddChild(new CpuParticles2D
@@ -39,7 +43,7 @@ public partial class Rain : FallingWeather
             TextureFilter = TextureFilterEnum.Nearest,
             ScaleAmountMin = PixelCanvas.Pixel,
             ScaleAmountMax = PixelCanvas.Pixel,
-            Color = new Color("#b8c8f0", 0.45f)
+            Color = Drops
         });
     }
 

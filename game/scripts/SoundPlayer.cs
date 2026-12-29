@@ -18,6 +18,9 @@ public partial class SoundPlayer : Node
     private const float StepDb = -9;
     private const float ShyDb = -4;
 
+    // The recording is low, and the music is always there at the same time.
+    private const float PurrDb = 8;
+
     /// <summary>How long a shy sound waits to hear if there is something better to play.</summary>
     private const float ShyWait = 0.06f;
 
@@ -73,7 +76,7 @@ public partial class SoundPlayer : Node
         if (!_streams.TryGetValue(name, out var stream))
         {
             var path = $"{Folder}{name}.wav";
-            stream = _streams[name] = ResourceLoader.Exists(path) ? GD.Load<AudioStream>(path) : null;
+            stream = _streams[name] = Files.Find<AudioStream>(path);
         }
 
         return stream;
@@ -132,6 +135,9 @@ public partial class SoundPlayer : Node
         Play($"step_{ground}", StepDb + (float)GD.RandRange(-2.0, 0), (float)GD.RandRange(0.94, 1.06), SoundChannel.Steps);
         _shySound = shy;
     }
+
+    /// <summary>A happy cat.</summary>
+    public void PlayPurr() => Play("purr", PurrDb);
 
     /// <param name="volumeDb">Louder or quieter than usual. -6 is half as loud.</param>
     /// <param name="pitch">1 is the way it was made. Higher is lighter and faster.</param>
@@ -203,7 +209,7 @@ public partial class SoundPlayer : Node
         if (!_rain.Playing)
         {
             // Starts over when it ends, because the file is only a few seconds long.
-            _rain.Stream ??= GD.Load<AudioStream>(path);
+            _rain.Stream ??= Files.Load<AudioStream>(path);
             _rain.Play();
         }
     }

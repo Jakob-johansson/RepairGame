@@ -16,6 +16,7 @@ public partial class CounterPanel : PanelContainer
 
     private WorkDay? _day;
 
+    private VBoxContainer _content = null!;
     private VBoxContainer _quickFixSection = null!;
     private CustomerCard _quickFixCard = null!;
     private Label _quickFixLabel = null!;
@@ -59,11 +60,16 @@ public partial class CounterPanel : PanelContainer
     private const float Top = 70f;
     private const float Bottom = 640f;
 
+    // Two customers with a lot to say only fit if everything is a little closer together.
+    private const int Gap = 10;
+    private const int QuickFixGap = 8;
+    private const int CrowdedGap = 5;
+
     public override void _Ready()
     {
-        var content = UiFactory.CreatePanelContent(this, "COUNTER");
+        var content = _content = UiFactory.CreatePanelContent(this, "COUNTER");
 
-        _quickFixSection = UiFactory.CreateColumn(8);
+        _quickFixSection = UiFactory.CreateColumn(QuickFixGap);
         content.AddChild(_quickFixSection);
 
         _quickFixCard = new CustomerCard();
@@ -234,12 +240,23 @@ public partial class CounterPanel : PanelContainer
         var day = _day!;
         RefreshQuickFix(day);
         RefreshNextCustomer(day);
+        SetGaps(isCrowded: _nextCard.Visible && _quickFixSection.Visible);
 
         // The panel covers the shelf, so what's in stock for this model is shown here. A quick fix needs no parts.
         _stock.Show(_nextCard.Visible && day.NextCustomer is { HasNewJob: true, Job.IsQuickFix: false } customer ? customer.Job.Device.Model : null, columns: day.QuickFixJob is null ? 2 : 3);
         foreach (var row in _rows) // an empty row still takes up space
             row.Visible = row.GetChildren().OfType<Button>().Any(button => button.Visible);
         RefreshAccessories(day);
+    }
+
+    private void SetGaps(bool isCrowded)
+    {
+        var gap = isCrowded ? CrowdedGap : Gap;
+        if (_content.GetThemeConstant("separation") == gap)
+            return;
+
+        _content.AddThemeConstantOverride("separation", gap);
+        _quickFixSection.AddThemeConstantOverride("separation", isCrowded ? CrowdedGap : QuickFixGap);
     }
 
     private void RefreshQuickFix(WorkDay day)

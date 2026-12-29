@@ -41,7 +41,7 @@ public partial class BenchView : Node2D
     private static readonly Color Ink = new("#3a2c22");
 
     // Customer portraits: assets/sprites/portraits/<name>.png, e.g. grandma_inga.png.
-    private static Vector2 PortraitSize => Desk(36, 44);
+    private static Vector2 PortraitSize => Portraits.CloseFaceSize + new Vector2(4, 4);
 
     // Where the multimeter's display sits on the multimeter sprite (sprite pixels).
     private static readonly Rect2 MeterDisplayArea = new(10, 12, 80, 34);
@@ -200,7 +200,7 @@ public partial class BenchView : Node2D
     /// <summary>Where the picture has something drawn, in screen coordinates.</summary>
     private static Rect2 DrawnRect(string path)
     {
-        var used = GetUsedRect(path, GD.Load<Texture2D>(path));
+        var used = GetUsedRect(path, Files.Load<Texture2D>(path));
         return new Rect2(PhoneOrigin + used.Position * PixelScale, used.Size * PixelScale);
     }
 
@@ -418,7 +418,7 @@ public partial class BenchView : Node2D
     /// <summary>A non-clickable sprite at its own pixel size, scaled like everything else.</summary>
     private static TextureRect CreatePixelSprite(string path, Vector2 position)
     {
-        var texture = GD.Load<Texture2D>(path);
+        var texture = Files.Load<Texture2D>(path);
         return new TextureRect
         {
             Texture = texture,
@@ -495,9 +495,9 @@ public partial class BenchView : Node2D
 
         _portrait = new TextureRect
         {
-            Position = ((PortraitSize - new Vector2(40, 40)) / 2).Round(), // the size of the picture
-            Size = new Vector2(40, 40),
+            Position = new Vector2(2, 2),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            Size = Portraits.CloseFaceSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
             MouseFilter = Control.MouseFilterEnum.Ignore
@@ -574,14 +574,14 @@ public partial class BenchView : Node2D
 
             var position = PlaceOf(spot);
             var size = hasSprite
-                ? GD.Load<Texture2D>(spritePath).GetSize() * ScaleOf(tool)
+                ? Files.Load<Texture2D>(spritePath).GetSize() * ScaleOf(tool)
                 : spot.Area.Size * ScaleOf(tool);
 
             // The shadow has the tool's own shape. Small while it lies on the desk, bigger when lifted.
             Control shadow = hasSprite
                 ? new TextureRect
                 {
-                    Texture = GD.Load<Texture2D>(spritePath),
+                    Texture = Files.Load<Texture2D>(spritePath),
                     Position = position + Desk(1, 1),
                     Size = size,
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -612,7 +612,7 @@ public partial class BenchView : Node2D
             {
                 area.AddChild(new TextureRect
                 {
-                    Texture = GD.Load<Texture2D>(spritePath),
+                    Texture = Files.Load<Texture2D>(spritePath),
                     Size = size,
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.Scale,
@@ -858,7 +858,7 @@ public partial class BenchView : Node2D
 
             var isBroken = MarkOf(Device.GetComponent(type)) == PartMark.Broken;
 
-            var texture = GD.Load<Texture2D>(path);
+            var texture = Files.Load<Texture2D>(path);
             var used = GetUsedRect(path, texture);
 
             // Boards are wider on some models. Their right edge is what has to fit on the mat.
@@ -984,7 +984,7 @@ public partial class BenchView : Node2D
             {
                 // A small phone has a small screen, in the middle of the place for it.
                 var corner = type == ComponentType.Screen && hasSprite
-                    ? GetUsedRect(spritePath!, GD.Load<Texture2D>(spritePath!)).Position * PixelScale : Vector2.Zero;
+                    ? GetUsedRect(spritePath!, Files.Load<Texture2D>(spritePath!)).Position * PixelScale : Vector2.Zero;
                 AddMark(component, rect.Position + corner + MarkOffset, isOut: !installed);
             }
         }
@@ -1016,7 +1016,7 @@ public partial class BenchView : Node2D
 
         var sprite = new TextureRect
         {
-            Texture = GD.Load<Texture2D>(path),
+            Texture = Files.Load<Texture2D>(path),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
@@ -1042,7 +1042,7 @@ public partial class BenchView : Node2D
         if (!HitMasks.TryGetValue(path, out var mask))
         {
             mask = new Bitmap();
-            mask.CreateFromImageAlpha(GD.Load<Texture2D>(path).GetImage());
+            mask.CreateFromImageAlpha(Files.Load<Texture2D>(path).GetImage());
             HitMasks[path] = mask;
         }
 

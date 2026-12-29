@@ -25,8 +25,8 @@ public partial class ApartmentView : RoomView
     // Always where you need to be.
     private static readonly CatSpot[] CatSpots =
     [
-        new(new Vector2(664, 250), BedX - 56, IsSoft: true),
-        new(new Vector2(352, 240), 340),                      // on the keyboard
+        new(new Vector2(664, 250), BedX - 84, IsSoft: true),
+        new(new Vector2(352, 240), 290),                      // on the keyboard
         new(new Vector2(345, 169), 318),                      // by the window
         new(new Vector2(250, CatFloorY), 250, IsSoft: true),  // on the rug
         new(new Vector2(400, CatFloorY), 400),

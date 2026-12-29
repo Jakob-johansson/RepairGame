@@ -230,7 +230,7 @@ public partial class DialogueBox : PanelContainer
 
     private static string DescribeGuests(string person)
     {
-        var count = LongTable.Guests(Session.SeenDialogues).Count;
+        var count = LongTable.SaidYes(Session.SeenDialogues).Count;
         return count < LongTable.EnoughGuests ? $"{person} is coming to the long table! {count} of {LongTable.EnoughGuests} so far."
             : $"{person} is coming to the long table! That makes {count}. You can put up the note on the board.";
     }

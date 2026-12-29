@@ -29,6 +29,7 @@ public enum DialogueMoment
 /// <param name="MinFriendship">The customer only says this to someone they like at least this much.</param>
 /// <param name="Repeat">Small talk that can come back, used when the customer has nothing new to say.</param>
 /// <param name="Requires">Id of a dialogue the player must have had first.</param>
+/// <param name="Until">Id of a dialogue that makes this one too late, like an invitation to something that has been.</param>
 /// <param name="Place">Only said here, for people who are in different places from day to day. Null means anywhere.</param>
 /// <param name="Rain">True for small talk that only fits in the rain, false when it has to be dry. Null fits any weather.</param>
 /// <param name="Note">A message for the player when the dialogue is over.</param>
@@ -42,7 +43,8 @@ public record Dialogue(
     string? Note = null,
     string? Requires = null,
     TownPlace? Place = null,
-    bool? Rain = null);
+    bool? Rain = null,
+    string? Until = null);
 
 /// <param name="Speaker">The name shown in the box. It also decides which portrait is used.</param>
 /// <param name="Choices">Answers the player picks from, or null if the speaker just goes on.</param>

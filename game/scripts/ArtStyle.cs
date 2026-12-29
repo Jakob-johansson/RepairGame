@@ -31,11 +31,7 @@ public static class ArtStyle
     }
 
     /// <summary>A picture from assets/sprites, such as "town/cafe", or null if the file is missing.</summary>
-    public static Texture2D? Find(string name)
-    {
-        var path = $"{Folder}{name}.png";
-        return ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
-    }
+    public static Texture2D? Find(string name) => Files.Find<Texture2D>($"{Folder}{name}.png");
 
     /// <summary>A picture in the scale of the game, with <paramref name="position"/> as the top left corner.</summary>
     public static Sprite2D CreatePicture(Texture2D texture, Vector2 position) => new()

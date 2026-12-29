@@ -37,15 +37,15 @@ public static class TownProjects
     public static IReadOnlyList<TownProject> All { get; } =
     [
         new(Lights, "Lights across the street", "The street is dark after nine, and so are we. Lights, from your house to ours. Put something in the jar!",
-            "They worked all night. There are lights across Main Street, and tonight they go on.", 15_000, 20),
+            "They worked all night. There are lights across Main Street, and tonight they go on.", 15_000, 18),
         new(Fountain, "The fountain on the square", "It has been a flower pot since the pipes froze. We miss the sound. Kevin promises not to bathe in it.",
-            "Water! There is water in the fountain on the market square, for the first time in years.", 35_000, 30),
+            "Water! There is water in the fountain on the market square, for the first time in years.", 35_000, 23),
         new(Mast, "A mast on the roof of the bar", "Eleven metres of steel, one long cable, and somebody who isn't afraid of heights. Ask Ralf what it's for.",
             "There is a mast on the roof of the bar. Ralf wants everybody there tonight.", 45_000, 1),
         new(Boat, "A boat on the lake", "One jetty, one boat, two oars. For everybody, and for nobody in a hurry.",
-            "There is a small red boat on the lake this morning. It belongs to the whole street.", 75_000, 44),
+            "There is a small red boat on the lake this morning. It belongs to the whole street.", 75_000, 35),
         new(Clock, "The town clock", "It fell down before we were born. A new one, and this time somebody who can repair it lives next door.",
-            "The town clock is up. It's three minutes slow, and everybody has already forgiven it.", 180_000, 58)
+            "The town clock is up. It's three minutes slow, and everybody has already forgiven it.", 180_000, 45)
     ];
 
     public static TownProject Get(string id) => All.Single(p => p.Id == id);

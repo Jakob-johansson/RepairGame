@@ -12,7 +12,7 @@ namespace RepairGame.Core.Tests.Town;
 
 public class FixItFastTests
 {
-    private const int Thursday = 11;
+    private const int Thursday = 25; // nothing else happens in town that day
 
     private static Workshop CreateWorkshop(int reputation = 50) =>
         new(new Wallet(10_000), PriceList.Default(), new Reputation(reputation));

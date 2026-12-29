@@ -9,7 +9,7 @@ namespace RepairGame.Core.Story;
 /// </summary>
 public static class RadioStory
 {
-    public const int FromDay = 25;
+    public const int FromDay = 22;
 
     public const string FirstDialogue = "radio_same";
     public const string PlanDialogue = "radio_ralf";

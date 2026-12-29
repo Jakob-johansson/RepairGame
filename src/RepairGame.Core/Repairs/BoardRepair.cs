@@ -8,8 +8,7 @@ namespace RepairGame.Core.Repairs;
 /// <summary>
 /// The soldering station. A broken motherboard has one bad chip, and a new chip costs much less than a new board.
 /// Find the chip, melt its legs loose, lift it off, and solder a new one in its place.
-/// Boards are fragile: a leg that is held too long, a spot that gets too hot, a chip that is torn off or turned the wrong way
-/// all do damage, and after <see cref="Board.MostDamage"/> of those the board is scrap.
+/// Boards are fragile: a leg that is held too long, a spot that gets too hot and a chip that is torn off all do damage, and after <see cref="Board.MostDamage"/> of those the board is scrap.
 /// </summary>
 public class BoardRepair
 {
@@ -21,13 +20,13 @@ public class BoardRepair
     private const float ThickLegFactor = 1.7f;
 
     /// <summary>From when it melts until it burns. A steady hand gets a little longer.</summary>
-    private const float ShortestWindow = 0.45f;
+    private const float ShortestWindow = 0.8f;
     private const float WindowPerRepair = 0.03f;
     private const int MostRepairsThatHelp = 10;
 
     /// <summary>How much warmer the board gets for every second with the iron, and how fast it cools. At 1 it blisters.</summary>
-    public const float HeatPerSecond = 0.26f;
-    private const float CoolingPerSecond = 0.08f;
+    public const float HeatPerSecond = 0.2f;
+    private const float CoolingPerSecond = 0.2f;
     private const float HeatAfterBlister = 0.6f;
 
     /// <summary>From here on it's time to let the board rest.</summary>
@@ -126,6 +125,21 @@ public class BoardRepair
             Board.Get(chip).Heat = Math.Max(0, Board.Get(chip).Heat - seconds * CoolingPerSecond);
     }
 
+    /// <summary>Why the iron does nothing here, or null when there is something to melt.</summary>
+    public string? WhyNotSolder(BoardChip chip, int leg)
+    {
+        var spot = Board.Get(chip);
+        return IsInDrawer ? "This one is done. It lies in the drawer."
+            : Board.IsRuined ? DeadBoard
+            : spot.IsEmpty ? $"There's no chip here. Drag a new {chip} chip from the drawer."
+            : spot is { IsNew: true, IsTurned: true } ? "Wait! The dot isn't by the white mark. Click the chip to turn it."
+            : spot.IsNew && spot.IsSoldered(leg) ? "That leg already sits. It shines."
+
+            // A chip that works can be soldered back, but the bad one only has to come off.
+            : Board.Faulty == chip && !spot.IsSoldered(leg) ? "That leg is loose already."
+            : null;
+    }
+
     /// <summary>
     /// The iron has touched a leg for a while and is lifted. The legs of the old chip come loose, and those of a new one get stuck.
     /// Too short only costs time, but too long burns the board.
@@ -133,14 +147,8 @@ public class BoardRepair
     public RepairResult Solder(BoardChip chip, int leg, float seconds)
     {
         var spot = Board.Get(chip);
-        if (IsInDrawer)
-            return NotPossible("This one is done. It lies in the drawer.");
-        if (Board.IsRuined)
-            return Ruined();
-        if (spot.IsEmpty)
-            return NotPossible($"There's no chip here. Drag a new {chip} chip from the drawer.");
-        if (spot is { IsNew: true } && spot.IsSoldered(leg))
-            return NotPossible("That leg already sits. It shines.");
+        if (WhyNotSolder(chip, leg) is { } reason)
+            return NotPossible(reason);
 
         spot.Heat += seconds * HeatPerSecond;
         if (IsSmoking(leg, seconds))
@@ -161,15 +169,6 @@ public class BoardRepair
                 : "Too short. Hold the iron still until the solder gets shiny.");
 
         spot.SetSoldered(leg, !spot.IsSoldered(leg));
-        if (spot is { IsNew: true, IsFastened: true, IsTurned: true })
-        {
-            Board.FryChip(chip);
-            CheckBoard();
-            if (_job is not null)
-                _job.WastedParts++;
-            return Damage($"Bang! The {chip} chip sat the wrong way around. It's fried.");
-        }
-
         CheckBoard();
 
         if (IsInDrawer)
@@ -200,7 +199,9 @@ public class BoardRepair
         return new RepairResult(RepairOutcome.Damaged, $"{message} The board is dead.");
     }
 
-    private RepairResult Ruined() => NotPossible(_job is null ? "This board is dead. It's in the box with old parts." : "This board is dead. Only a new one can help now.");
+    private RepairResult Ruined() => NotPossible(DeadBoard);
+
+    private string DeadBoard => _job is null ? "This board is dead. It's in the box with old parts." : "This board is dead. Only a new one can help now.";
 
     /// <summary>Tears the chip off, whether its legs are loose or not.</summary>
     public RepairResult Pull(BoardChip chip)
@@ -217,13 +218,13 @@ public class BoardRepair
         return Damage($"Rrrip! The {chip} chip took some copper with it.");
     }
 
-    /// <summary>A new chip that isn't soldered yet can still be turned.</summary>
+    /// <summary>A new chip that isn't soldered yet can still be turned, and one that sits the wrong way always can.</summary>
     public RepairResult Turn(BoardChip chip)
     {
         var spot = Board.Get(chip);
         if (Board.IsRuined)
             return Ruined();
-        if (spot is not { IsNew: true, IsLoose: true })
+        if (!spot.CanTurn)
             return NotPossible("It's soldered. It can't be turned like that.");
 
         spot.Turn();
@@ -246,7 +247,7 @@ public class BoardRepair
         return Done($"The old {chip} chip is off. Now a new one from the drawer.");
     }
 
-    /// <param name="isTurned">True when the dot on the chip is in the wrong corner. Nothing says so until it gets power.</param>
+    /// <param name="isTurned">True when the dot on the chip is in the wrong corner. Then it has to be turned before it's soldered.</param>
     public RepairResult Place(BoardChip chip, BoardChip place, bool isTurned = false)
     {
         if (Board.IsRuined)

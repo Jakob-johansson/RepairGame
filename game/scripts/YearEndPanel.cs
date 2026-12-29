@@ -78,7 +78,7 @@ public partial class YearEndPanel : PanelContainer
 
         Visible = false;
         YearEnd.Finish(Session.Workshop, Session.SeenDialogues);
-        Session.Sounds.Play("purr");
+        Session.Sounds.PlayPurr();
         _onFinished?.Invoke();
     }
 

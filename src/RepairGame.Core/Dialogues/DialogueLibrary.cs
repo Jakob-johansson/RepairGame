@@ -30,6 +30,9 @@ public class DialogueLibrary
         if (All.FirstOrDefault(d => d.Requires is { } id && All.All(o => o.Id != id)) is { } lost)
             throw new ArgumentException($"Dialogue '{lost.Id}' requires '{lost.Requires}', which doesn't exist.", nameof(dialogues));
 
+        if (All.FirstOrDefault(d => d.Until is { } id && All.All(o => o.Id != id)) is { } endless)
+            throw new ArgumentException($"Dialogue '{endless.Id}' is said until '{endless.Until}', which doesn't exist.", nameof(dialogues));
+
         // A story that waits for the weather would hold up everything after it.
         if (All.FirstOrDefault(d => d is { Rain: not null, Repeat: false }) is { } waiting)
             throw new ArgumentException($"Dialogue '{waiting.Id}' depends on the weather, but only small talk can.", nameof(dialogues));
@@ -102,7 +105,8 @@ public class DialogueLibrary
         dialogue.Place is null || dialogue.Place == place;
 
     private static bool IsUnlocked(Dialogue dialogue, IReadOnlySet<string> seenIds) =>
-        dialogue.Requires is null || seenIds.Contains(dialogue.Requires);
+        (dialogue.Requires is null || seenIds.Contains(dialogue.Requires))
+        && (dialogue.Until is null || !seenIds.Contains(dialogue.Until));
 
     /// <summary>A dialogue the game starts by itself, or null if it's missing or already seen.</summary>
     public Dialogue? FindById(string id, IReadOnlySet<string> seenIds) =>
