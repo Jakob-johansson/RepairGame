@@ -21,7 +21,7 @@ public class RepairJobGenerator
     [
         "Agneta", "Mehmet", "Lisa", "Kevin",
         "Oskar", "Fatima", "Hugo", "Ellen", "Goran", "Amina", "Nils", "Maja",
-        "Tariq", "Sonja", "Axel", "Ines", "Bengt", "Linnea", "Otto", "Yasmin"
+        "Tariq", "Sonja", "Elliot", "Ines", "Bengt", "Linnea", "Otto", "Yasmin"
     ];
 
     /// <summary>How many other people come in before somebody can come back.</summary>

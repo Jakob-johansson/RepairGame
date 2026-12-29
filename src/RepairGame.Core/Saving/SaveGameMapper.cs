@@ -94,7 +94,14 @@ public static class SaveGameMapper
         BuiltProjects: workshop.BuiltProjects.ToList(),
         BuiltLastNight: workshop.BuiltLastNight,
         FinishedVisits: workshop.FinishedVisits.ToList(),
-        LastStoryDay: workshop.LastStoryDay);
+        LastStoryDay: workshop.LastStoryDay,
+        TownJobs: workshop.TownJobs
+            .Select(j => new SavedTownJob(
+                j.Request.Id, j.Person, j.DueDay, j.Job.Price, j.IsPickedUp, ToSaved(j.Job.Device), j.Job.WastedParts, j.Job.Accidents))
+            .ToList(),
+        CompletedRequests: workshop.CompletedRequests.ToList(),
+        LastNoteDay: workshop.LastNoteDay,
+        ReadNotes: workshop.ReadNotes.ToList());
 
     public static Workshop RestoreWorkshop(SaveGame save, PriceList priceList)
     {
@@ -243,6 +250,20 @@ public static class SaveGameMapper
         if (save.ActiveOrder is { } active && WeeklyOrders.Find(active.Id) is { } order)
             workshop.ActiveOrder = new ActiveOrder(order, active.DueDay,
                 active.Devices.Select((device, i) => WeeklyOrders.CreateJob(order, i, active.PricePerDevice, FromSaved(device))).ToList());
+
+        foreach (var saved in save.TownJobs ?? [])
+        {
+            if (TownRequests.Find(saved.Id) is not { } request)
+                continue;
+
+            var job = TownRequests.CreateJob(request, saved.Person, FromSaved(saved.Device), saved.Pay);
+            job.WastedParts = saved.WastedParts;
+            job.Accidents = saved.Accidents;
+            workshop.AddTownJob(new TownJob(request, saved.DueDay, job, saved.IsPickedUp));
+        }
+        workshop.RestoreCompletedRequests(save.CompletedRequests ?? []);
+        workshop.LastNoteDay = save.LastNoteDay;
+        workshop.SetReadNotes(save.ReadNotes ?? []);
 
         workshop.RestoreErrands(save.ActiveErrand, save.CompletedErrands ?? []);
 

@@ -84,9 +84,9 @@ public partial class SavedGames : PanelContainer
         {
             row.AddChild(new TextureRect
             {
-                Texture = PlayerPainter.Portrait(game.Player),
+                Texture = Portraits.FaceOf(PlayerPainter.Portrait(game.Player)),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                CustomMinimumSize = new Vector2(70, 70),
+                CustomMinimumSize = new Vector2(60, 60),
                 TextureFilter = TextureFilterEnum.Nearest
             });
             row.AddChild(CreateText(game.Player.Name, $"Day {game.Day}, {Seasons.Of(game.Day).ToString().ToLowerInvariant()}   {game.Balance} kr", Skins.Bright));

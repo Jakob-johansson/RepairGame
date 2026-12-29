@@ -1,4 +1,5 @@
 using RepairGame.Core.Shop;
+using RepairGame.Core.Town;
 
 namespace RepairGame.Core.Days;
 
@@ -41,6 +42,19 @@ public static class TodoList
 
         if (workshop.ActiveErrand is { } errand)
             items.Add(new($"Find a {errand.Model.Name} for {errand.Person}", $"{errand.Reward} kr, no hurry"));
+
+        foreach (var job in workshop.TownJobs)
+        {
+            var (place, device) = (job.WhereIs(today).Describe(), $"{job.Person}'s {job.Model.Name}");
+            var due = Calendar.Describe(job.DueDay, today);
+            items.Add(job switch
+            {
+                { IsReady: true } => new($"Give back {device}", $"{place}. Last day: {due}", job.DueDay <= today),
+                { IsPickedUp: true } => new($"Fix {device}", $"Give it back in town. Last day: {due}", job.DueDay <= today),
+                { IsLost: true } => new($"Look for {device}", $"{job.Request.MeetAt.DescribeSearch()}. Last day: {due}", job.DueDay <= today),
+                _ => new($"Meet {job.Person} about a {job.Model.Name}", $"{place}. Last day: {due}", job.DueDay <= today)
+            });
+        }
 
         foreach (var phone in workshop.OwnPhones.Where(p => !p.Device.IsWorking))
             items.Add(new($"Fix your own {phone.Device.Model.Name}", "No hurry"));

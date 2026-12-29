@@ -227,7 +227,7 @@ The **youth workshop** is the long goal once the shop is finished. It earns noth
 tools (50 000 kr) and open doors (70 000 kr), all at 60 reputation. After that it's open on Wednesday evenings, and gives 2 reputation each time.
 In a simulation somebody who also works evenings has it on day 43, the first day it's for sale, and somebody who never does around day 55.
 
-**Upgrades are offered over time**, on top of what they cost. The builders show what comes within a week, and the paper says when it's out:
+**Upgrades are offered over time**, on top of what they cost. What isn't out yet is only "????" in the builders' list, with the day when it's less than a week away, and the paper says when it's out:
 
 | Day | New at the builders |
 |---|---|
@@ -268,6 +268,17 @@ the customer pays 10% extra. An ordinary mistake costs nothing more than before.
 **Big orders** hang on the notice board from day 8, one a week: several devices of the same model, six days to do them, 15% better paid
 and 4 reputation. Saying no is free, and whoever runs out of time is paid for what is done.
 
+**Small jobs in town** are the reason to go out. They start and end in the street, and those people never come to the shop:
+- Somebody in the street with a phone in their hand, about every other day from day 3. They call out when the player comes close.
+- A new note on the board every other day from day 4. It hangs for two days. Whoever wrote it waits by the lake, in the cafe, in the bar...
+- Lost phones, also from the board. They glitter somewhere in town until the player finds them.
+
+The device goes to the bench at home, and is given back out in town within three days. It pays like the counter plus 60 kr for the walk.
+At most three at a time. When it rains everybody waits in the cafe. A promise that isn't started costs nothing, an unfinished phone costs 1 reputation.
+The board has a red mark over it when there is something the player hasn't read, and the morning paper tells about new notes.
+
+**The clock** goes one minute a second, but only 0.4 at the bench. Real hands are slow, and a few screws shouldn't eat half the morning.
+
 **Furniture** for the flat is bought at the computer upstairs (600 to 12 000 kr). It earns nothing.
 
 **Rent** starts at 500 kr and is paid on Sunday night. If the money isn't there, it becomes a debt with a 100 kr fee,
@@ -304,10 +315,11 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Errands on the notice board: find a phone for Lisa, Mehmet, Kevin or Agneta
 - [x] Sound effects (M turns them off)
 - [x] Portraits, softer light in the rooms and a first polish of the bench art
-- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. The player, and everybody from the side and the back, come from my references in `tools/modern_art/reference/`. The fronts of the townspeople are read from `people-1` and `people-2` in `concept-art/`. `shop`, `cafe` and `lake` there are only inspiration. It is the only look now
+- [x] A second look for the whole game (evening light, purple and warm lamps) based on `concept-art/main-character.png` and `concept-art/world-vision.png`. The people in town come, from the side and the back, from my references in `tools/modern_art/reference/`. The fronts of the townspeople are read from `people-1` and `people-2` in `concept-art/`. `shop`, `cafe` and `lake` there are only inspiration. It is the only look now
 - [x] The cafe (from day 3): Emelie, and a thermos of coffee that makes customers more patient
 - [x] Ralf's bar (from day 5, evenings) with a pub quiz on Fridays
 - [x] The park (from day 2) by the lake, in all four seasons, with a bench by the water, somebody out with a dog, and the cats Golfen and Balder, who each move in after three visits
+- [x] Golfen and Balder live a life of their own: they come up to the player, nap in the wrong places, follow along to the shop and the storage room, and keep busy at night
 - [x] A walk where both legs and arms take turns, in step with how fast people move
 - [x] New tools on the bench, and every phone model looks different, both outside and inside
 - [x] Rain now and then: fewer customers, but more patient ones
@@ -320,6 +332,11 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] The game saves when the player goes to bed, and only then. Leaving in the middle of a day asks first, because that day is lost
 - [x] Room for four games, with name, day and money on the title screen
 - [x] A character creator: name, gender, hair, clothes, hat and height. The mirror in the flat changes the look later
+- [x] A grown-up player, read from `concept-art/main-character-adult.png`, with the hairstyles, beards and hats from `main-character-hair.png` and `main-character-hats.png`. All choices in the character creator work from every side
+- [x] Ready-made players from PixelLab to choose between in the character creator, instead of hair and clothes: two men and two women. A player from an old save gets the figure that is most like their old look
+- [x] Everybody in town drawn again with PixelLab (64x64, eight directions), with a walk from all sides made from PixelLab's own animations
+- [x] New portraits that match the figures
+- [ ] Different expressions in the portraits
 - [x] Soldering: broken motherboards are saved with a new chip at the soldering station
 - [x] Footsteps for wood, stone, grass and snow, and new sounds for doors, money, the brush, boxes, pages and buttons
 - [x] The guides for heat, prying and glue are drawn along the edge of the device, and the brush is thin enough for a port
@@ -344,6 +361,8 @@ and no upgrades can be bought until the landlord has been paid. There is no game
 - [x] Customers with a theory of their own ("I think it's the battery"). They are right about half of the time
 - [x] Customers remember the last visit. After three good ones they are regulars, who wait longer and never haggle
 - [x] Weekly orders on the notice board
+- [x] Small jobs that start and end out in town, lost phones, and a notice board that shows when there is something new
+- [ ] People in the street who can be talked to, and remember what the player has done. Those who got help tell others
 - [x] A diary that writes itself, and a log of the player's own repairs, in the journal
 - [x] About one used phone in ten still has somebody's memories on it. Give it back, or erase it and sell it
 - [x] A shelf in the flat for things that can't be bought
@@ -429,7 +448,7 @@ The first place outside the shop. The street is done, and the café, market hall
 
 - **Selling things:** an accessory shelf with upsell at the counter, and buying broken phones cheaply to refurbish and sell (done)
 - **Online bookings:** (done, as the **Booking page** upgrade) customers book a time in advance; ties into [RepairDesk](https://github.com/Jakob-johansson/RepairDesk) where bookings and inventory are core concepts
-- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`, and people who are only out and about, see `Passersby.cs`)
+- **NPC schedules** and more townspeople (first part done: five people with a weekly routine, see `Townspeople.cs`, and people who are only out and about, see `Passersby.cs`. Everybody can be talked to, see `StreetTalk.cs`)
 - **Dad's story** chapter by chapter (chapter 2 has its first big event, see `docs/story-spoilers.md`)
 - **FixItFast** and the competition chapter (first part done: the shop, the prices and Viggo)
 - **Staff**
@@ -653,6 +672,7 @@ Not everything is locked behind a number of days. Progression mixes story events
 - **One look.** The first, brown look was removed. Two looks meant that everything had to be drawn and tested twice.
 - **Sune gives clues, not facts.** He says what he has noticed, some clues fit more than one fault, and friends get a second clue. He takes any phone back for half the price, so a bad buy hurts but never blocks.
 - **The town is open before and after work.** The clock stands still there, so no customers are missed. Sune is only in on Tuesday, Thursday and Saturday evenings, and his umbrellas are a front.
+- **The town needs the player.** It used to be a pretty backdrop: people without lines, and nothing that needed the player to go out. The jobs there use the same repairs as the shop, because that's what is fun. Whoever stays at home still gets by, but misses them.
 - **Dad is retired, with a secret.** He is alive and has handed over the shop, but there is something he doesn't talk about. A red thread without making the game dark, and dad can visit the shop. First clue: he used to buy phones from Sune every Thursday, and then stopped.
 - **Friendship grows through dialogue choices.** Rude answers only delay the story, they never lock it.
 - **No fixed repair durations.** An earlier plan gave each repair a fixed time (e.g. screen = 40 min) while the player clicked a single button. It was dropped in favour of hands-on procedures.
@@ -694,7 +714,7 @@ Smaller ideas that are not scheduled yet.
 
 The target look is **cozy pixel art**: warm wood tones, soft lighting, plants, clutter that feels lived-in, and a soft UI with rounded shapes.
 
-The concept art is AI-generated and used only as reference and mood board. In-game art starts as simple placeholders and will be replaced with consistent pixel art (base resolution 640×360, characters 32×48, icons 16×16), free CC0 assets, or both.
+The concept art is AI-generated and used as reference and mood board. The townspeople in `tools/modern_art/reference/people/` are made with PixelLab and are in the game as they are, with a walk made in code. In-game art starts as simple placeholders and will be replaced with consistent pixel art (base resolution 640×360, characters 32×48, icons 16×16), free CC0 assets, or both.
 
 ## Credits
 

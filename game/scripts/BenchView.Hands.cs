@@ -98,6 +98,9 @@ public partial class BenchView
         return new Rect2(404 + index * width, 80, width - 5, 50);
     }
 
+    /// <summary>The small yellow note on a place in the drawer. A click on it writes down one more of that part.</summary>
+    private Rect2 NoteRect(int index) => new(DrawerSlot(index).Position + new Vector2(2, 2), new Vector2(22, 20));
+
     // --- Building ---
 
     private void BuildHands()
@@ -200,9 +203,31 @@ public partial class BenchView
                 AddTag(_drawerContent, "noted", slot.Position + new Vector2(slot.Size.X / 2 - 28, 28), "#a8842c");
             else
                 AddText(_drawerContent, "none", slot.Position + new Vector2(slot.Size.X / 2 - 22, 24), "#ff9c84");
+
+            if (!_showsUsed) // used parts can't be ordered
+                AddNote(NoteRect(i), workshop.Notes.GetCount(part));
         }
 
-        AddText(_drawerContent, $"x{workshop.ScrapParts}", new Vector2(OldBoxRect.Position.X + 16, 90));
+        // In the middle, so a big pile has room too. From a thousand there is no room for the x.
+        var pile = AddText(_drawerContent, workshop.ScrapParts < 1000 ? $"x{workshop.ScrapParts}" : $"{workshop.ScrapParts}", new Vector2(OldBoxRect.Position.X, 90));
+        pile.Size = new Vector2(OldBoxRect.Size.X, 0);
+        pile.HorizontalAlignment = HorizontalAlignment.Center;
+    }
+
+    /// <summary>A plus, or how many are written down already.</summary>
+    private void AddNote(Rect2 place, int count)
+    {
+        var (x, y) = (place.Position.X, place.Position.Y);
+        var note = new PixelCanvas();
+        _drawerContent.AddChild(note);
+        note.Rect(x + 2, y + 2, place.Size.X, place.Size.Y, new Color(0, 0, 0, 0.35f))
+            .Rect(x, y, place.Size.X, place.Size.Y, "#e8cf6a")
+            .Rect(x, y, place.Size.X, 4, "#cfae48")
+            .Rect(place.End.X - 4, place.End.Y - 4, 4, 4, "#b8963a");
+        if (count == 0)
+            note.Rect(x + 10, y + 6, 2, 10, "#5a4420").Rect(x + 6, y + 10, 10, 2, "#5a4420");
+        else
+            AddText(_drawerContent, $"{count}", place.Position + new Vector2(count < 10 ? 7 : 3, 0), "#3a2a18");
     }
 
     // --- Tools in the hand ---
@@ -344,6 +369,12 @@ public partial class BenchView
             return;
         }
 
+        if (FindNote(_pointer) is { } noted)
+        {
+            WriteDown(noted);
+            return;
+        }
+
         var type = FindInDrawer(_pointer);
         if (type is not null)
         {
@@ -405,6 +436,14 @@ public partial class BenchView
             Say("The glue is too cold. Warm the edges first ({tool_1}).");
         else if (_selectedTool is null)
             Say(Device.Assembly.IsHeated ? "The glue is soft. Take the pick ({tool_2})." : "It's glued shut. Take the heat gun ({tool_1}).");
+    }
+
+    private void WriteDown(ComponentType type)
+    {
+        var part = PartKey.For(Device.Model, type);
+        NotePart(part);
+        RefreshAll();
+        ShowResult(new RepairResult(RepairOutcome.Done, $"{part.DisplayName} is in your notes now ({Session.Workshop.Notes.GetCount(part)})."));
     }
 
     private void NoteFromDrawer(ComponentType type)
@@ -772,11 +811,15 @@ public partial class BenchView
 
     // --- Where things are ---
 
-    private ComponentType? FindInDrawer(Vector2 point)
+    private ComponentType? FindInDrawer(Vector2 point) => FindPlace(point, DrawerSlot);
+
+    private ComponentType? FindNote(Vector2 point) => _showsUsed ? null : FindPlace(point, NoteRect);
+
+    private ComponentType? FindPlace(Vector2 point, System.Func<int, Rect2> placeOf)
     {
         for (var i = 0; i < Device.Model.Components.Count; i++)
         {
-            if (DrawerSlot(i).HasPoint(point))
+            if (placeOf(i).HasPoint(point))
                 return Device.Model.Components[i];
         }
 
@@ -942,6 +985,9 @@ public partial class BenchView
 
         if (assembly.IsOpen && (assembly.IsGlued || (_selectedTool == Tool.Adhesive && assembly.IsShieldOn)))
             DrawGlue(pulse);
+
+        if (_draggedIcon is null && FindNote(_pointer) is { } note)
+            _hands.DrawRect(NoteRect(Device.Model.Components.ToList().IndexOf(note)).Grow(1), new Color("#fff6c8"), false, 2);
 
         DrawCables(pulse);
         DrawSparks();

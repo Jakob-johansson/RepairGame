@@ -5,15 +5,19 @@ using RepairGame.Core.Player;
 
 /// <summary>
 /// Where the player chooses a name, a gender and a look. Used for a new game, and in front of the mirror in the flat.
-/// Nothing is changed until the player is done.
+/// Nothing is changed until the player is done. The look is one of the ready-made figures, see <see cref="PlayerPainter.Figures"/>.
 /// </summary>
 public partial class CharacterCreator : PanelContainer
 {
     private const int FigureScale = 4;
+    private const int CardFigureScale = 3;
+    private const int PlannedFigures = 4;
     private const float LabelWidth = 108f;
     private const float WordWidth = 124f;
     private const float SecondsPerStep = 0.11f;
     private const float SecondsPerTurn = 2.4f;
+
+    private static readonly Vector2 CardSize = new(136, 232);
 
     private readonly List<Action> _refreshers = new();
     private readonly Random _random = new();
@@ -68,7 +72,7 @@ public partial class CharacterCreator : PanelContainer
     private void Change(PlayerProfile player)
     {
         _player = player;
-        _portrait.Texture = PlayerPainter.Portrait(player);
+        _portrait.Texture = Portraits.FaceOf(PlayerPainter.Portrait(player));
         foreach (var refresh in _refreshers)
             refresh();
     }
@@ -103,7 +107,7 @@ public partial class CharacterCreator : PanelContainer
         var small = new PanelContainer();
         small.AddThemeStyleboxOverride("panel", Skins.CreateInset(4));
         row.AddChild(small);
-        _portrait = CreatePicture(new Vector2(112, 112));
+        _portrait = CreatePicture(new Vector2(120, 120));
         small.AddChild(_portrait);
     }
 
@@ -120,8 +124,7 @@ public partial class CharacterCreator : PanelContainer
 
     private void BuildChoices(Container parent)
     {
-        var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", 6);
+        var rows = CreateRows();
         parent.AddChild(rows);
 
         _name = new LineEdit { MaxLength = PlayerProfile.MaxNameLength, CustomMinimumSize = new Vector2(240, 0), PlaceholderText = PlayerProfile.DefaultName };
@@ -135,6 +138,61 @@ public partial class CharacterCreator : PanelContainer
             FacialHair = value == Gender.Woman ? FacialHair.None : p.FacialHair
         }, value => value == Gender.Neither ? "Neither" : value.ToString());
 
+        if (PlayerPainter.Figures.Count > 0)
+            BuildFigures(rows);
+        else
+            BuildLooks(rows);
+    }
+
+    private static VBoxContainer CreateRows()
+    {
+        var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        rows.AddThemeConstantOverride("separation", 6);
+        return rows;
+    }
+
+    /// <summary>The ready-made figures beside each other. The empty places are for those that aren't drawn yet.</summary>
+    private void BuildFigures(Container rows)
+    {
+        rows.AddChild(Skins.CreateText("Look", Skins.Dim));
+        var row = UiFactory.CreateRow(12);
+        rows.AddChild(row);
+
+        foreach (var number in PlayerPainter.Figures)
+        {
+            var card = new Button { CustomMinimumSize = CardSize, FocusMode = FocusModeEnum.None };
+            card.Pressed += () => Change(_player with { Figure = number });
+            row.AddChild(card);
+
+            var picture = CreatePicture(new Vector2(40, 66) * CardFigureScale);
+            picture.MouseFilter = MouseFilterEnum.Ignore;
+            picture.Texture = CharacterArt.PlayerFrame(new PlayerProfile(Figure: number), 0, Facing.Down);
+            picture.Position = new Vector2((CardSize.X - 40 * CardFigureScale) / 2, CardSize.Y - 66 * CardFigureScale - 12);
+            card.AddChild(picture);
+
+            _refreshers.Add(() =>
+            {
+                var isChosen = _player.FigureOrClosest() == number;
+                foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+                    card.AddThemeStyleboxOverride(state, Skins.CreateBox(isChosen ? "#3f5688" : "#1f2440", 4,
+                        isChosen ? "#fff4dc" : state == "normal" ? "#1a1e33" : "#ffc870", 3));
+            });
+        }
+
+        for (var i = PlayerPainter.Figures.Count; i < PlannedFigures; i++)
+        {
+            var empty = new PanelContainer { CustomMinimumSize = CardSize };
+            empty.AddThemeStyleboxOverride("panel", Skins.CreateBox("#1a1e3380", 4, "#1a1e33", 3));
+            row.AddChild(empty);
+            var text = Skins.CreateText("Coming\nsoon", Skins.Dim);
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            text.VerticalAlignment = VerticalAlignment.Center;
+            empty.AddChild(text);
+        }
+    }
+
+    private void BuildLooks(Container rows)
+    {
         var hair = AddChoice(rows, "Hair", p => p.Hair, (p, value) => p with { Hair = value });
         AddColors(hair, Wardrobe.HairColors, p => p.HairColor, (p, color) => p with { HairColor = color });
         AddColors(AddRow(rows, "Skin"), Wardrobe.SkinColors, p => p.SkinColor, (p, color) => p with { SkinColor = color });
@@ -224,7 +282,8 @@ public partial class CharacterCreator : PanelContainer
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 12);
         parent.AddChild(row);
-        row.AddChild(UiFactory.CreateMenuButton("Surprise me", () => Change(Wardrobe.Surprise(_player, _random)), 170));
+        if (PlayerPainter.Figures.Count == 0)
+            row.AddChild(UiFactory.CreateMenuButton("Surprise me", () => Change(Wardrobe.Surprise(_player, _random)), 170));
         _doneButton = UiFactory.CreateMenuButton("", Finish, 220);
         row.AddChild(_doneButton);
     }

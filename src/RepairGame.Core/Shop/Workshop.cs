@@ -52,6 +52,7 @@ public partial class Workshop
     public CustomerBook Customers { get; } = new();
     public Diary Diary { get; } = new();
 
+    internal PriceList Prices => _priceList;
     public double PriceMultiplier => Reputation.PriceMultiplier * Upgrades.PriceMultiplier;
     public double ArrivalGapMultiplier => Reputation.ArrivalGapMultiplier * Upgrades.ArrivalGapMultiplier;
 
@@ -106,6 +107,10 @@ public partial class Workshop
 
     /// <summary>Some things are only offered when the shop has been open for a while.</summary>
     public bool IsUpgradeOut(Upgrade upgrade) => Today == 0 || Today >= upgrade.FirstDay;
+
+    /// <summary>The player has it, or has been told about it. The rest is only "????" in the list.</summary>
+    public bool IsUpgradeKnown(Upgrade upgrade) =>
+        Upgrades.Has(upgrade.Type) || IsUpgradeOut(upgrade) && (upgrade.Requires is not { } first || Upgrades.Has(first));
 
     public bool CanBuy(UpgradeType type)
     {

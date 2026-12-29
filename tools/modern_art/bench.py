@@ -132,6 +132,7 @@ def frame(c, x, y, w, h, radius, body, floor, wells):
 
 
 def shield(c, x, y, w, h, metal, sticker):
+    """The screws in its corners are drawn by the game."""
     c.b(x, y, w, h, metal)
     for yy in range(y + 2, y + h - 2):
         for xx in range(x + 2, x + w - 2):
@@ -146,8 +147,6 @@ def shield(c, x, y, w, h, metal, sticker):
     c.r(x + 5, y + h - 9, w - 10, 1, b).r(x + w - 6, y + 8, 1, h - 16, b)
     m, n = x + w // 2, y + h // 2
     c.b(m - 8, n - 6, 16, 12, sticker).r(m - 1, n - 4, 2, 5, LINE).r(m - 1, n + 2, 2, 2, LINE)
-    for sx, sy in ((x + 1, y + 1), (x + w - 5, y + 1), (x + 1, y + h - 5), (x + w - 5, y + h - 5)):
-        c.r(sx, sy, 4, 4, LINE).r(sx + 1, sy + 1, 2, 2, "#d8d4ec").dot(sx + 1, sy + 1, "#6d688c")
     return c
 
 

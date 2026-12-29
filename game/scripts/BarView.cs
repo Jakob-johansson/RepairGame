@@ -19,9 +19,10 @@ public partial class BarView : TableRoomView
         : RadioStory.CanListen(Session.DayNumber, Session.SeenDialogues) ? "That song again. Haven't you heard it somewhere else today?"
         : "Neon, low voices and an old radio.";
     protected override TownPlace Place => TownPlace.Bar;
+    protected override MeetingPlace Meeting => MeetingPlace.Bar;
     protected override string? Guest => Bar.Guest(Session.Day);
     protected override string GuestActivity => "listening to the radio";
-    protected override IEnumerable<string> Others => Passersby.InBar(Session.DayNumber);
+    protected override IEnumerable<string> Others => Passersby.InBar(Session.DayNumber, Session.Day.BusyInTown());
     protected override string Host => Bar.OwnerName;
     protected override float HostX => 584f;
     protected override string CounterPicture => "rooms/bar_counter";

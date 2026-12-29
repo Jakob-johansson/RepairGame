@@ -3,6 +3,7 @@ using RepairGame.Core.Days;
 using RepairGame.Core.Devices;
 using RepairGame.Core.Economy;
 using RepairGame.Core.Jobs;
+using RepairGame.Core.Player;
 using RepairGame.Core.Saving;
 using RepairGame.Core.Shop;
 using RepairGame.Core.Stock;
@@ -61,6 +62,19 @@ public class SaveGameTests
         workshop.Relationships.ChangeFriendship("Grandma Inga", 4);
 
         Assert.Equal(4, SaveAndLoad(workshop).Relationships.GetFriendship("Grandma Inga"));
+    }
+
+    [Fact]
+    public void SomebodyWithANewName_IsStillTheSamePerson()
+    {
+        var workshop = CreateWorkshop();
+        workshop.Relationships.ChangeFriendship("Axel", 4);
+        workshop.Player = new PlayerProfile("Axel");
+
+        var loaded = SaveAndLoad(workshop);
+
+        Assert.Equal(4, loaded.Relationships.GetFriendship("Elliot"));
+        Assert.Equal("Axel", loaded.Player.Name);
     }
 
     [Fact]

@@ -190,29 +190,6 @@ public partial class BenchView
 
     private static readonly string[] ScrewHead =
     [
-        "  ooooo  ",
-        " ohhhhmo ",
-        "ohhmmmmmo",
-        "ohmmmmmmo",
-        "ohmmmmmmo",
-        "ommmmmmso",
-        "ommmmmsso",
-        " ommmsso ",
-        "  ooooo  "
-    ];
-
-    private static readonly string[] ScrewHole =
-    [
-        " ooo ",
-        "oooos",
-        "oooos",
-        "oooos",
-        " sss "
-    ];
-
-    // A laptop has room for small ones only.
-    private static readonly string[] SmallScrewHead =
-    [
         " ooo ",
         "ohhmo",
         "ohmmo",
@@ -220,7 +197,7 @@ public partial class BenchView
         " ooo "
     ];
 
-    private static readonly string[] SmallScrewHole =
+    private static readonly string[] ScrewHole =
     [
         "ooo",
         "ooo",
@@ -229,10 +206,10 @@ public partial class BenchView
 
     private void DrawScrew(Vector2 at, float turned, float glow)
     {
-        var (head, hole, slot, reach) = IsScrewed ? (SmallScrewHead, SmallScrewHole, 1, 8) : (ScrewHead, ScrewHole, 2, 11);
+        const int reach = 8;
         if (turned >= 1)
         {
-            DrawPixels(at, hole, pixel => pixel == 'o' ? new Color("#120e1c") : new Color("#8e8aa8"));
+            DrawPixels(at, ScrewHole, pixel => pixel == 'o' ? new Color("#120e1c") : new Color("#8e8aa8"));
             return;
         }
 
@@ -247,8 +224,8 @@ public partial class BenchView
 
         // It lifts a little on its way out.
         var lift = new Vector2(0, -Mathf.Round(turned * 3) * Dot / 2);
-        DrawPixels(at + new Vector2(2, 2) - lift, head, _ => GuideShadow, 0.35f);
-        DrawPixels(at + lift, head, pixel => pixel switch
+        DrawPixels(at + new Vector2(2, 2) - lift, ScrewHead, _ => GuideShadow, 0.35f);
+        DrawPixels(at + lift, ScrewHead, pixel => pixel switch
         {
             'o' => new Color("#2a2438"),
             'h' => new Color("#f0eefc"),
@@ -257,7 +234,7 @@ public partial class BenchView
         });
 
         var direction = Vector2.FromAngle(0.6f - turned * Mathf.Tau * (IsWatch ? 1 : 2));
-        for (var i = -slot; i <= slot; i++)
+        for (var i = -1; i <= 1; i++)
             DrawDot(at + lift + direction * i * Dot, new Color("#2a2438"));
     }
 

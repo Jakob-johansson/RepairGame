@@ -81,6 +81,31 @@ public abstract partial class PlaceView : RoomView
         return player;
     }
 
+    // --- People who need the player ---
+
+    private TownJobPanel? _jobPanel;
+
+    /// <summary>Somebody who waits for the player here, on a chair or on their feet. Call it from BuildPlace.</summary>
+    protected TownJobPerson AddJobPerson(TownJob job, Vector2 position, bool isSitting, bool facesLeft)
+    {
+        var person = new TownJobPerson(job, new CharacterSprite(job.Person, turns: false)
+        {
+            Scale = new Vector2(facesLeft ? -1 : 1, 1),
+            IsSitting = isSitting,
+            LooksAround = !isSitting
+        })
+        { Position = position };
+        AddChild(person);
+        return person;
+    }
+
+    /// <summary>Call it from BuildInteractions.</summary>
+    protected void AddJobTalk(TownJobPerson person)
+    {
+        _jobPanel ??= AddPanel(new TownJobPanel());
+        AddInteraction(person.PersonName, person.Position.X, () => _jobPanel.TalkTo(person));
+    }
+
     protected static void GoToTown(string arrivalPoint)
     {
         Session.Message = "";
@@ -103,6 +128,10 @@ public abstract partial class PlaceView : RoomView
         if (Session.FindTownDialogue(person, Place) is { } dialogue)
             Open(dialogue);
         else
-            Session.Say(silentMessage);
+            SmallTalk(person, silentMessage);
     }
+
+    /// <summary>A few words from somebody who has no story to tell today, and then the message.</summary>
+    protected static void SmallTalk(string person, string silentMessage) =>
+        Session.Say(Session.Day.ChatWith(person) is { } words ? $"{person}: \"{words}\"" : silentMessage);
 }

@@ -13,6 +13,7 @@ public sealed record WayPoint(float X, float Y, float Seconds = 0, Facing LooksA
 /// </summary>
 public partial class Passerby : Node2D
 {
+    public const float SecondsToTalk = 5f;
     private const float PersonalSpace = 58f;
 
     private readonly string _name;
@@ -25,6 +26,7 @@ public partial class Passerby : Node2D
     private int _next;
     private int _step = 1;
     private float _wait;
+    private float _listening;
 
     // Godot needs a constructor without parameters.
     public Passerby() : this("stranger", [new WayPoint(0, 0), new WayPoint(1, 0)], () => Vector2.Inf, 0) { }
@@ -51,8 +53,22 @@ public partial class Passerby : Node2D
             (_step, _next) = (-1, _next - 1);
     }
 
+    /// <summary>Stops where they are and looks at whoever is talking to them, long enough to say something.</summary>
+    public void Listen(Func<Vector2> findSpeaker)
+    {
+        _listening = SecondsToTalk;
+        _sprite.Animate(Vector2.Zero);
+        _sprite.LookTowards(findSpeaker() - Position);
+    }
+
     public override void _Process(double delta)
     {
+        if (_listening > 0)
+        {
+            _listening -= (float)delta;
+            return;
+        }
+
         if (_wait > 0)
         {
             _wait -= (float)delta;

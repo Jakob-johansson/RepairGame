@@ -45,17 +45,19 @@ public static class CustomerWishes
     public static CustomerWish SymptomOf(Device device)
     {
         var part = device.Components.FirstOrDefault(c => c.HasFault);
-        return part?.Type switch
-        {
-            _ when part?.Need == FaultType.Leaking => CustomerWish.Water,
-            ComponentType.Screen => CustomerWish.Screen,
-            ComponentType.ChargingPort => CustomerWish.Charging,
-            ComponentType.Camera => CustomerWish.Camera,
-            ComponentType.Keyboard => CustomerWish.Keyboard,
-            ComponentType.Fan => CustomerWish.Heat,
-            ComponentType.Stick or ComponentType.CartridgeSlot or ComponentType.DiscDrive => CustomerWish.Game,
-            ComponentType.Crown or ComponentType.Sensor => CustomerWish.Pulse,
-            _ => CustomerWish.NoPower
-        };
+        return Of(part?.Type, part?.Need ?? FaultType.Broken);
     }
+
+    public static CustomerWish Of(ComponentType? part, FaultType fault = FaultType.Broken) => part switch
+    {
+        _ when fault == FaultType.Leaking => CustomerWish.Water,
+        ComponentType.Screen => CustomerWish.Screen,
+        ComponentType.ChargingPort => CustomerWish.Charging,
+        ComponentType.Camera => CustomerWish.Camera,
+        ComponentType.Keyboard => CustomerWish.Keyboard,
+        ComponentType.Fan => CustomerWish.Heat,
+        ComponentType.Stick or ComponentType.CartridgeSlot or ComponentType.DiscDrive => CustomerWish.Game,
+        ComponentType.Crown or ComponentType.Sensor => CustomerWish.Pulse,
+        _ => CustomerWish.NoPower
+    };
 }

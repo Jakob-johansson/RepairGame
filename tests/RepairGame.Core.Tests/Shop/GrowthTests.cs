@@ -67,6 +67,24 @@ public class GrowthTests
     }
 
     [Fact]
+    public void Upgrades_AreUnknownUntilTheyCanBeBuilt()
+    {
+        var workshop = CreateWorkshop();
+        bool Knows(UpgradeType type) => workshop.IsUpgradeKnown(UpgradeCatalog.Get(type));
+
+        workshop.Today = 1;
+        Assert.True(Knows(UpgradeType.WaitingChairs));
+        Assert.False(Knows(UpgradeType.Renovation));
+
+        workshop.Today = UpgradeCatalog.Get(UpgradeType.Expansion).FirstDay;
+        Assert.True(Knows(UpgradeType.Renovation));
+        Assert.False(Knows(UpgradeType.Expansion)); // the renovation comes first
+
+        workshop.BuyUpgrade(UpgradeType.Renovation);
+        Assert.True(Knows(UpgradeType.Expansion));
+    }
+
+    [Fact]
     public void BiggerDevices_NeedAnUpgradeAndComeWithStarterParts()
     {
         var workshop = CreateWorkshop();

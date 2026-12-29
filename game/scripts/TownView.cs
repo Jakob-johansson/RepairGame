@@ -27,7 +27,15 @@ public partial class TownView : StreetView
     // FixItFast had the bus stop moved across the street. It was in the way of their sign.
     private static Vector2 BusStop => HasFixItFast ? new Vector2(1430, 664) : new Vector2(1610, 456);
 
+    private static readonly Vector2 Board = new(528, 462);
+
+    // In front of the houses, but out of the way of everybody who walks by.
+    private static readonly Vector2[] WaitingPlaces = [new(1130, 474), new(1010, 474), new(950, 474)];
+    private static readonly Vector2[] LostPlaces = [new(1330, 692), new(1120, 696), new(1540, 470)];
+    private static readonly Vector2 CallerPlace = new(748, 474);
+
     private NoticePanel _noticePanel = null!;
+    private StreetBoard _board = null!;
 
     // The last evening of the year there are no cars. The tree stands in the middle of the road, with everybody around it.
     private static readonly Vector2 YearTree = new(900, 570);
@@ -42,6 +50,8 @@ public partial class TownView : StreetView
     private static readonly Vector2 Clock = new(330, 672);
 
     private YearEndPanel _yearEndPanel = null!;
+
+    private const string OutAtTheTree = "Dark and locked. Everybody is out by the tree tonight.";
 
     private static bool IsLastEvening => YearEnd.IsLastEvening(Session.Day);
 
@@ -75,6 +85,7 @@ public partial class TownView : StreetView
 
     protected override void BuildStreet()
     {
+        _ = Session.Day.StreetOffer; // whoever it is, they aren't out for a walk as well
         AddStreetPicture($"main_street_{Session.Workshop.Upgrades.ShopStage}");
 
         if (Session.Workshop.Look.HasOwnName)
@@ -107,7 +118,11 @@ public partial class TownView : StreetView
         _noticePanel = AddPanel(new NoticePanel { Position = new Vector2(16, 78) });
 
         AddSpot("Your shop", ShopDoor, () => GoTo(GameSession.ShopScene, GameSession.FromTown));
-        AddSpot("Notice board", new Vector2(475, 428), () => _noticePanel.Open(Session.DayNumber));
+        AddSpot("Notice board", Board + new Vector2(0, 14), () =>
+        {
+            _noticePanel.Open(Session.DayNumber);
+            _board.Refresh();
+        });
         AddSpot("Sune's Umbrellas", AlleyDoor, EnterSuneShop);
 
         if (TownProjects.IsBuilt(Session.Workshop, TownProjects.Lights))
@@ -126,15 +141,17 @@ public partial class TownView : StreetView
         }
         else
         {
-            AddTownsperson(TownPlace.NoticeBoard, new Vector2(545, 440));
+            AddTownsperson(TownPlace.NoticeBoard, new Vector2(626, 448));
             AddTownsperson(TownPlace.BusStop, BusStop + new Vector2(-50, 10));
+            AddTownJobs(MeetingPlace.Mailbox, WaitingPlaces, LostPlaces);
+            AddStreetOffer(CallerPlace);
         }
 
         // The street opens up one place at a time.
         AddPlace("Cafe", CafeDoor, Cafe.IsOpen(Session.Day), GameSession.CafeScene,
-            $"\"Opening on {Calendar.WeekdayOf(Cafe.OpensOnDay)}!\" Somebody inside is arguing with an oven.");
+            IsLastEvening ? OutAtTheTree : $"\"Opening on {Calendar.WeekdayOf(Cafe.OpensOnDay)}!\" Somebody inside is arguing with an oven.");
         AddPlace("Bar", BarDoor, Bar.IsOpen(Session.Day), GameSession.BarScene,
-            Session.DayNumber < Bar.OpensOnDay
+            IsLastEvening ? OutAtTheTree : Session.DayNumber < Bar.OpensOnDay
                 ? $"\"Back on {Calendar.WeekdayOf(Bar.OpensOnDay)}. Gone fishing.\" Somewhere inside, a radio is still on."
                 : "The bar opens in the evening. Somewhere inside, a radio is still on.");
         AddPlace("Park gate", ParkGate, Park.IsOpen(Session.Day), GameSession.ParkScene,
@@ -265,6 +282,11 @@ public partial class TownView : StreetView
         foreach (var x in new[] { 110, 700, 1100, 1490 })
             AddLamp(x, 462);
 
+        _board = new StreetBoard { Position = Board };
+        Sorted.AddChild(_board);
+        Block(Board.X - 56, Board.Y - 12, Board.X + 56, Board.Y);
+        AddGlow(Board + new Vector2(0, -92), 1.3f);
+
         Sorted.AddChild(TownArt.Create("bus_stop", BusStop));
         Block(BusStop.X - 96, BusStop.Y - 26, BusStop.X + 96, BusStop.Y);
 
@@ -295,7 +317,7 @@ public partial class TownView : StreetView
     // Two along the houses, two on the other side of the road, and one between the park and the cafe.
     private void AddLife()
     {
-        AddPassersby(new Vector2(1130, 672),
+        AddPassersby(Passersby.OnMainStreet(Session.DayNumber, IsEvening, Session.Day.BusyInTown()), new Vector2(1130, 672),
             [new(-50, 430), new(330, 430, 4, Facing.Up), new(980, 430, 3, Facing.Up), new(1850, 430)],
             [new(1850, 630), new(600, 630), new(-50, 630)],
             [new(1250, 760), new(1250, 690), new(1255, 500), new(1000, 448), new(CafeDoor.X, 414)],

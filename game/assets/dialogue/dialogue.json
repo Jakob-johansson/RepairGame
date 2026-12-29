@@ -1710,8 +1710,8 @@
     "Customer": "Yasmin",
     "When": "Youth",
     "Lines": [
-      { "Speaker": "Yasmin", "Text": "Is this the place? The sign says 'bring something broken'. I brought Axel." },
-      { "Speaker": "Axel", "Text": "Ha ha. I brought a toaster. Is that OK? It isn't a phone." },
+      { "Speaker": "Yasmin", "Text": "Is this the place? The sign says 'bring something broken'. I brought Elliot." },
+      { "Speaker": "Elliot", "Text": "Ha ha. I brought a toaster. Is that OK? It isn't a phone." },
       { "Speaker": "Linnea", "Text": "I only came for the tea. What does this screw do?", "Choices": [
         { "Text": "Turn it and find out.", "Reply": "...It came out! Is that good? It feels good.", "Friendship": 2 },
         { "Text": "It holds everything together. Like tea.", "Reply": "OK. I like it here.", "Friendship": 2 },
@@ -1725,7 +1725,7 @@
     "Customer": "Yasmin",
     "When": "Youth",
     "Lines": [
-      { "Speaker": "Axel", "Text": "The toaster works! It also does something new. We don't toast near curtains any more." },
+      { "Speaker": "Elliot", "Text": "The toaster works! It also does something new. We don't toast near curtains any more." },
       { "Speaker": "Yasmin", "Text": "Can I ask something? What do you do when you've tried everything, and it still doesn't start?", "Choices": [
         { "Text": "I put it down, and look again tomorrow.", "Reply": "That's allowed?", "Friendship": 2 },
         { "Text": "I ask somebody.", "Reply": "You? Who do you ask?", "Friendship": 2 },
@@ -1753,8 +1753,8 @@
     "Customer": "Yasmin",
     "When": "Youth",
     "Lines": [
-      { "Speaker": "Axel", "Text": "I broke one today. It was fine before I opened it." },
-      { "Speaker": "Axel", "Text": "I heard it crack. I put it back and said nothing. And then I said something anyway.", "Choices": [
+      { "Speaker": "Elliot", "Text": "I broke one today. It was fine before I opened it." },
+      { "Speaker": "Elliot", "Text": "I heard it crack. I put it back and said nothing. And then I said something anyway.", "Choices": [
         { "Text": "I've done that too. More than once.", "Reply": "You have? What did you do?", "Friendship": 2 },
         { "Text": "Saying it is the hard part. You did that.", "Reply": "It didn't feel hard. It felt awful.", "Friendship": 2 },
         { "Text": "Then you know what it sounds like now.", "Reply": "Yes. I'm never going to forget it.", "Friendship": 1 }
@@ -1780,11 +1780,11 @@
     "Customer": "Yasmin",
     "When": "Youth",
     "Lines": [
-      { "Speaker": "Axel", "Text": "We made you something. It's a lamp. It's made of eleven phones, and nothing you need." },
+      { "Speaker": "Elliot", "Text": "We made you something. It's a lamp. It's made of eleven phones, and nothing you need." },
       { "Speaker": "Linnea", "Text": "The switch is mine. It's the screw from the first evening." },
       { "Speaker": "Yasmin", "Text": "You said once that you look again tomorrow. So we'll come again next week. All right?", "Choices": [
         { "Text": "All right.", "Reply": "Good. Somebody left the kettle on, by the way.", "Friendship": 2 },
-        { "Text": "You have the key.", "Reply": "Axel has the key. We should talk about that.", "Friendship": 2 }
+        { "Text": "You have the key.", "Reply": "Elliot has the key. We should talk about that.", "Friendship": 2 }
       ] }
     ]
   },
@@ -1794,7 +1794,7 @@
     "Customer": "Yasmin",
     "When": "Youth",
     "Lines": [
-      { "Speaker": "Axel", "Text": "The kettle is fixed. The kettle wasn't broken. It's faster now." }
+      { "Speaker": "Elliot", "Text": "The kettle is fixed. The kettle wasn't broken. It's faster now." }
     ]
   },
   {
@@ -2744,16 +2744,16 @@
   },
   {
     "Id": "door_school",
-    "Customer": "Axel",
+    "Customer": "Elliot",
     "When": "Moment",
     "Lines": [
-      { "Speaker": "Axel", "Text": "We have to interview somebody with a job. You were closest." },
-      { "Speaker": "Axel", "Text": "Question one: do you have a job?",
+      { "Speaker": "Elliot", "Text": "We have to interview somebody with a job. You were closest." },
+      { "Speaker": "Elliot", "Text": "Question one: do you have a job?",
         "Choices": [
           { "Text": "Yes.", "Reply": "Good. That was the hard one. I wrote down 'yes'.", "Friendship": 2 },
           { "Text": "I mostly fix other people's mistakes.", "Reply": "'...other people's... mistakes'. How do you spell 'people's'?", "Friendship": 2 }
         ] },
-      { "Speaker": "Axel", "Text": "Question two: is it fun? No, wait. The bus is here. I'll write that it looked fun." }
+      { "Speaker": "Elliot", "Text": "Question two: is it fun? No, wait. The bus is here. I'll write that it looked fun." }
     ]
   },
   {

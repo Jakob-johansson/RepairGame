@@ -222,6 +222,7 @@ public partial class PhonePanel : CanvasLayer
         {
             var plans = workshop.RepairShelf.Where(d => d.PickupDay == day).Select(d => $"{d.Job.CustomerName} picks up at {GameTime.Format(d.PickupMinute)}")
                 .Concat(workshop.Bookings.AcceptedOn(day).Select(b => $"{b.Job.CustomerName} comes in at {GameTime.Format(b.Minute)}"))
+                .Concat(workshop.TownJobs.Where(j => j.DueDay == day).Select(j => $"Last day for {j.Person}'s {j.Model.Name}"))
                 .ToList();
             var isOff = workshop.DaysOff.Contains(day);
             if (isOff)

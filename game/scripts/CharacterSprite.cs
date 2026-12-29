@@ -7,7 +7,7 @@ using Godot;
 public partial class CharacterSprite : Node2D
 {
     /// <summary>How far a person gets in two steps. The feet follow the ground, however fast somebody walks.</summary>
-    private const float CycleLength = 84f;
+    private const float CycleLength = 80f;
 
     // The legs start side by side, which looks better than a big step from standing still.
     private const float FirstStep = 0.25f;

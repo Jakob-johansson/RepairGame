@@ -253,9 +253,6 @@ def repair_shop(c, stage):
         c.b(223, 147, 32, 11, "#2a1c38").text(227, 149, "OPEN", "#ff6a80", 1, True)
         c.light(239, 153, 30, "#ff6a80", 0.5)
         c.line([(64, 104), (64, 96), (80, 96)], LINE, 2)
-    c.b(222, 166, 32, 26, WOOD).r(224, 168, 28, 22, "#b08a6c")            # the notice board
-    c.r(226, 169, 8, 9, "#e8dcd8").r(236, 171, 7, 8, "#d0dcf0").r(245, 169, 6, 10, "#e8dcd8").r(228, 181, 9, 7, "#f0d090").r(240, 181, 8, 8, "#e8b0b8")
-    c.r(225, 192, 3, 8, LINE).r(248, 192, 3, 8, LINE)
 
 
 def shop_window(c, stage):
@@ -465,6 +462,22 @@ def things():
     def mailbox(c):
         c.r(7, 18, 4, 18, LINE).b(0, 1, 18, 21, "#d0a04c").r(3, 6, 12, 2, "#5a3f38").b(4, 11, 10, 6, "#3c5488")
 
+    def notice_board(c):                                               # the notes that matter are drawn on top by the game
+        c.oval(30, 64, 28, 3, (32, 26, 48))
+        for x in (4, 52):
+            c.b(x, 8, 5, 57, "#5e4448").r(x + 1, 12, 1, 52, "#8a6a5c")
+        c.b(1, 12, 58, 42, WOOD).r(2, 13, 56, 1, "#c08a5c").r(4, 16, 52, 35, "#8a5e40").r(5, 17, 51, 34, "#b98a58")
+        for i in range(46):                                            # cork
+            c.r(6 + i * 17 % 48, 18 + i * 11 % 32, 1, 1, ("#a87848", "#cda06c")[i % 2])
+        for x, y, w, h, tone in ((41, 19, 12, 12, "#d8d0cc"), (30, 35, 12, 13, "#c8d0e0"), (44, 34, 10, 11, "#e0c4c4"), (6, 36, 9, 11, "#d4dcc8")):
+            c.r(x + 1, y + 1, w, h, "#7a5238").r(x, y, w, h, tone).r(x + w // 2, y - 1, 2, 2, "#5a7ca0")
+            for line in range(3, h - 2, 3):
+                c.r(x + 2, y + line, w - 4 - line % 2 * 2, 1, "#8a8090")
+        for y in range(6):                                             # a small roof against the rain
+            c.r(5 - y, 3 + y, 50 + y * 2, 1, "#4a6a98" if y % 3 else "#6a8ab8")
+        c.r(5, 2, 50, 1, LINE).r(0, 9, 60, 2, LINE).r(1, 9, 58, 1, "#34486c")
+        c.b(25, 10, 10, 4, "#34344e").r(27, 13, 6, 1, "#ffe8a0")
+
     def crates(c):
         for x, y, w, h in ((0, 13, 18, 17), (17, 16, 14, 14), (4, 0, 14, 14)):
             c.b(x, y, w, h, "#a87850").r(x + w // 2 - 2, y + 1, 4, h - 2, "#c89868")
@@ -581,7 +594,7 @@ def things():
     make("christmas_stall", 84, 77, christmas_stall)
     make("christmas_tree", 80, 129, christmas_tree)
     make("bus_stop", 96, 65, bus_stop)
-    make("lamp", 40, 90, lamp), make("bench", 62, 34, bench), make("bin", 18, 25, bin_), make("mailbox", 18, 37, mailbox)
+    make("lamp", 40, 90, lamp), make("bench", 62, 34, bench), make("bin", 18, 25, bin_), make("mailbox", 18, 37, mailbox), make("notice_board", 60, 68, notice_board)
     make("crates", 32, 31, crates), make("road_block", 22, 106, road_block)
     make("your_stall", 84, 77, stall("#3c5488")), make("empty_stall", 84, 77, stall("#7a7488")), make("flea_table", 66, 43, flea_table)
 

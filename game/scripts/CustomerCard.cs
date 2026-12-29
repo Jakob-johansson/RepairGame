@@ -5,7 +5,7 @@ using RepairGame.Core.Devices;
 public partial class CustomerCard : VBoxContainer
 {
     private static readonly Vector2 BigPortrait = new(120, 120);
-    private static readonly Vector2 SmallPortrait = new(44, 44);
+    private static readonly Vector2 SmallPortrait = new(40, 40);
 
     private readonly TextureRect _portrait;
     private readonly Label _name;

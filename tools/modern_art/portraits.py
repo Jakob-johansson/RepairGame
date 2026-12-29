@@ -1,8 +1,8 @@
-"""The portraits that aren't in the concept pictures (townsfolk.py makes the others): the wall behind the player, and the cake tin."""
+"""The portrait of the cake tin. The people are in townsfolk.py."""
 from canvas import OUT, Canvas, color, mix, shade
 
 
-def backdrop(base, w=56, h=56):
+def backdrop(base, w, h):
     c = Canvas(w, h)
     for y in range(h):
         for x in range(w):
@@ -29,5 +29,4 @@ def save(c, name):
 
 
 if __name__ == "__main__":
-    save(backdrop("#5a5878"), "backdrop")                   # the game puts the player in front of it
     save(cake_tin(), "cake_tin")

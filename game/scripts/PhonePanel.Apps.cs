@@ -208,6 +208,9 @@ public partial class PhonePanel
         var isEvening = !TownHours.IsMorning(day);
         list.AddChild(Skins.CreateText(TownHours.CanGoOut(day) ? "Right now" : "This evening, when you have closed", Skins.Dim));
 
+        foreach (var job in Session.Workshop.TownJobs)
+            AddCard(list, job.WhereIs(Session.DayNumber).Describe(), job.Person, isUrgent: job.IsReady);
+
         // Only people the player has talked to. The app doesn't introduce anybody.
         var people = Townspeople.Names.Where(p => Session.Dialogues.HasMet(p, Session.SeenDialogues)).ToList();
         foreach (var place in people.Select(p => (Name: p, Place: Townspeople.WhereIs(p, Session.DayNumber, isEvening))).OrderBy(p => p.Place == TownPlace.Home))
@@ -262,7 +265,7 @@ public partial class PhonePanel
             else
                 canvas.Ellipse(60, 70, 60, 16, new Color("#74acd4")).Blob(280, 40, 44, 34, "#4c8250");
             if (isKnown)
-                view.AddChild(ParkView.CreateCat(cat, isHome && Session.Day.CurrentTime / 90 % 2 == 0 ? "sleeping" : "sitting", new Vector2(150, 98)));
+                view.AddChild(new CatSprite(cat) { Position = new Vector2(150, 98) });
             canvas = new PixelCanvas();
             view.AddChild(canvas);
             canvas.Rect(8, 8, 8, 8, "#d8483e");
@@ -274,15 +277,9 @@ public partial class PhonePanel
         }
     }
 
-    private static string DescribeCat(Cat cat)
-    {
-        string[] thoughts = cat.HasMovedIn
-            ? ["Asleep on your pillow. The other pillow is not good enough.", "Looking straight into the camera. How long has this been going on?",
-                "Hunting a cable. The cable is winning.", "Sitting in a box from Sparely. The part is on the floor."]
-            : ["Counting ducks.", "Washing one paw, very slowly.", "Looking at something that isn't there.", "Waiting for somebody. Maybe you."];
-        return cat.Visits == 0 ? "Grass, water and a duck. Something just moved behind the tree."
-            : thoughts[(Session.DayNumber * 3 + Session.Day.CurrentTime / 90 + cat.Name.Length) % thoughts.Length];
-    }
+    private static string DescribeCat(Cat cat) => cat.Visits == 0
+        ? "Grass, water and a duck. Something just moved behind the tree."
+        : CatLife.Describe(cat, Session.Workshop, Session.Day);
 
     // --- Building blocks ---
 

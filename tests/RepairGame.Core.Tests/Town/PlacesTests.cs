@@ -219,6 +219,78 @@ public class PlacesTests
         Assert.Equal(0, workshop.Golfen.Visits);
     }
 
+    private static Workshop CreateShopWithCats()
+    {
+        var workshop = CreateWorkshop();
+        for (var day = 4; day < 4 + Cat.VisitsBeforeMovingIn; day++)
+        {
+            workshop.Golfen.Pet(day);
+            workshop.Balder.Pet(day);
+        }
+
+        return workshop;
+    }
+
+    [Fact]
+    public void Cats_AreInTheParkUntilTheyMoveIn()
+    {
+        var workshop = CreateWorkshop();
+
+        Assert.Equal(CatPlace.Park, CatLife.PlaceOf(workshop.Golfen, workshop, CreateDay(6, workshop)));
+    }
+
+    [Fact]
+    public void Cats_AreAtHomeWhileTheShopIsClosed()
+    {
+        var workshop = CreateShopWithCats();
+        var day = CreateDay(9, workshop);
+
+        Assert.Equal(CatPlace.Flat, CatLife.PlaceOf(workshop.Golfen, workshop, day));
+        Assert.Equal(CatPlace.Flat, CatLife.PlaceOf(workshop.Balder, workshop, day));
+
+        day.OpenShop();
+        Assert.Equal(CatPlace.Shop, CatLife.PlaceOf(workshop.Golfen, workshop, day)); // Golfen opens with you
+    }
+
+    [Fact]
+    public void Cats_GoEverywhereButNeverShareTheBox()
+    {
+        var workshop = CreateShopWithCats();
+        var seen = new HashSet<(string, CatPlace)>();
+
+        for (var number = 7; number < 40; number++)
+        {
+            var day = CreateDay(number, workshop);
+            day.OpenShop();
+            while (!day.IsClosed)
+            {
+                var golfen = CatLife.PlaceOf(workshop.Golfen, workshop, day);
+                var balder = CatLife.PlaceOf(workshop.Balder, workshop, day);
+                seen.Add(("Golfen", golfen));
+                seen.Add(("Balder", balder));
+                Assert.False(golfen == CatPlace.Storage && balder == CatPlace.Storage);
+                day.Advance(30);
+            }
+        }
+
+        Assert.Equal(6, seen.Count);
+    }
+
+    [Fact]
+    public void Nights_AreOnlyAboutCatsWhoLiveHere()
+    {
+        var workshop = CreateWorkshop();
+        Assert.All(Enumerable.Range(2, 60), day => Assert.Null(CatLife.LastNight(workshop, day)));
+
+        for (var day = 4; day < 4 + Cat.VisitsBeforeMovingIn; day++)
+            workshop.Balder.Pet(day);
+        Assert.All(Enumerable.Range(7, 60).Select(day => CatLife.LastNight(workshop, day)).OfType<string>(), text => Assert.DoesNotContain("Golfen", text));
+
+        // With both of them everything happens sooner or later.
+        workshop = CreateShopWithCats();
+        Assert.Equal(11, Enumerable.Range(7, 60).Select(day => CatLife.LastNight(workshop, day)).OfType<string>().Distinct().Count());
+    }
+
     // --- Weather ---
 
     [Fact]

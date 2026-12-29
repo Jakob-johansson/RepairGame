@@ -1,6 +1,7 @@
 using System.Linq;
 using Godot;
 using RepairGame.Core.Shop;
+using RepairGame.Core.Story;
 using RepairGame.Core.Town;
 
 /// <summary>The market square, at the end of Main Street: Nilla's parts, the flea market and the player's own stall.</summary>
@@ -60,7 +61,7 @@ public partial class MarketView : StreetView
         Block(200, 732, 320, 762);
         Block(950, 732, 1070, 762);
 
-        AddPassersby(new Vector2(850, 650),
+        AddPassersby(Passersby.AtMarket(Session.DayNumber, IsEvening, Session.Day.BusyInTown()), new Vector2(850, 650),
             [new(-50, PathY), new(560, PathY, 4, Facing.Up), new(1450, PathY)],
             [new(1450, 496), new(420, 496, 4, Facing.Up), new(-50, 496)],
             [new(-50, 570), new(400, 575, 3), new(1020, 570), new(1450, 570)]);
@@ -73,7 +74,8 @@ public partial class MarketView : StreetView
             AddGlow(Fountain + new Vector2(0, -60), 1.4f);
         }
 
-        AddPerson(PartsDealer.OwnerName, NillaSpot + new Vector2(62, -18));
+        if (!YearEnd.IsLastEvening(Session.Day))
+            AddPerson(PartsDealer.OwnerName, NillaSpot + new Vector2(62, -18));
 
         Sorted.AddChild(TownArt.Create(OwnsStall ? "your_stall" : "empty_stall", StallSpot));
         AddStallPhones();
@@ -108,7 +110,8 @@ public partial class MarketView : StreetView
         _partsPanel.OrderPlaced += message => Session.Message = message;
 
         AddSpot("Main Street", RoadIn, () => GoTo(GameSession.TownScene, GameSession.FromMarket));
-        AddSpot(PartsDealer.OwnerName, NillaSpot, TalkToNilla);
+        if (!YearEnd.IsLastEvening(Session.Day))
+            AddSpot(PartsDealer.OwnerName, NillaSpot, TalkToNilla);
         AddSpot(OwnsStall ? "Your stall" : "Empty stall", StallSpot + new Vector2(0, 28), LookAtStall);
         AddClosedPlace("Door", new Vector2(720, 428), "Somebody lives here. They have a very judgmental cat in the window.");
         AddClosedPlace("Door", new Vector2(1130, 428), "\"Office for rent. Third floor, no lift, great view of the toasters.\"");
@@ -117,6 +120,7 @@ public partial class MarketView : StreetView
             AddSpot("The fountain", Fountain + new Vector2(0, 14), () => TalkAtProject(TownProjects.Fountain, "The water sounds like somebody who has a lot to tell. You throw in a krona."));
 
         AddTownsperson(TownPlace.Market, new Vector2(780, 500));
+        AddTownJobs(MeetingPlace.Market, [new(440, 524), new(1060, 508), new(1240, 524)], [new(400, 700), new(850, 712), new(1240, 690)]);
 
         if (ChristmasMarket.IsOpen(Session.Day))
         {
